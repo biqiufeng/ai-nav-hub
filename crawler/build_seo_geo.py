@@ -33,8 +33,23 @@ from seo_geo_phase3 import (
     write_openapi_spec,
     write_tool_slugs_index,
 )
+from site_pages import (
+    build_featured_sponsored_section,
+    build_trust_and_partner_pages,
+    load_site_config,
+    render_footer_html,
+    render_verification_meta_tags,
+    sync_edge_site_config,
+)
 
 CST = datetime.timezone(datetime.timedelta(hours=8))
+SITE_CFG = load_site_config(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def cat_tool_label(display):
+    """Avoid duplicated '其他工具工具' when appending '工具'."""
+    d = str(display or "").strip()
+    return f"AI {d}" if d.endswith("工具") else f"AI {d}工具"
 
 CATEGORY_CONFIG = [
     {
@@ -92,14 +107,6 @@ CATEGORY_CONFIG = [
         "app_cat": "EducationalApplication",
         "short_desc": "RAG 个人与企业知识库、科研文献语义检索、Prompt 提示词工程指南与 AI 公开课教程",
         "keywords": "AI知识库,科研文献AI,Prompt提示词,AI学习教程,RAG",
-    },
-    {
-        "cat": "划水摸鱼",
-        "display": "影音娱乐",
-        "slug": "media-leisure",
-        "app_cat": "EntertainmentApplication",
-        "short_desc": "精选影视动漫检索、无损音乐音效素材、在线趣味小游戏与数字休闲实用工具",
-        "keywords": "在线影音工具,免费音效库,休闲小游戏,数字娱乐导航",
     },
     {
         "cat": "新品速递",
@@ -232,7 +239,7 @@ def build_hot_catalog_shard(web_dir, catalog, by_cat):
     # 1. Include all multi-source hot tools (>=2 sources) up to 1000 + top 70 per category
     for cfg in CATEGORY_CONFIG:
         cat_sorted = sort_tools(by_cat.get(cfg["cat"], []))
-        limit = 110 if cfg["cat"] == "划水摸鱼" else 80
+        limit = 90
         for it in cat_sorted[:limit]:
             if it["id"] not in selected_ids:
                 selected_ids.add(it["id"])
@@ -253,7 +260,6 @@ def build_hot_catalog_shard(web_dir, catalog, by_cat):
         "domestic": sum(1 for i in all_items if is_domestic(i)),
         "overseas": sum(1 for i in all_items if is_overseas(i)),
         "dev": sum(1 for i in all_items if i.get("category") in DEV_CATS),
-        "leisure": sum(1 for i in all_items if i.get("category") in ("划水摸鱼", "影音娱乐")),
         "by_category": {cfg["cat"]: len(by_cat.get(cfg["cat"], [])) for cfg in CATEGORY_CONFIG},
     }
 
@@ -271,7 +277,9 @@ def build_hot_catalog_shard(web_dir, catalog, by_cat):
 
 
 def submit_dialog_html():
-    return """  <dialog class="tool-dialog submit-dialog" id="submitToolDialog" closedby="any" aria-labelledby="submitDialogTitle">
+    base_url = SITE_CFG["base_url"]
+    brand = SITE_CFG["brand_name"]
+    return f"""  <dialog class="tool-dialog submit-dialog" id="submitToolDialog" closedby="any" aria-labelledby="submitDialogTitle">
     <div class="tool-dialog__surface submit-dialog__surface">
       <div class="tool-dialog__header">
         <div class="tool-dialog__titles">
@@ -307,7 +315,6 @@ def submit_dialog_html():
             <option value="办公效率">办公效率</option>
             <option value="Agent与自动化">Agent与自动化</option>
             <option value="学习知识库">学习知识库</option>
-            <option value="影音娱乐">影音娱乐</option>
             <option value="新品速递">新品速递</option>
             <option value="其他工具">其他工具</option>
           </select>
@@ -337,7 +344,7 @@ def submit_dialog_html():
           <summary style="padding:10px 14px;font-size:13px;">获取「已收录徽章」官网嵌入代码（自动检测置顶审核）</summary>
           <div class="faq-item__body" style="padding:10px 14px;">
             <p style="margin:0 0 8px;font-size:12.5px;">将以下徽章代码添加至贵站页脚或 README，提交时注明即可获得优先展示：</p>
-            <pre class="sr-only"><code id="subBadgeCode">&lt;a href="https://dlzbkj-ai.pages.dev/" target="_blank" rel="noopener"&gt;&lt;img src="https://dlzbkj-ai.pages.dev/badge.svg" alt="已收录于 AI 导航聚合站" width="212" height="36"&gt;&lt;/a&gt;</code></pre>
+            <pre class="sr-only"><code id="subBadgeCode">&lt;a href="{esc(base_url)}/" target="_blank" rel="noopener"&gt;&lt;img src="{esc(base_url)}/badge.svg" alt="已收录于 {esc(brand)}" width="212" height="36"&gt;&lt;/a&gt;</code></pre>
             <span class="copy-wrap">
               <button class="btn-secondary copy-button" type="button" command="--copy" commandfor="subBadgeCode" style="padding:6px 12px;font-size:12.5px;">一键复制 SVG 徽章代码</button>
               <span class="copy-tip" role="status"></span>
@@ -359,9 +366,16 @@ def page_shell_html(
     json_ld_obj,
     main_html,
     keywords="",
+    robots="",
 ):
     ld_json = json.dumps(json_ld_obj, ensure_ascii=False, separators=(",", ":"))
     kw_tag = f'\n  <meta name="keywords" content="{esc(keywords)}">' if keywords else ""
+    robots_tag = f'\n  <meta name="robots" content="{esc(robots)}">' if robots else ""
+    canonical_tag = f'\n  <link rel="canonical" href="{esc(canonical_url)}">' if canonical_url else ""
+    og_url_tag = f'\n  <meta property="og:url" content="{esc(canonical_url)}">' if canonical_url else ""
+    base_url = SITE_CFG["base_url"]
+    brand = SITE_CFG["brand_name"]
+    footer_html = render_footer_html(SITE_CFG, rel_root=rel_root)
 
     def nav_attr(key):
         return ' aria-current="page"' if active_nav == key else ""
@@ -381,29 +395,27 @@ def page_shell_html(
     }} catch (e) {{}}
   </script>
   <title>{esc(title)}</title>
-  <meta name="description" content="{esc(description)}">{kw_tag}
-  <link rel="canonical" href="{esc(canonical_url)}">
+  <meta name="description" content="{esc(description)}">{kw_tag}{robots_tag}{canonical_tag}
   <link rel="manifest" href="{rel_root}manifest.webmanifest">
-  <link rel="search" type="application/opensearchdescription+xml" title="AI 导航聚合站" href="{rel_root}opensearch.xml">
-  <link rel="alternate" type="application/rss+xml" title="AI 导航聚合站 · 每日 AI 资讯 RSS" href="https://dlzbkj-ai.pages.dev/feed.xml">
+  <link rel="search" type="application/opensearchdescription+xml" title="{esc(brand)}" href="{rel_root}opensearch.xml">
+  <link rel="alternate" type="application/rss+xml" title="{esc(brand)} · 每日 AI 资讯 RSS" href="{esc(base_url)}/feed.xml">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="AI 导航聚合站">
+  <meta property="og:site_name" content="{esc(brand)}">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:title" content="{esc(title)}">
-  <meta property="og:description" content="{esc(description)}">
-  <meta property="og:url" content="{esc(canonical_url)}">
-  <meta property="og:image" content="https://dlzbkj-ai.pages.dev/og-cover.png?v=2">
+  <meta property="og:description" content="{esc(description)}">{og_url_tag}
+  <meta property="og:image" content="{esc(base_url)}/og-cover.png?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="{esc(title)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{esc(title)}">
   <meta name="twitter:description" content="{esc(description)}">
-  <meta name="twitter:image" content="https://dlzbkj-ai.pages.dev/og-cover.png?v=2">
+  <meta name="twitter:image" content="{esc(base_url)}/og-cover.png?v=2">
   <link rel="icon" type="image/png" sizes="64x64" href="{rel_root}favicon.png?v=5">
   <link rel="apple-touch-icon" sizes="180x180" href="{rel_root}apple-touch-icon.png?v=5">
   <link rel="stylesheet" href="{rel_root}styles.css?v=20">
-  <link rel="stylesheet" href="{rel_root}seo-geo.css?v=2">
+  <link rel="stylesheet" href="{rel_root}seo-geo.css?v=3">
   <script type="application/ld+json">{ld_json}</script>
   <script type="module" src="{rel_root}subpage.js?v=4"></script>
 </head>
@@ -411,9 +423,9 @@ def page_shell_html(
   <header class="top-bar site-header" id="topBar">
     <div class="top-bar__inner">
       <div class="top-bar__left">
-        <a class="brand" href="{rel_root}" aria-label="AI 导航聚合站首页">
+        <a class="brand" href="{rel_root}" aria-label="{esc(brand)}首页">
           <img class="brand__icon" src="{rel_root}logo.jpg?v=5" alt="" width="28" height="28">
-          <span class="brand__name">AI 导航聚合站</span>
+          <span class="brand__name">{esc(brand)}</span>
         </a>
       </div>
 
@@ -464,26 +476,7 @@ def page_shell_html(
 {main_html}
   </main>
 
-  <footer class="site-footer">
-    <div class="site-footer__inner site-footer__bar">
-      <p class="site-footer__copy">AI 导航聚合站 · 每日自动同步国内外主流 AI 工具、早报与热榜 · 零广告免登录</p>
-      <nav class="site-footer__links" aria-label="站点底部导航">
-        <button class="footer-link-btn" id="installAppBtn" type="button" hidden>安装桌面应用</button>
-        <button class="footer-link-btn" type="button" command="show-modal" commandfor="submitToolDialog">免费提交工具收录</button>
-        <a href="{rel_root}scene/">场景专题</a>
-        <a href="{rel_root}vs/">VS对比库</a>
-        <a href="{rel_root}category/">分类专题</a>
-        <a href="{rel_root}tool/">热门工具库</a>
-        <a href="{rel_root}daily/">每日AI早报</a>
-        <a href="{rel_root}api/mcp">MCP服务</a>
-        <a href="{rel_root}llms.txt">llms.txt</a>
-        <a href="{rel_root}openapi.json">OpenAPI</a>
-        <a href="{rel_root}feed.xml">RSS订阅</a>
-        <a href="{rel_root}sitemap.xml">Sitemap</a>
-        <a href="https://github.com/biqiufeng/ai-nav-hub" target="_blank" rel="noopener noreferrer">GitHub</a>
-      </nav>
-    </div>
-  </footer>
+{footer_html}
 
 {submit_dialog_html()}
 
@@ -647,6 +640,7 @@ def build_flagship_tool_pages(
 
 {chr(10).join(hub_sections)}"""
 
+    brand = SITE_CFG["brand_name"]
     tool_hub_ld = {
         "@context": "https://schema.org",
         "@graph": [
@@ -659,7 +653,7 @@ def build_flagship_tool_pages(
             },
             {
                 "@type": "CollectionPage",
-                "name": f"精选 {len(flagship_items)} 款高热度 AI 工具详情与平替索引 · AI 导航聚合站",
+                "name": f"精选 {len(flagship_items)} 款高热度 AI 工具详情与平替索引 · {brand}",
                 "url": tool_hub_url,
                 "inLanguage": "zh-CN",
             },
@@ -669,7 +663,7 @@ def build_flagship_tool_pages(
         f.write(
             page_shell_html(
                 rel_root="../",
-                title=f"精选 {len(flagship_items)} 款热门 AI 工具官网入口与国内平替大全 · AI 导航聚合站",
+                title=f"精选 {len(flagship_items)} 款热门 AI 工具官网入口与国内平替大全 · {brand}",
                 description=f"收录 {len(flagship_items)} 款多源共识头部 AI 工具独立评测、官网直达入口与同赛道国内直连平替推荐。",
                 canonical_url=tool_hub_url,
                 active_nav="category",
@@ -901,7 +895,7 @@ def build_flagship_tool_pages(
 
         page_dir = os.path.join(tool_root, tslug)
         os.makedirs(page_dir, exist_ok=True)
-        title = f"{name} 官网入口、核心功能与 2026 国内直连平替推荐 · AI 导航聚合站"
+        title = f"{name} 官网入口、核心功能与 2026 国内直连平替推荐 · {brand}"
         meta_desc = f"{name}（{domain}）官方入口与功能解析：{desc[:82]}… 同步整理 {alt_names_top5} 等同赛道平替工具对比。"
         with open(os.path.join(page_dir, "index.html"), "w", encoding="utf-8") as f:
             f.write(
@@ -924,7 +918,14 @@ def build_flagship_tool_pages(
 def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_links_by_cat=None):
     cat_root = os.path.join(web_dir, "category")
     os.makedirs(cat_root, exist_ok=True)
+    # Remove retired non-AI media-leisure static directory if present
+    retired_dir = os.path.join(cat_root, "media-leisure")
+    if os.path.isdir(retired_dir):
+        import shutil
+        shutil.rmtree(retired_dir, ignore_errors=True)
     generated_urls = []
+    brand = SITE_CFG["brand_name"]
+    cat_count = len(CATEGORY_CONFIG)
 
     hub_cards = []
     hub_itemlist = []
@@ -935,7 +936,7 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
         hub_itemlist.append({
             "@type": "ListItem",
             "position": idx,
-            "name": f"AI {cfg['display']}工具大全（{len(items)} 款）",
+            "name": f"{cat_tool_label(cfg['display'])}大全（{len(items)} 款）",
             "url": url,
         })
         top_names = "、".join(i["name"] for i in sort_tools(items)[:4])
@@ -957,9 +958,9 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
     </nav>
 
     <section class="seo-hero">
-      <span class="seo-hero__eyebrow">10 大垂直赛道全量索引</span>
+      <span class="seo-hero__eyebrow">{cat_count} 大纯净 AI 垂直赛道全量索引</span>
       <h1 class="seo-hero__title">AI 工具分类专题大全（共 {total_all:,} 款）</h1>
-      <p class="seo-hero__desc">按真实工作流整理的 10 大 AI 工具专题目录，涵盖国内外主流大模型、AI 编程、设计绘画、音视频生成、PPT 办公与智能体平台，支持多源共识对比与免登录直达。</p>
+      <p class="seo-hero__desc">按真实工作流整理的 {cat_count} 大 AI 工具专题目录，涵盖国内外主流大模型、AI 编程、设计绘画、音视频生成、PPT 办公与智能体平台，支持多源共识对比与免登录直达。</p>
       <div class="seo-hero__stats">
         <a class="btn-secondary" href="../tool/" style="padding:6px 14px;font-size:13px;">浏览 {len(slug_by_id)} 款头部工具平替详情库 →</a>
       </div>
@@ -982,7 +983,7 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
             },
             {
                 "@type": "CollectionPage",
-                "name": f"AI 工具分类专题大全（{total_all} 款） · AI 导航聚合站",
+                "name": f"AI 工具分类专题大全（{total_all} 款） · {brand}",
                 "url": hub_url,
                 "inLanguage": "zh-CN",
                 "mainEntity": {"@type": "ItemList", "itemListElement": hub_itemlist},
@@ -993,8 +994,8 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
         f.write(
             page_shell_html(
                 rel_root="../",
-                title=f"AI 工具分类专题大全 · 10 大赛道 {total_all} 款工具对比与导航",
-                description="涵盖对话写作、AI 编程开发、图像设计、视频音频、办公效率、Agent 智能体等 10 大垂直分类专题对比与官网直达。",
+                title=f"AI 工具分类专题大全 · {cat_count} 大赛道 {total_all} 款工具对比与导航 · {brand}",
+                description=f"涵盖对话写作、AI 编程开发、图像设计、视频音频、办公效率、Agent 智能体等 {cat_count} 大垂直分类专题对比与官网直达。",
                 canonical_url=hub_url,
                 active_nav="category",
                 json_ld_obj=hub_ld,
@@ -1107,7 +1108,7 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
 
     <section class="seo-hero">
       <span class="seo-hero__eyebrow">2026 每日自动同步 · 零广告精选榜单</span>
-      <h1 class="seo-hero__title">AI {esc(disp)}工具推荐与对比大全（共 {total_cnt} 款）</h1>
+      <h1 class="seo-hero__title">{esc(cat_tool_label(disp))}推荐与对比大全（共 {total_cnt} 款）</h1>
       <p class="seo-hero__desc">{esc(cfg['short_desc'])}。基于国内外 9 大主流 AI 导航目录自动去重与多源共识加权排序，免注册一键直达各产品官网。</p>
       <div class="seo-hero__stats">
         <span class="stat-pill">收录总数 <strong>{total_cnt}</strong></span>
@@ -1129,7 +1130,7 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
       </div>
       <div tabindex="0" role="region" aria-labelledby="compare-caption" class="table-wrapper">
         <table class="compare-table" style="--label-2:'访问区域';--label-3:'推荐热度';--label-4:'核心功能定位';--label-5:'官网入口';">
-          <caption id="compare-caption">AI {esc(disp)}主流工具核心对比清单（更新于 {today_str}）</caption>
+          <caption id="compare-caption">{esc(cat_tool_label(disp))}核心对比清单（更新于 {today_str}）</caption>
           <thead>
             <tr>
               <th scope="col">工具名称</th>
@@ -1178,7 +1179,7 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
                 },
                 {
                     "@type": "CollectionPage",
-                    "name": f"AI {disp}工具推荐与对比大全（{total_cnt} 款） · AI 导航聚合站",
+                    "name": f"{cat_tool_label(disp)}推荐与对比大全（{total_cnt} 款） · {brand}",
                     "url": canon,
                     "description": cfg["short_desc"],
                     "inLanguage": "zh-CN",
@@ -1211,8 +1212,8 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
             ],
         }
 
-        title = f"AI {disp}工具推荐排行榜（精选 {total_cnt} 款国内外直连对比） · AI 导航聚合站"
-        desc = f"2026 最新 {total_cnt} 款 AI {disp}工具大全与对比表：{cfg['short_desc']}。涵盖 {top5_all} 等热门工具官网直达与国内平替推荐。"
+        title = f"{cat_tool_label(disp)}推荐排行榜（精选 {total_cnt} 款国内外直连对比） · {brand}"
+        desc = f"2026 最新 {total_cnt} 款{cat_tool_label(disp)}大全与对比表：{cfg['short_desc']}。涵盖 {top5_all} 等热门工具官网直达与国内平替推荐。"
         with open(os.path.join(page_dir, "index.html"), "w", encoding="utf-8") as f:
             f.write(
                 page_shell_html(
@@ -1281,6 +1282,7 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
         json.dump(history, f, ensure_ascii=False, separators=(",", ":"))
 
     generated_urls = []
+    brand = SITE_CFG["brand_name"]
 
     for idx, dt in enumerate(sorted_dates):
         entries = history[dt]
@@ -1291,7 +1293,7 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
         canon = f"{base_url}/daily/{dt}/"
 
         lead_title = entries[0]["title"][:32]
-        page_title = f"{dt} AI 早报：{lead_title} 等 {len(entries)} 条大模型与行业快讯 · AI 导航聚合站"
+        page_title = f"{dt} AI 早报：{lead_title} 等 {len(entries)} 条大模型与行业快讯 · {brand}"
         page_desc = f"{dt} 每日 AI 行业早报归档，汇总大模型发布、AI Agent 开发、多模态与算力动态共 {len(entries)} 条核心速递。"
 
         items_html = []
@@ -1474,7 +1476,7 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
             },
             {
                 "@type": "CollectionPage",
-                "name": "每日 AI 行业早报归档 · AI 导航聚合站",
+                "name": f"每日 AI 行业早报归档 · {brand}",
                 "url": daily_hub_url,
                 "inLanguage": "zh-CN",
             },
@@ -1485,7 +1487,7 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
         f.write(
             page_shell_html(
                 rel_root="../",
-                title="每日 AI 行业早报历史归档 · 大模型与智能体前沿速递 · AI 导航聚合站",
+                title=f"每日 AI 行业早报历史归档 · 大模型与智能体前沿速递 · {brand}",
                 description="按日归档国内外大模型发布、AI Agent、多模态与算力动态早报，支持全文检索与 RSS 订阅。",
                 canonical_url=daily_hub_url,
                 active_nav="daily",
@@ -1503,13 +1505,56 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
     with open(index_path, "r", encoding="utf-8") as f:
         raw = f.read()
 
+    brand = SITE_CFG["brand_name"]
+    cat_count = len(CATEGORY_CONFIG)
+    home_title = f"{brand} · {total_items:,} 款国内外主流 AI 工具每日同步"
+    home_desc = f"纯净直连、免登录秒开的 AI 工具与资讯热榜聚合站：收录 {total_items:,} 款已清洗国内外主流 AI 工具，支持 / 键极速检索、MCP 开放接口、每日 AI 资讯速递与 14 平台实时热榜。"
+
+    raw = re.sub(r"<title>[^<]*</title>", f"<title>{esc(home_title)}</title>", raw, count=1)
+    raw = re.sub(r'<meta name="description" content="[^"]*">', f'<meta name="description" content="{esc(home_desc)}">', raw, count=1)
+    raw = re.sub(r'<link rel="canonical" href="[^"]*">', f'<link rel="canonical" href="{esc(base_url)}/">', raw, count=1)
+    raw = re.sub(r'<meta property="og:site_name" content="[^"]*">', f'<meta property="og:site_name" content="{esc(brand)}">', raw, count=1)
+    raw = re.sub(r'<meta property="og:title" content="[^"]*">', f'<meta property="og:title" content="{esc(home_title)}">', raw, count=1)
+    raw = re.sub(r'<meta property="og:description" content="[^"]*">', f'<meta property="og:description" content="{esc(home_desc)}">', raw, count=1)
+    raw = re.sub(r'<meta property="og:url" content="[^"]*">', f'<meta property="og:url" content="{esc(base_url)}/">', raw, count=1)
+    raw = re.sub(r'<meta property="og:image" content="[^"]*">', f'<meta property="og:image" content="{esc(base_url)}/og-cover.png?v=2">', raw, count=1)
+    raw = re.sub(r'<meta property="og:image:alt" content="[^"]*">', f'<meta property="og:image:alt" content="{esc(home_title)}">', raw, count=1)
+    raw = re.sub(r'<meta name="twitter:title" content="[^"]*">', f'<meta name="twitter:title" content="{esc(home_title)}">', raw, count=1)
+    raw = re.sub(r'<meta name="twitter:description" content="[^"]*">', f'<meta name="twitter:description" content="{esc(home_desc)}">', raw, count=1)
+    raw = re.sub(r'<meta name="twitter:image" content="[^"]*">', f'<meta name="twitter:image" content="{esc(base_url)}/og-cover.png?v=2">', raw, count=1)
+    raw = re.sub(
+        r'<link rel="alternate" type="application/rss\+xml"[^>]*>',
+        f'<link rel="alternate" type="application/rss+xml" title="{esc(brand)} · 每日 AI 资讯 RSS" href="{esc(base_url)}/feed.xml">',
+        raw,
+        count=1,
+    )
+    raw = re.sub(r'href="./seo-geo\.css(?:\?v=\d+)?"', 'href="./seo-geo.css?v=3"', raw)
+
+    # Sync search-engine verification meta tags cleanly from site.config.json
+    raw = re.sub(
+        r'\n?\s*<meta name="(?:msvalidate\.01|baidu-site-verification|sogou_site_verification|shenma-site-verification|bytedance-verification-code|google-site-verification)" content="[^"]*">',
+        "",
+        raw,
+    )
+    verify_tags = render_verification_meta_tags(SITE_CFG)
+    if verify_tags:
+        raw = raw.replace(
+            f'<link rel="canonical" href="{esc(base_url)}/">',
+            f'<link rel="canonical" href="{esc(base_url)}/">\n{verify_tags}',
+            1,
+        )
+
+    # Sync brand name in header & hero H1
+    raw = re.sub(r'(<span class="brand__name">)[^<]*(</span>)', rf"\g<1>{esc(brand)}\g<2>", raw, count=1)
+    raw = re.sub(r'(<h1 class="sr-only" id="heroTitle">)[^<]*(</h1>)', rf"\g<1>{esc(brand)}\g<2>", raw, count=1)
+
     sections_html = []
     for cfg in CATEGORY_CONFIG:
         items = sort_tools(by_cat.get(cfg["cat"], []))
         if not items:
             continue
         disp = cfg["display"]
-        sec_title = "影音娱乐精选" if cfg["cat"] == "划水摸鱼" else disp
+        sec_title = disp
         cat_id = "cat-" + urllib.parse.quote(cfg["cat"]).replace("%", "_")
         cards = "\n".join(render_static_card(it, disp, rel_root="./", slug_by_id=slug_by_id) for it in items[:6])
         sections_html.append(f"""          <section class="cat-section" id="{cat_id}" tabindex="-1">
@@ -1549,16 +1594,16 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
 
     home_faqs = [
         (
-            "AI 导航聚合站收录了哪些 AI 工具？是否收费或有广告？",
-            f"本站每日自动聚合国内外 9 大主流公开目录并去重校验，当前共收录 {total_items:,} 款 AI 工具（含国内可直连工具 {dom_total:,} 款、海外主流工具 {ovs_total:,} 款，并为 {len(slug_by_id)} 款头部工具提供独立平替对比页），全站纯静态零广告、免注册登录。",
+            f"{brand}收录了哪些 AI 工具？是否收费或有侵入式广告？",
+            f"本站每日自动聚合国内外 9 大主流公开目录并去重校验，剔除非 AI 与失效链接，当前共收录 {total_items:,} 款纯净 AI 工具（含国内可直连工具 {dom_total:,} 款、海外主流工具 {ovs_total:,} 款，并为 {len(slug_by_id):,} 款工具提供独立平替对比页），核心检索全程免登录、零弹窗。",
         ),
         (
             "如何快速查找国内免翻墙可直连的免费 AI 工具或在浏览器地址栏直接搜索？",
-            "在首页切换「国内主流」标签或按「/」键即可秒级筛选；Chrome / Edge 用户还可在地址栏输入本站域名后按 Tab 键（OpenSearch）直接搜索全库，或点击顶部安装按钮将本站添加至电脑 Dock 栏 / 手机桌面。",
+            "在首页切换「国内主流」标签或按「/」键即可秒级筛选；Chrome / Edge 用户还可在地址栏输入本站域名后按 Tab 键（OpenSearch）直接搜索全库，或点击页脚安装按钮将本站添加至电脑 Dock 栏 / 手机桌面。",
         ),
         (
-            "个人收藏的 AI 工具如何跨设备同步或分享给同事？",
-            "切换到「我的收藏」视图后，可使用「分享收藏单」一键生成免登录专属分享链接，或点击「导出书签」下载标准浏览器书签 HTML 文件直接导入 Chrome / Safari / Edge。",
+            "如何通过 MCP 或 OpenAPI 在 Claude / Cursor / Cherry Studio 中直接检索本站工具库？",
+            f"本站提供免鉴权 Streamable HTTP 远程 MCP 服务（{base_url}/api/mcp）与 OpenAPI 3.1.0 规范（{base_url}/openapi.json），支持大模型智能体实时调用 search_ai_tools 与 get_tool_alternatives 工具。",
         ),
     ]
 
@@ -1574,7 +1619,9 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
         f'          <a class="topic-link-card" href="./scene/{sc["slug"]}/"><span>{esc(sc["short_title"])}</span><span>场景包 →</span></a>'
         for sc in SCENE_CONFIGS
     )
+    sponsored_block = build_featured_sponsored_section(SITE_CFG, rel_root="./")
     hub_block = f"""      <!-- SEO_GEO_HUB_START -->
+{sponsored_block}
       <section class="home-seo-hub" aria-labelledby="hubTopicHeading">
         <div class="seo-section__head">
           <h2 class="seo-section__title" id="hubSceneHeading">12 大高频 AI 工作流场景包 · <a href="./vs/" style="color:var(--accent);font-size:14px;">热门工具两两 VS 横评库 →</a></h2>
@@ -1585,7 +1632,7 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
         </div>
 
         <div class="seo-section__head">
-          <h2 class="seo-section__title" id="hubTopicHeading">10 大 AI 垂直领域专题排行榜 · <a href="./tool/" style="color:var(--accent);font-size:14px;">{len(slug_by_id)} 款头部工具平替库 →</a></h2>
+          <h2 class="seo-section__title" id="hubTopicHeading">{cat_count} 大 AI 垂直领域专题排行榜 · <a href="./tool/" style="color:var(--accent);font-size:14px;">{len(slug_by_id):,} 款工具平替详情库 →</a></h2>
           <p class="seo-section__sub">近期早报归档：{latest_daily_links} · <a href="./daily/" style="color:var(--accent);">全部归档 →</a></p>
         </div>
         <div class="topic-links-grid">
@@ -1611,15 +1658,32 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
     else:
         raw = raw.replace("    </main>", f"{hub_block}\n    </main>", 1)
 
+    # Sync homepage footer and submit dialog cleanly
+    raw = re.sub(
+        r'<footer class="site-footer">[\s\S]*?</footer>',
+        render_footer_html(SITE_CFG, rel_root="./").strip(),
+        raw,
+        count=1,
+    )
+    raw = re.sub(
+        r'<dialog class="tool-dialog submit-dialog" id="submitToolDialog"[\s\S]*?</dialog>',
+        submit_dialog_html().strip(),
+        raw,
+        count=1,
+    )
+
+    operator = (SITE_CFG.get("operator_name") or "").strip() or brand
     home_ld = {
         "@context": "https://schema.org",
         "@graph": [
             {
                 "@type": "WebSite",
-                "name": "AI 导航聚合站",
+                "name": brand,
+                "alternateName": SITE_CFG["brand_en"],
                 "url": f"{base_url}/",
-                "description": f"零广告、免登录、国内直连秒开的 AI 工具、每日早报与实时热榜聚合站（收录 {total_items} 款工具）。",
+                "description": f"{SITE_CFG['tagline']}（收录 {total_items:,} 款已清洗 AI 工具）。",
                 "inLanguage": "zh-CN",
+                "publisher": {"@type": "Organization", "name": operator, "url": f"{base_url}/about/"},
                 "potentialAction": {
                     "@type": "SearchAction",
                     "target": f"{base_url}/?q={{search_term_string}}",
@@ -1628,12 +1692,12 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
             },
             {
                 "@type": "ItemList",
-                "name": "AI 工具 10 大核心分类专题",
+                "name": f"AI 工具 {cat_count} 大核心分类专题",
                 "itemListElement": [
                     {
                         "@type": "ListItem",
                         "position": idx,
-                        "name": f"AI {c['display']}工具大全",
+                        "name": f"{cat_tool_label(c['display'])}大全",
                         "url": f"{base_url}/category/{c['slug']}/",
                     }
                     for idx, c in enumerate(CATEGORY_CONFIG, 1)
@@ -1663,36 +1727,124 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
     with open(index_path, "w", encoding="utf-8") as f:
         f.write(raw)
 
+    # Also sync brand, canonical, footer & submit dialog in web/news/index.html, web/moyu/index.html, opensearch.xml, manifest.webmanifest
+    for sub_dir, sub_path, sub_title in (
+        ("news", "/news/", f"AI 资讯速递 · {brand}"),
+        ("moyu", "/moyu/", f"全网实时热榜 · {brand}"),
+    ):
+        sp = os.path.join(web_dir, sub_dir, "index.html")
+        if not os.path.isfile(sp):
+            continue
+        with open(sp, "r", encoding="utf-8") as f:
+            sraw = f.read()
+        sraw = re.sub(r"<title>[^<]*</title>", f"<title>{esc(sub_title)}</title>", sraw, count=1)
+        sraw = re.sub(r'<link rel="canonical" href="[^"]*">', f'<link rel="canonical" href="{esc(base_url)}{sub_path}">', sraw, count=1)
+        sraw = re.sub(
+            r'<link rel="search" type="application/opensearchdescription\+xml" title="[^"]*" href="\.\./opensearch\.xml">',
+            f'<link rel="search" type="application/opensearchdescription+xml" title="{esc(brand)}" href="../opensearch.xml">',
+            sraw,
+            count=1,
+        )
+        sraw = re.sub(r'<meta property="og:title" content="[^"]*">', f'<meta property="og:title" content="{esc(sub_title)}">', sraw, count=1)
+        sraw = re.sub(r'<meta name="twitter:title" content="[^"]*">', f'<meta name="twitter:title" content="{esc(sub_title)}">', sraw, count=1)
+        sraw = re.sub(r'<meta property="og:url" content="[^"]*">', f'<meta property="og:url" content="{esc(base_url)}{sub_path}">', sraw, count=1)
+        sraw = re.sub(r'<meta property="og:image" content="[^"]*">', f'<meta property="og:image" content="{esc(base_url)}/og-cover.png?v=2">', sraw, count=1)
+        sraw = re.sub(r'<meta name="twitter:image" content="[^"]*">', f'<meta name="twitter:image" content="{esc(base_url)}/og-cover.png?v=2">', sraw, count=1)
+        sraw = re.sub(r'<meta property="og:site_name" content="[^"]*">', f'<meta property="og:site_name" content="{esc(brand)}">', sraw, count=1)
+        sraw = re.sub(
+            r'<link rel="alternate" type="application/rss\+xml" title="[^"]*" href="[^"]*">',
+            f'<link rel="alternate" type="application/rss+xml" title="{esc(brand)} · 每日 AI 资讯 RSS" href="{esc(base_url)}/feed.xml">',
+            sraw,
+            count=1,
+        )
+        sraw = re.sub(
+            r'<a class="brand" href="\.\./" aria-label="[^"]*">',
+            f'<a class="brand" href="../" aria-label="{esc(brand)}首页">',
+            sraw,
+            count=1,
+        )
+        sraw = re.sub(r'<span class="brand__name">[^<]*</span>', f'<span class="brand__name">{esc(brand)}</span>', sraw, count=1)
+        sraw = re.sub(r'href="\.\./seo-geo\.css(?:\?v=\d+)?"', 'href="../seo-geo.css?v=3"', sraw)
+        sraw = re.sub(
+            r'<footer class="site-footer">[\s\S]*?</footer>',
+            render_footer_html(SITE_CFG, rel_root="../").strip(),
+            sraw,
+            count=1,
+        )
+        sraw = re.sub(
+            r'<dialog class="tool-dialog submit-dialog" id="submitToolDialog"[\s\S]*?</dialog>',
+            submit_dialog_html().strip(),
+            sraw,
+            count=1,
+        )
+        with open(sp, "w", encoding="utf-8") as f:
+            f.write(sraw)
+
+    # Sync opensearch.xml & manifest.webmanifest with dynamic base_url & brand_name
+    os_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
+  <ShortName>{esc(brand)}</ShortName>
+  <Description>极速检索国内外 {total_items:,} 款已清洗 AI 工具、平替对比与 MCP 服务</Description>
+  <InputEncoding>UTF-8</InputEncoding>
+  <Image width="64" height="64" type="image/png">{esc(base_url)}/favicon.png</Image>
+  <Url type="text/html" method="get" template="{esc(base_url)}/?q={{searchTerms}}"/>
+</OpenSearchDescription>
+"""
+    with open(os.path.join(web_dir, "opensearch.xml"), "w", encoding="utf-8") as f:
+        f.write(os_xml)
+
+    manifest_obj = {
+        "name": f"{brand} · 国内外主流 AI 工具与早报热榜",
+        "short_name": brand,
+        "description": f"收录 {total_items:,} 款已清洗国内外 AI 工具，支持极速搜索、MCP 开放接口、每日早报与 14 平台热榜。",
+        "start_url": "./",
+        "scope": "./",
+        "display": "standalone",
+        "background_color": "#f5f5f7",
+        "theme_color": "#0071e3",
+        "lang": "zh-CN",
+        "icons": [
+            {"src": "./icon-192.png", "sizes": "192x192", "type": "image/png"},
+            {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png"},
+        ],
+    }
+    with open(os.path.join(web_dir, "manifest.webmanifest"), "w", encoding="utf-8") as f:
+        json.dump(manifest_obj, f, ensure_ascii=False, indent=2)
+
 
 def write_llms_files(web_dir, base_url, by_cat, news_data, sorted_dates, total_items, today_str, slug_by_id):
+    brand = SITE_CFG["brand_name"]
+    brand_en = SITE_CFG["brand_en"]
+    cat_count = len(CATEGORY_CONFIG)
     lines = [
-        "# AI 导航聚合站 (AI Nav Hub)",
+        f"# {brand} ({brand_en})",
         "",
-        f"> 零广告、免登录、国内直连秒开的国内外主流 AI 工具、每日 AI 行业早报与 14 平台实时科技热榜聚合站。每日自动去重更新，当前共收录 {total_items:,} 款 AI 工具，并为 {len(slug_by_id)} 款多源高共识工具提供独立详情与国内平替对比页（更新日期：{today_str}）。",
+        f"> {SITE_CFG['tagline']}。每日自动清洗去重（剔除死链、非 AI 噪声与追踪参数），当前共收录 {total_items:,} 款纯净 AI 工具，并为 {len(slug_by_id):,} 款工具提供独立详情与国内平替对比页（更新日期：{today_str}）。",
         "",
         "## 核心频道与智能体开放接口 (GEO / Agent API)",
         "",
-        f"- [首页 · 全库 {total_items:,} 款 AI 工具检索]({base_url}/): 支持多词加权秒搜、计费模式筛选与 10 大分类浏览",
+        f"- [首页 · 全库 {total_items:,} 款 AI 工具检索]({base_url}/): 支持多词加权秒搜、计费模式筛选与 {cat_count} 大纯净 AI 分类浏览",
         f"- [远程 MCP Server (Streamable HTTP 免鉴权直连)]({base_url}/api/mcp): 支持 Claude Desktop / Cursor / Cherry Studio / Antigravity 直接挂载 `search_ai_tools`、`get_tool_alternatives`、`get_latest_ai_news` 工具",
         f"- [实时工具检索 JSON API (免鉴权 CORS)]({base_url}/api/search?q=AI搜索&region=domestic&limit=10): 支持参数 `q`、`category`、`region=domestic|overseas`、`pricing=完全免费|开源免费`、`limit`",
         f"- [近 7 日真实访客热门点击榜 API]({base_url}/api/trending): 返回基于真实用户访问的近 7 日高热飙升 AI 工具统计",
         f"- [OpenAPI 3.1.0 工具规范描述]({base_url}/openapi.json): 供外部 AI Agent / GPT Actions / Dify / Coze 直接挂载调用",
         f"- [12 大 AI 场景工作流专题]({base_url}/scene/): 覆盖完全免费、开源本地部署、国内免翻墙、写论文、独立开发、短视频、PPT 与电商抠图",
-        f"- [热门 AI 工具两两 VS 对比库]({base_url}/vs/): 60+ 组国内外主流大模型与工具同屏横评选型",
-        f"- [分类专题大全]({base_url}/category/): 10 大 AI 垂直赛道多源共识对比排行榜",
-        f"- [热门工具详情与平替库]({base_url}/tool/): {len(slug_by_id)} 款高共识 AI 工具官网直达与国内替代推荐",
+        f"- [热门 AI 工具两两 VS 对比库]({base_url}/vs/): 同赛道同意图国内外主流大模型与工具同屏横评选型",
+        f"- [分类专题大全]({base_url}/category/): {cat_count} 大 AI 垂直赛道多源共识对比排行榜",
+        f"- [热门工具详情与平替库]({base_url}/tool/): {len(slug_by_id):,} 款 AI 工具官网直达与国内替代推荐",
         f"- [实时 AI 资讯速递]({base_url}/news/): 每 2 小时更新大模型、Agent、多模态与算力动态",
         f"- [每日 AI 早报历史归档]({base_url}/daily/): 按日沉淀 AI 行业核心进展摘要",
         f"- [全网实时热榜]({base_url}/moyu/): 聚合 GitHub、掘金、少数派、36氪、知乎、B站等 14 平台热榜",
+        f"- [关于我们与收录标准]({base_url}/about/): 平台原则、多源清洗机制、免责声明与商务合作说明",
         f"- [完整大模型语料索引 (llms-full.txt)]({base_url}/llms-full.txt): 包含各赛道 Top 25 代表工具详情与最新快讯摘要",
         "",
-        "## 10 大垂直分类专题页",
+        f"## {cat_count} 大垂直分类专题页",
         "",
     ]
     for cfg in CATEGORY_CONFIG:
         cnt = len(by_cat.get(cfg["cat"], []))
         lines.append(
-            f"- [AI {cfg['display']}工具推荐（{cnt} 款）]({base_url}/category/{cfg['slug']}/): {cfg['short_desc']}"
+            f"- [{cat_tool_label(cfg['display'])}推荐（{cnt} 款）]({base_url}/category/{cfg['slug']}/): {cfg['short_desc']}"
         )
 
     lines.extend(["", "## 各赛道多源共识代表工具速查（Top 8 / 分类）", ""])
@@ -1723,9 +1875,9 @@ def write_llms_files(web_dir, base_url, by_cat, news_data, sorted_dates, total_i
         f.write(llms_content)
 
     full_lines = [
-        "# AI 导航聚合站 — 完整精选工具与前沿快讯索引 (llms-full.txt)",
+        f"# {brand} — 完整精选工具与前沿快讯索引 (llms-full.txt)",
         "",
-        f"> 站点地址：{base_url}/ | 收录总量：{total_items:,} 款 | 独立工具平替页：{len(slug_by_id)} 款 | 最近同步：{today_str}",
+        f"> 站点地址：{base_url}/ | 收录总量：{total_items:,} 款 | 独立工具平替页：{len(slug_by_id):,} 款 | 最近同步：{today_str}",
         "",
     ]
     for cfg in CATEGORY_CONFIG:
@@ -1774,10 +1926,11 @@ def write_rss_feed(web_dir, base_url, news_data):
       <description>{desc}</description>
     </item>""")
 
+    brand = SITE_CFG["brand_name"]
     rss = f"""<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>AI 导航聚合站 · 每日 AI 资讯与早报</title>
+    <title>{esc(brand)} · 每日 AI 资讯与早报</title>
     <link>{base_url}/news/</link>
     <atom:link href="{base_url}/feed.xml" rel="self" type="application/rss+xml"/>
     <description>每日自动同步国内外主流 AI 工具、大模型发布与智能体前沿快讯。</description>
@@ -1876,13 +2029,56 @@ Sitemap: {base_url}/sitemap.xml
     return all_locs
 
 
+def _read_sitemap_locs(path):
+    if not os.path.isfile(path):
+        return []
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            txt = f.read()
+        return [html.unescape(m.strip()) for m in re.findall(r"<loc>([^<]+)</loc>", txt) if m.strip()]
+    except Exception:
+        return []
+
+
+def compute_indexnow_delta(base_url, today_str, prev_urls, all_urls, max_urls=2000):
+    """Build strictly incremental IndexNow push list: daily fresh hubs + added/removed URLs only."""
+    all_set = set(all_urls)
+    prev_set = set(prev_urls)
+    fresh_hubs = [
+        f"{base_url}/",
+        f"{base_url}/news/",
+        f"{base_url}/moyu/",
+        f"{base_url}/daily/",
+    ]
+    today_daily = f"{base_url}/daily/{today_str}/"
+    if today_daily in all_set:
+        fresh_hubs.append(today_daily)
+
+    added = [u for u in all_urls if u not in prev_set] if prev_set else []
+    removed = [u for u in prev_urls if u not in all_set] if prev_set else []
+
+    seen = set()
+    delta = []
+    for u in fresh_hubs + added + removed:
+        if u and u not in seen:
+            seen.add(u)
+            delta.append(u)
+            if len(delta) >= max_urls:
+                break
+    return delta, len(added), len(removed)
+
+
 def push_indexnow(base_url, key, urls):
-    host = urllib.parse.urlsplit(base_url).netloc
+    host = urllib.parse.urlsplit(base_url).netloc.lower()
+    filtered = [u for u in urls if urllib.parse.urlsplit(u).netloc.lower() == host]
+    if not filtered:
+        print("[IndexNow] No matching URLs to push; skipping.")
+        return True
     payload = {
         "host": host,
         "key": key,
         "keyLocation": f"{base_url}/{key}.txt",
-        "urlList": urls[:10000],
+        "urlList": filtered[:2000],
     }
     body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
@@ -1896,7 +2092,7 @@ def push_indexnow(base_url, key, urls):
     )
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
-            print(f"[IndexNow] Pushed {len(urls)} URLs -> HTTP {resp.status}")
+            print(f"[IndexNow] Pushed {len(payload['urlList'])} incremental URLs -> HTTP {resp.status}")
             return True
     except urllib.error.HTTPError as e:
         print(f"[IndexNow] HTTP {e.code}: {e.read().decode('utf-8', 'ignore')[:200]}")
@@ -1907,16 +2103,46 @@ def push_indexnow(base_url, key, urls):
 
 
 def main():
+    global SITE_CFG
     parser = argparse.ArgumentParser(description="Build static SEO & GEO Phase 2 assets for AI Nav Hub")
     parser.add_argument("--web-dir", default="web", help="Path to web directory")
-    parser.add_argument("--base-url", default="https://dlzbkj-ai.pages.dev", help="Canonical base URL")
+    parser.add_argument("--base-url", default="", help="Canonical base URL (overrides site.config.json)")
     parser.add_argument("--indexnow-key", default="d84f92c1e6a34b7095c21e8f4a6b3d90", help="IndexNow key")
-    parser.add_argument("--push-indexnow", action="store_true", help="Push all sitemap URLs to IndexNow API")
+    parser.add_argument("--push-indexnow", action="store_true", help="Push incremental changed/fresh URLs to IndexNow API")
+    parser.add_argument("--push-indexnow-only", action="store_true", help="Push saved IndexNow delta list without rebuilding pages")
+    parser.add_argument("--indexnow-delta-file", default="/tmp/ai-nav-hub-indexnow-delta.json", help="Path to temporary incremental IndexNow URL list")
     args = parser.parse_args()
 
     web_dir = os.path.abspath(args.web_dir)
-    base_url = args.base_url.rstrip("/")
+    repo_root = os.path.dirname(web_dir)
+    SITE_CFG = load_site_config(repo_root, base_url_override=args.base_url)
+    base_url = SITE_CFG["base_url"]
     today_str = datetime.datetime.now(CST).strftime("%Y-%m-%d")
+
+    if args.push_indexnow_only:
+        urls = [
+            f"{base_url}/",
+            f"{base_url}/news/",
+            f"{base_url}/moyu/",
+            f"{base_url}/daily/",
+        ]
+        if args.indexnow_delta_file and os.path.isfile(args.indexnow_delta_file):
+            try:
+                with open(args.indexnow_delta_file, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                if isinstance(loaded, list) and loaded:
+                    urls = loaded
+            except Exception:
+                pass
+        if args.indexnow_key:
+            push_indexnow(base_url, args.indexnow_key, urls)
+        return
+
+    sync_edge_site_config(repo_root, SITE_CFG)
+    brand = SITE_CFG["brand_name"]
+    prev_sitemap_urls = _read_sitemap_locs(os.path.join(web_dir, "sitemap-core.xml")) + _read_sitemap_locs(
+        os.path.join(web_dir, "sitemap-tools.xml")
+    )
 
     cat_path = os.path.join(web_dir, "data", "catalog.json")
     news_path = os.path.join(web_dir, "data", "news.json")
@@ -1965,6 +2191,7 @@ def main():
         is_domestic,
         page_shell_html,
         render_static_card,
+        brand_name=brand,
     )
     tool_urls, _, _ = build_flagship_tool_pages(
         web_dir,
@@ -1991,33 +2218,47 @@ def main():
         is_domestic,
         page_shell_html,
         render_static_card,
+        brand_name=brand,
     )
     cat_urls = build_category_pages(
         web_dir, base_url, by_cat, today_str, all_slug_by_id, vs_links_by_cat=vs_links_by_cat
     )
     daily_urls, _, sorted_dates = build_daily_archives(web_dir, base_url, news_data, today_str, entities=entities)
-    prerender_news_and_moyu(web_dir, base_url, news_data, hotlist_data, entities, today_str)
-    write_openapi_spec(web_dir, base_url, len(items))
+    trust_urls = build_trust_and_partner_pages(
+        web_dir, SITE_CFG, len(items), len(all_slug_by_id), today_str, page_shell_html
+    )
+    prerender_news_and_moyu(web_dir, base_url, news_data, hotlist_data, entities, today_str, brand_name=brand)
+    write_openapi_spec(web_dir, base_url, len(items), brand_name=brand, brand_en=SITE_CFG["brand_en"])
     update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, len(items), dom_total, ovs_total, all_slug_by_id)
     write_llms_files(web_dir, base_url, by_cat, news_data, sorted_dates, len(items), today_str, all_slug_by_id)
     write_rss_feed(web_dir, base_url, news_data)
     all_urls = write_robots_and_sitemap(
         web_dir,
         base_url,
-        scene_urls + vs_urls + cat_urls + daily_urls + tool_urls,
+        scene_urls + vs_urls + cat_urls + daily_urls + tool_urls + trust_urls,
         longtail_tool_urls,
         today_str,
     )
 
+    delta_urls, added_cnt, removed_cnt = compute_indexnow_delta(base_url, today_str, prev_sitemap_urls, all_urls)
+    if args.indexnow_delta_file:
+        try:
+            with open(args.indexnow_delta_file, "w", encoding="utf-8") as f:
+                json.dump(delta_urls, f, ensure_ascii=False)
+        except Exception as e:
+            print(f"[IndexNow] Could not save delta file: {e}")
+
     print(
-        f"[SEO+GEO v4] Hot shard={hot_cnt} items ({hot_bytes // 1024} KB), "
+        f"[SEO+GEO v5] Brand={brand} Base={base_url} | Hot shard={hot_cnt} items ({hot_bytes // 1024} KB), "
         f"{len(scene_urls)} scene pages, {len(vs_urls)} VS pages, "
-        f"{len(cat_urls)} category pages, {len(tool_urls)} static flagship + {len(longtail_tool_urls)} edge SSR tool pages, "
-        f"{len(daily_urls)} daily briefs -> {len(all_urls)} total sitemap URLs."
+        f"{len(cat_urls)} category pages, {len(trust_urls)} trust/partner pages + 404.html, "
+        f"{len(tool_urls)} static flagship + {len(longtail_tool_urls)} edge SSR tool pages, "
+        f"{len(daily_urls)} daily briefs -> {len(all_urls)} total sitemap URLs "
+        f"(IndexNow delta={len(delta_urls)}: +{added_cnt} / -{removed_cnt})."
     )
 
     if args.push_indexnow and args.indexnow_key:
-        push_indexnow(base_url, args.indexnow_key, all_urls)
+        push_indexnow(base_url, args.indexnow_key, delta_urls)
 
 
 if __name__ == "__main__":

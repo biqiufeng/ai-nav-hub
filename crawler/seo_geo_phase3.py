@@ -47,7 +47,11 @@ SCENE_CONFIGS = [
             "模型推理与客户端可结合 Ollama、vLLM、Cherry Studio 或 LobeChat 打造全本地桌面工作台；",
             "研发团队可将开源代码审查与自动化测试 Agent 集成进内部 Git 流水线。",
         ],
-        "filter_fn": lambda it: it.get("pricing") == "开源免费",
+        "filter_fn": lambda it: it.get("pricing") == "开源免费"
+        and not any(
+            bad in (it.get("url") or "").lower()
+            for bad in ("github.com/features/", "wenxin.baidu.com", "yiyan.baidu.com", "siliconflow.cn", "zread.ai")
+        ),
     },
     {
         "slug": "china-direct-ai",
@@ -77,9 +81,10 @@ SCENE_CONFIGS = [
             "精读与笔记阶段：将核心英文 PDF 导入阅读总结工具，提炼实验方法、创新点与公式推导；",
             "成稿与合规自查：使用文涌 Effidit 等学术润色工具优化中英表达，并用 CopyLeaks 校验原创合规性。",
         ],
-        "filter_fn": lambda it: bool(
+        "filter_fn": lambda it: it.get("category") not in ("图像设计", "视频音频")
+        and bool(
             re.search(
-                r"(论文|文献|学术|科研|研究|引文|知网|润色|查重|检测|scholar|academic|research|consensus|elicit|scispace|copyleaks|effidit|arxiv)",
+                r"(论文|文献|学术|科研|引文|知网|降重|学术润色|查重|aigc检测|ai检测|scholar|academic|citation|literature|consensus|elicit|scispace|connectedpapers|semanticscholar|copyleaks|effidit|arxiv|gptzero)",
                 f"{it.get('name','')} {it.get('description','')} {it.get('domain','')}".lower(),
             )
         ),
@@ -228,8 +233,8 @@ STOP_ENTITY_NAMES = {
 
 def clean_short_brand_name(raw_name):
     s = (raw_name or "").strip()
-    # Strip trailing tagline after separators like " - ", "｜", "：", "—"
-    s = re.split(r"\s*[-—｜|：:]\s*", s)[0].strip()
+    # Strip trailing tagline after separators like " - ", " – ", "｜", "：", "—"
+    s = re.split(r"\s*[-–—｜|：:]\s*", s)[0].strip()
     s = re.sub(r"（[^）]{4,}）|\([^)]{4,}\)", "", s).strip()
     return s or raw_name.strip()
 
@@ -304,6 +309,7 @@ def build_scene_pages(
     is_domestic_fn,
     page_shell_html_fn,
     render_static_card_fn,
+    brand_name="AI 导航聚合站",
 ):
     scene_root = os.path.join(web_dir, "scene")
     os.makedirs(scene_root, exist_ok=True)
@@ -372,7 +378,7 @@ def build_scene_pages(
         cards_html = "\n".join(
             render_static_card_fn(
                 it,
-                "影音娱乐" if it.get("category") == "划水摸鱼" else (it.get("category") or "精选工具"),
+                it.get("category") or "精选工具",
                 rel_root="../../",
                 slug_by_id=slug_by_id,
             )
@@ -497,7 +503,7 @@ def build_scene_pages(
                 },
                 {
                     "@type": "CollectionPage",
-                    "name": f"{sc['title']} · AI 导航聚合站",
+                    "name": f"{sc['title']} · {brand_name}",
                     "url": canon,
                     "description": sc["desc"],
                     "inLanguage": "zh-CN",
@@ -531,10 +537,10 @@ def build_scene_pages(
             f.write(
                 page_shell_html_fn(
                     rel_root="../../",
-                    title=f"{sc['title']}（精选 {len(matched)} 款对比与工作流） · AI 导航聚合站",
+                    title=f"{sc['title']}（精选 {len(matched)} 款对比与工作流） · {brand_name}",
                     description=f"{sc['desc'][:95]} 涵盖 {top5_all} 等高口碑工具官网入口与免费平替。",
                     canonical_url=canon,
-                    active_nav="category",
+                    active_nav="scene",
                     json_ld_obj=ld_obj,
                     main_html=main_html,
                     keywords=sc["keywords"],
@@ -557,7 +563,7 @@ def build_scene_pages(
       <p class="seo-hero__desc">围绕「完全免费」「开源本地部署」「国内免翻墙直连」「学术论文」「独立开发」「短视频自媒体」「PPT 办公」「电商设计」等真实业务痛点整理的一站式组合清单与三步上手指南。</p>
       <div class="seo-hero__stats">
         <a class="btn-primary" href="../vs/" style="padding:6px 14px;font-size:13px;">查看热门 AI 工具两两 VS 对比榜 →</a>
-        <a class="btn-secondary" href="../category/" style="padding:6px 14px;font-size:13px;">按 10 大学科分类浏览</a>
+        <a class="btn-secondary" href="../category/" style="padding:6px 14px;font-size:13px;">按 9 大 AI 垂直分类浏览</a>
       </div>
     </section>
 
@@ -577,7 +583,7 @@ def build_scene_pages(
             },
             {
                 "@type": "CollectionPage",
-                "name": "12 大高频 AI 工作流与人群选型专题 · AI 导航聚合站",
+                "name": f"12 大高频 AI 工作流与人群选型专题 · {brand_name}",
                 "url": hub_url,
                 "inLanguage": "zh-CN",
                 "mainEntity": {"@type": "ItemList", "itemListElement": hub_itemlist},
@@ -588,10 +594,10 @@ def build_scene_pages(
         f.write(
             page_shell_html_fn(
                 rel_root="../",
-                title="AI 场景工作流专题大全 · 免费/开源/论文/编程/短视频/电商选型指南 · AI 导航聚合站",
+                title=f"AI 场景工作流专题大全 · 免费/开源/论文/编程/短视频/电商选型指南 · {brand_name}",
                 description="按真实业务场景精选 12 套 AI 工具黄金组合：完全免费、开源部署、国内直连、写论文科研、独立开发者、短视频创作、PPT 办公与电商抠图。",
                 canonical_url=hub_url,
-                active_nav="category",
+                active_nav="scene",
                 json_ld_obj=hub_ld,
                 main_html=hub_main,
                 keywords="AI工作流,AI场景推荐,免费AI工具合集,论文AI工具,电商AI工具",
@@ -599,6 +605,92 @@ def build_scene_pages(
         )
     generated_urls.insert(0, (hub_url, today_str, "daily", "0.9"))
     return generated_urls
+
+
+def _vs_sub_intent(item):
+    """Assign fine-grained sub-intent cluster so VS pages only pair true direct competitors."""
+    cat = item.get("category") or ""
+    txt = f"{item.get('name','')} {item.get('description','')} {item.get('domain','')}".lower()
+    if cat == "对话写作":
+        if re.search(r"(检测器|ai检测|aigc检测|原创|查重|plagiarism|gptzero|copyleaks|originality|detect)", txt):
+            return "ai_detector"
+        if re.search(r"(搜索引擎|ai搜索|知乎直答|秘塔|metaso|perplexity|问小白|联网搜索|phind|exa\.ai)", txt):
+            return "ai_search"
+        if re.search(r"(语法|润色|grammarly|quillbot|effidit|公文|文案|copywriting|writesonic|jasper|novelai|故事)", txt):
+            return "ai_writing"
+        return "chat_llm"
+    if cat == "编程开发":
+        if re.search(r"(ide|代码编辑器|代码补全|代码生成|编程助手|copilot|cursor|windsurf|codegeex|通义灵码|文心快码|codefuse|codewhisperer|tabnine|codebuddy)", txt):
+            return "code_ide"
+        if re.search(r"(前端|建站|ui组件|v0\.dev|bolt\.new|lovable|replit|零代码)", txt):
+            return "app_builder"
+        if re.search(r"(工作流|workflow|n8n|自动化编排|zapier)", txt):
+            return "dev_workflow"
+        if re.search(r"(3d|三维|建模|tripo|meshy)", txt):
+            return "dev_3d"
+        if re.search(r"(提示词|prompt|prompthero|aiprm)", txt):
+            return "prompt_dev"
+        return "dev_platform"
+    if cat == "图像设计":
+        if re.search(r"(抠图|去背景|修图|放大|擦除|无损|magicstudio|remove\.bg|bigjpg|改图|piccopilot|商品图)", txt):
+            return "image_edit"
+        if re.search(r"(logo|ui|海报|品牌|looka|canva|uxbot|figma|设计)", txt):
+            return "graphic_design"
+        return "image_gen"
+    if cat == "视频音频":
+        if re.search(r"(音乐|作曲|编曲|歌曲|bgm|配乐|suno|udio|mubert|海绵音乐|网易天音|beatoven|boomy)", txt):
+            return "ai_music"
+        if re.search(r"(配音|tts|语音合成|声音克隆|人声|魔音工坊|elevenlabs|podcast|音频|speechify)", txt):
+            return "ai_voice"
+        return "ai_video"
+    if cat == "办公效率":
+        if re.search(r"(\bppt\b|幻灯片|演示文稿|slides|gamma|aippt|beautiful\.ai|decktopus|chatba|tome|pitch)", txt):
+            return "ai_ppt"
+        if re.search(r"(会议|转写|纪要|录音|fireflies|otter|听悟|听记|tldv)", txt):
+            return "ai_meeting"
+        if re.search(r"(翻译|deepl|沉浸式翻译|字幕|trancy)", txt):
+            return "ai_translate"
+        if re.search(r"(思维导图|流程图|图表|napkin|processon|taskade|xmind|miro)", txt):
+            return "ai_diagram"
+        return "ai_docs_office"
+    if cat == "Agent与自动化":
+        if re.search(r"(工作流|workflow|编排|n8n|dify|coze|扣子|zapier|make\.com|fastgpt|maxkb)", txt):
+            return "agent_workflow"
+        if re.search(r"(浏览器|browser|fellou|monica|插件)", txt):
+            return "agent_browser"
+        return "agent_general"
+    if cat == "学习知识库":
+        if re.search(r"(提示词|prompt|prompthero|snackprompt|promptperfect)", txt):
+            return "prompt_lib"
+        if re.search(r"(论文|文献|学术|科研|consensus|elicit|scispace|arxiv|zotero)", txt):
+            return "academic_rag"
+        if re.search(r"(课程|教程|学习路线|入门|coursera|deeplearning|kaggle|扣叮|fast\.ai)", txt):
+            return "ai_learning"
+        return "knowledge_base"
+    return cat
+
+
+# Curated high-search-intent head-to-head anchor pairs (domain_a, domain_b)
+CURATED_VS_ANCHOR_DOMAINS = [
+    ("chatgpt.com", "deepseek.com"),
+    ("claude.ai", "deepseek.com"),
+    ("perplexity.ai", "metaso.cn"),
+    ("perplexity.ai", "zhida.zhihu.com"),
+    ("metaso.cn", "zhida.zhihu.com"),
+    ("gptzero.me", "copyleaks.com"),
+    ("cursor.com", "windsurf.com"),
+    ("github.com/features/copilot", "codegeex.cn"),
+    ("midjourney.com", "app.klingai.com"),
+    ("midjourney.com", "civitai.com"),
+    ("suno.ai", "mubert.com"),
+    ("elevenlabs.io", "moyin.com"),
+    ("gamma.app", "aippt.cn"),
+    ("beautiful.ai", "aippt.cn"),
+    ("fireflies.ai", "otter.ai"),
+    ("dify.ai", "coze.cn"),
+    ("manus.im", "fellou.ai"),
+    ("coursera.org", "deeplearning.ai"),
+]
 
 
 def build_vs_pages(
@@ -613,9 +705,16 @@ def build_vs_pages(
     is_domestic_fn,
     page_shell_html_fn,
     render_static_card_fn,
+    brand_name="AI 导航聚合站",
 ):
     vs_root = os.path.join(web_dir, "vs")
     os.makedirs(vs_root, exist_ok=True)
+    # Remove stale legacy VS directories so mispaired historical pages don't linger
+    for entry in os.listdir(vs_root):
+        ep = os.path.join(vs_root, entry)
+        if os.path.isdir(ep) and "-vs-" in entry:
+            import shutil
+            shutil.rmtree(ep, ignore_errors=True)
 
     pairs = []
     seen_pairs = set()
@@ -631,24 +730,62 @@ def build_vs_pages(
         seen_pairs.add(key)
         pairs.append((a, b, cfg))
 
+    # Build domain/url lookup for curated anchor pairs
+    cfg_by_cat = {c["cat"]: c for c in cat_configs}
+    all_flagship_by_key = {}
     for cfg in cat_configs:
+        for it in sort_tools_fn(by_cat.get(cfg["cat"], [])):
+            if it["id"] not in slug_by_id:
+                continue
+            dom = (it.get("domain") or "").lower()
+            ukey = re.sub(r"^https?://(?:www\.)?", "", (it.get("url") or "").lower()).rstrip("/")
+            if ukey and ukey not in all_flagship_by_key:
+                all_flagship_by_key[ukey] = it
+            if dom and dom not in all_flagship_by_key:
+                all_flagship_by_key[dom] = it
+
+    for ka, kb in CURATED_VS_ANCHOR_DOMAINS:
+        ia = all_flagship_by_key.get(ka)
+        ib = all_flagship_by_key.get(kb)
+        if ia and ib:
+            cfg = cfg_by_cat.get(ia.get("category")) or cfg_by_cat.get(ib.get("category")) or cat_configs[0]
+            add_pair(ia, ib, cfg)
+
+    # Pair strictly within identical sub-intent clusters inside each category
+    for cfg in cat_configs:
+        if cfg["cat"] in ("新品速递", "其他工具"):
+            continue
         cat_items = [i for i in sort_tools_fn(by_cat.get(cfg["cat"], [])) if i["id"] in slug_by_id]
-        dom_list = [i for i in cat_items if is_domestic_fn(i)]
-        ovs_list = [i for i in cat_items if not is_domestic_fn(i)]
+        clusters = {}
+        for it in cat_items:
+            sub = _vs_sub_intent(it)
+            clusters.setdefault(sub, []).append(it)
 
-        # 1. Top domestic #1 vs #2..#5
-        for j in range(1, min(5, len(dom_list))):
-            add_pair(dom_list[0], dom_list[j], cfg)
+        cat_added = 0
+        for sub_items in sorted(clusters.values(), key=len, reverse=True):
+            if len(sub_items) < 2 or cat_added >= 12:
+                continue
+            dom_list = [i for i in sub_items if is_domestic_fn(i)]
+            ovs_list = [i for i in sub_items if not is_domestic_fn(i)]
 
-        # 2. Top overseas #1..#2 vs Top domestic #1..#3 (High-intent domestic alternative queries!)
-        if ovs_list and dom_list:
-            for oi in range(min(2, len(ovs_list))):
-                for di in range(min(3, len(dom_list))):
-                    add_pair(ovs_list[oi], dom_list[di], cfg)
+            # 1. Overseas #1 vs Domestic #1..#2 (high-intent domestic alternative pairs)
+            if ovs_list and dom_list:
+                for di in range(min(2, len(dom_list))):
+                    before = len(pairs)
+                    add_pair(ovs_list[0], dom_list[di], cfg)
+                    cat_added += len(pairs) - before
 
-        # 3. Top overseas #1 vs #2..#3
-        for j in range(1, min(3, len(ovs_list))):
-            add_pair(ovs_list[0], ovs_list[j], cfg)
+            # 2. Domestic #1 vs Domestic #2..#3
+            for j in range(1, min(3, len(dom_list))):
+                before = len(pairs)
+                add_pair(dom_list[0], dom_list[j], cfg)
+                cat_added += len(pairs) - before
+
+            # 3. Overseas #1 vs Overseas #2..#3
+            for j in range(1, min(3, len(ovs_list))):
+                before = len(pairs)
+                add_pair(ovs_list[0], ovs_list[j], cfg)
+                cat_added += len(pairs) - before
 
     generated_urls = []
     vs_links_by_cat = {}
@@ -846,10 +983,10 @@ def build_vs_pages(
             f.write(
                 page_shell_html_fn(
                     rel_root="../../",
-                    title=f"{na} vs {nb} 哪个好用？2026 功能、免费额度与国内直连对比 · AI 导航聚合站",
+                    title=f"{na} vs {nb} 哪个好用？2026 功能、免费额度与国内直连对比 · {brand_name}",
                     description=f"{na}（{a['domain']}）与 {nb}（{b['domain']}）全方位对比：{verdict[:95]}",
                     canonical_url=canon,
-                    active_nav="category",
+                    active_nav="vs",
                     json_ld_obj=ld_obj,
                     main_html=main_html,
                     keywords=f"{na} vs {nb},{na}和{nb}哪个好,{na}平替,{nb}平替,{disp}对比",
@@ -909,7 +1046,7 @@ def build_vs_pages(
             },
             {
                 "@type": "CollectionPage",
-                "name": f"热门 AI 工具 VS 两两深度对比库（{len(generated_urls)} 组） · AI 导航聚合站",
+                "name": f"热门 AI 工具 VS 两两深度对比库（{len(generated_urls)} 组） · {brand_name}",
                 "url": vs_hub_url,
                 "inLanguage": "zh-CN",
             },
@@ -919,10 +1056,10 @@ def build_vs_pages(
         f.write(
             page_shell_html_fn(
                 rel_root="../",
-                title=f"AI 工具 VS 对比排行榜（{len(generated_urls)} 组国内外主流大模型与工具横评） · AI 导航聚合站",
+                title=f"AI 工具 VS 对比排行榜（{len(generated_urls)} 组国内外主流大模型与工具横评） · {brand_name}",
                 description="收录国内外头部 AI 工具两两同屏横评：对比核心能力、免费额度、国内直连稳定性与选型建议。",
                 canonical_url=vs_hub_url,
-                active_nav="category",
+                active_nav="vs",
                 json_ld_obj=vs_hub_ld,
                 main_html=vs_hub_main,
                 keywords="AI工具对比,大模型对比,ChatGPT vs DeepSeek,Cursor对比,AI选型指南",
@@ -932,7 +1069,7 @@ def build_vs_pages(
     return generated_urls, vs_links_by_cat, vs_links_by_tool_id
 
 
-def prerender_news_and_moyu(web_dir, base_url, news_data, hotlist_data, entities, today_str):
+def prerender_news_and_moyu(web_dir, base_url, news_data, hotlist_data, entities, today_str, brand_name="AI 导航聚合站"):
     # 1. Pre-render web/news/index.html
     news_html_path = os.path.join(web_dir, "news", "index.html")
     news_items = (news_data or {}).get("items") or []
@@ -997,7 +1134,7 @@ def prerender_news_and_moyu(web_dir, base_url, news_data, hotlist_data, entities
         news_ld = {
             "@context": "https://schema.org",
             "@type": "CollectionPage",
-            "name": "AI 资讯速递 · AI 导航聚合站",
+            "name": f"AI 资讯速递 · {brand_name}",
             "url": f"{base_url}/news/",
             "description": f"实时同步前沿 AI 行业动态、大模型发布、智能体开发与多模态技术速递（更新于 {today_str}）。",
             "inLanguage": "zh-CN",
@@ -1074,7 +1211,7 @@ def prerender_news_and_moyu(web_dir, base_url, news_data, hotlist_data, entities
         moyu_ld = {
             "@context": "https://schema.org",
             "@type": "CollectionPage",
-            "name": "全网实时热榜 · AI 导航聚合站",
+            "name": f"全网实时热榜 · {brand_name}",
             "url": f"{base_url}/moyu/",
             "description": f"聚合 36氪、少数派、掘金、CSDN、知乎、微博、B站等 {len(platforms)} 大平台实时热榜。",
             "inLanguage": "zh-CN",
@@ -1094,15 +1231,15 @@ def prerender_news_and_moyu(web_dir, base_url, news_data, hotlist_data, entities
             f.write(mraw)
 
 
-def write_openapi_spec(web_dir, base_url, total_items):
+def write_openapi_spec(web_dir, base_url, total_items, brand_name="AI 导航聚合站", brand_en="AI Nav Hub"):
     spec = {
         "openapi": "3.1.0",
         "info": {
-            "title": "AI 导航聚合站 (AI Nav Hub) Open Discovery API",
-            "version": "1.2.0",
+            "title": f"{brand_name} ({brand_en}) Open Discovery API",
+            "version": "1.3.0",
             "description": (
                 f"面向大模型智能体（AI Agents）、研究助手与开发者的零认证只读检索接口。"
-                f"支持按中英文关键词、10 大分类、国内免翻墙直连属性及免费/开源模式实时检索全库 {total_items} 款已清洗 AI 工具。"
+                f"支持按中英文关键词、9 大纯净 AI 分类、国内免翻墙直连属性及免费/开源模式实时检索全库 {total_items} 款已清洗 AI 工具。"
             ),
         },
         "servers": [{"url": base_url}],
@@ -1123,7 +1260,7 @@ def write_openapi_spec(web_dir, base_url, total_items):
                             "name": "category",
                             "in": "query",
                             "required": False,
-                            "description": "一级分类（对话写作/编程开发/图像设计/视频音频/办公效率/Agent与自动化/学习知识库/划水摸鱼/新品速递/其他工具）",
+                            "description": "一级分类（对话写作/编程开发/图像设计/视频音频/办公效率/Agent与自动化/学习知识库/新品速递/其他工具）",
                             "schema": {"type": "string"},
                         },
                         {

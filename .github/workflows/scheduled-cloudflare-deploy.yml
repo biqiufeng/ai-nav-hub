@@ -102,15 +102,33 @@ jobs:
           assert news_items >= 10, f"Too few news items: {news_items}"
           PY
 
-      - name: Build static SEO & GEO pages (Categories, Daily Briefs, llms.txt, RSS, Sitemap)
+      - name: Build static SEO & GEO pages (Categories, Daily Briefs, Trust/Partner, llms.txt, RSS, Sitemap)
         env:
           CF_LIVE_URL: ${{ vars.CF_LIVE_URL }}
+          SITE_BRAND_NAME: ${{ vars.SITE_BRAND_NAME }}
+          SITE_BRAND_EN: ${{ vars.SITE_BRAND_EN }}
+          SITE_TAGLINE: ${{ vars.SITE_TAGLINE }}
+          SITE_OPERATOR_NAME: ${{ vars.SITE_OPERATOR_NAME }}
+          SITE_ICP_NUMBER: ${{ vars.SITE_ICP_NUMBER }}
+          SITE_PSB_NUMBER: ${{ vars.SITE_PSB_NUMBER }}
+          SITE_PSB_CODE: ${{ vars.SITE_PSB_CODE }}
+          SITE_CONTACT_EMAIL: ${{ vars.SITE_CONTACT_EMAIL }}
+          SITE_CONTACT_WECHAT: ${{ vars.SITE_CONTACT_WECHAT }}
+          SITE_VERIFY_BAIDU: ${{ vars.SITE_VERIFY_BAIDU }}
+          SITE_VERIFY_BING: ${{ vars.SITE_VERIFY_BING }}
+          SITE_VERIFY_SOGOU: ${{ vars.SITE_VERIFY_SOGOU }}
+          SITE_VERIFY_SHENMA: ${{ vars.SITE_VERIFY_SHENMA }}
+          SITE_VERIFY_BYTEDANCE: ${{ vars.SITE_VERIFY_BYTEDANCE }}
+          SITE_VERIFY_GOOGLE: ${{ vars.SITE_VERIFY_GOOGLE }}
+          SITE_SHOW_PARTNER_NAV: ${{ vars.SITE_SHOW_PARTNER_NAV }}
         shell: bash
         run: |
           LIVE_BASE="${CF_LIVE_URL:-https://dlzbkj-ai.pages.dev}"
           mkdir -p web/daily
           curl -fsSL -m 15 "$LIVE_BASE/daily/history.json" -o web/daily/history.json 2>/dev/null || true
-          python3 crawler/build_seo_geo.py --web-dir web --base-url "$LIVE_BASE"
+          curl -fsSL -m 15 "$LIVE_BASE/sitemap-core.xml" -o web/sitemap-core.xml 2>/dev/null || true
+          curl -fsSL -m 15 "$LIVE_BASE/sitemap-tools.xml" -o web/sitemap-tools.xml 2>/dev/null || true
+          python3 crawler/build_seo_geo.py --web-dir web --base-url "$LIVE_BASE" --indexnow-delta-file /tmp/indexnow-delta.json
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -154,4 +172,4 @@ jobs:
         shell: bash
         run: |
           LIVE_BASE="${CF_LIVE_URL:-https://dlzbkj-ai.pages.dev}"
-          python3 crawler/build_seo_geo.py --web-dir web --base-url "$LIVE_BASE" --push-indexnow || true
+          python3 crawler/build_seo_geo.py --web-dir web --base-url "$LIVE_BASE" --indexnow-delta-file /tmp/indexnow-delta.json --push-indexnow-only || true

@@ -35,7 +35,6 @@ CATEGORIES = [
     "办公效率",
     "Agent与自动化",
     "学习知识库",
-    "划水摸鱼",
     "新品速递",
     "其他工具",
 ]
@@ -43,14 +42,28 @@ CATEGORIES = [
 TRACKING_PARAMS = {
     "utm", "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
     "utm_id", "utm_from", "utm_type", "utm_page", "utm_plan", "utm_unit", "utm_keyword",
-    "ref", "referrer", "referrer_s", "from", "fromid", "regfrom", "spm", "sqm",
+    "ref", "ref_id", "ref_code", "referral", "referrer", "referrer_s",
+    "from", "fromid", "regfrom", "spm", "sqm",
     "source", "via", "share", "invite", "invite_code", "invitecode",
     "invitationcode", "invitationtype", "inviterid", "huiwainvitecode", "usercode",
     "code", "sourcepage", "ch", "channel", "channelcode", "_channel_track_key",
     "hmmd", "hmsr", "hmpl", "hmkw", "hmci", "track_id", "adtag", "fpr",
     "_bhlid", "_f", "cgv", "rmd", "bd_vid", "gclid", "fbclid", "msclkid",
-    "aff", "aff_id", "promo",
+    "aff", "aff_id", "promo", "sid", "r", "partner", "tap_a", "irclickid", "uuid",
+    "fr", "cwpvia", "partner_uuid", "cps_code", "ref_aff", "fp_ref", "lmref",
+    "sc_ref", "invite_ref", "icode", "track", "sub_track", "dutoken",
+    "invitesource", "dist_source", "searchfr", "third_id", "tid1",
 }
+
+INVITE_PATH_RE = re.compile(
+    r"/(?:invite(?:code)?(?:/[^/?#]+)?|console/register-invite(?:/[^/?#]+)?|"
+    r"invitation-affiliate|events/invite|hy_api/activity/invite|utms/[0-9a-f]{16,})$",
+    re.I,
+)
+MALFORMED_PATH_TRACKING_RE = re.compile(
+    r"/&(?:utm_|track_id|hmmd|hmsr|ref=|from=|_channel_track_key).*$",
+    re.I,
+)
 
 PROMO_VALUE_PREFIXES = (
     "aibot", "aigjj", "botrm", "dlz_aibot", "futuretools", "futurepedia",
@@ -64,6 +77,10 @@ def is_tracking_param(key, val):
     if kl in TRACKING_PARAMS or kl.startswith(("utm_", "hmsr", "hmmd")):
         return True
     if kl in ("s", "f", "id", "pic", "c") and any(vl.startswith(p) for p in PROMO_VALUE_PREFIXES):
+        return True
+    if kl == "register" and vl == "invite":
+        return True
+    if kl == "authuser" and ("ref=" in vl or "futuretools" in vl or "futurepedia" in vl):
         return True
     return False
 
@@ -163,12 +180,14 @@ def normalize_url(raw_url):
     host = p.netloc.lower()
     if not host or "." not in host:
         return ""
-    query_pairs = [
-        (k, v)
-        for k, v in urllib.parse.parse_qsl(p.query, keep_blank_values=False)
-        if not is_tracking_param(k, v)
-    ]
-    path = p.path.rstrip("/")
+    query_pairs = []
+    for k, v in urllib.parse.parse_qsl(p.query, keep_blank_values=False):
+        if is_tracking_param(k, v):
+            continue
+        clean_v = re.sub(r"\?(?:ref|utm_[a-z_]+|via)=.*$", "", v, flags=re.I)
+        query_pairs.append((k, clean_v))
+    path = MALFORMED_PATH_TRACKING_RE.sub("", p.path).rstrip("/")
+    path = INVITE_PATH_RE.sub("", path).rstrip("/")
     if path == "/":
         path = ""
     new_query = urllib.parse.urlencode(query_pairs)
@@ -223,10 +242,6 @@ def has_word(text, words):
 
 
 def _match_category(text):
-    if has_word(text, (
-        "划水摸鱼", "摸鱼", "在线游戏", "运动健康", "音乐 影视", "影音影视", "磁力搜索",
-    )):
-        return "划水摸鱼"
     if has_word(text, (
         "agent", "agents", "智能体", "工作流", "workflow", "workflows",
         "automation", "automations", "自动化", "mcp", "openclaw", "dify", "coze", "扣子",

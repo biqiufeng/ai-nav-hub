@@ -234,6 +234,124 @@ CURATED_FIXES = {
         "公文宝",
         "公文宝是面向政务与企事业单位场景的 AI 公文辅助写作工具，内置丰富法定公文与事务文书模板，支持大纲拟定、材料扩写与规范审校。",
     ),
+    "deepseek.com": (
+        "DeepSeek",
+        "深度求索（DeepSeek）推出的国产开源大模型与 AI 智能对话助手，支持深度思考推理、联网搜索、代码生成与长文档解析，网页端与移动端完全免费使用。",
+    ),
+    "perplexity.ai": (
+        "Perplexity",
+        "Perplexity 是新一代 AI 对话式搜索引擎与深度研究工具，支持实时联网检索、多轮上下文追问并附带可核验的权威引用来源。",
+    ),
+    "beautiful.ai": (
+        "Beautiful.ai",
+        "Beautiful.ai 是一款 AI 驱动的在线演示文稿与幻灯片自动排版平台，内置智能设计模板，帮助职场团队高效生成专业商业 PPT。",
+    ),
+    "decktopus.com": (
+        "Decktopus AI",
+        "Decktopus AI 是一款面向职场与教学场景的在线 AI 演示文稿生成器，输入主题即可自动生成幻灯片结构、演讲备注与视觉配图。",
+    ),
+    "chatba.com": (
+        "ChatBA",
+        "ChatBA 是一款支持自然语言转 PPT（Text-to-PPT）的 AI 幻灯片即时生成工具，可快速导出演示文稿框架与页面排版。",
+    ),
+    "midjourney.com": (
+        "Midjourney",
+        "Midjourney 是全球领先的 AI 图像生成与视觉艺术创作平台，以细腻光影、风格控制与高美学质感著称，广泛用于插画、概念设计与商业视觉创作。",
+    ),
+    "chatgpt.com": (
+        "ChatGPT",
+        "OpenAI 推出的全球旗舰多模态 AI 对话助手，支持联网检索、深度推理、代码编写、数据分析与图像语音交互，提供免费基础版与 Plus/Team 订阅方案。",
+    ),
+    "kimi.com": (
+        "Kimi智能助手",
+        "月之暗面（Moonshot AI）推出的国产长上下文 AI 对话与研究助手，国内直连免费使用，擅长超长文档/PDF 解析、联网资料整理与中文深度写作。",
+    ),
+}
+
+# Compliance & ICP-safety blocklist: non-AI pirate movie/BT/magnet/game/recipe sites
+NON_AI_COMPLIANCE_BLOCKED_DOMAINS = {
+    "360zy5.com", "qwqw818.sbs", "ikunzy.net", "1lou.me", "btlm.info",
+    "seedhub.cc", "greenvideo.cc", "tool.liumingye.cn", "gamer520.com",
+    "dlpanda.com", "knaben.org", "at38.cn", "xiachufang.com", "2020game.io",
+    "996.ninja", "play-cs.com", "poki.com", "crazygames.com", "airconsole.com",
+    "darebee.com", "musclewiki.com", "listen1.github.io", "lxmusic.toside.cn",
+    "musicfree.catcat.work", "builditapp.com", "nikonsmallworld.com",
+    "loot-drop.io", "newsminimalist.com", "make.mk", "pc.qq.com",
+    "hongjing.io", "yikm.net", "dos.zczc.cz",
+    "fmhy.net", "magazinelib.com", "jiumodiary.com",
+    "artarchstudio.cgaff.link", "payments.pabbly.com", "squirrly.idevaffiliate.com",
+}
+
+NON_AI_COMPLIANCE_RE = re.compile(
+    r"(资源站|全网最全片库|BT之家|BT种子|磁力搜索|磁力链接|DHT网络|"
+    r"VIP在线视频解析|VIP视频解析|免费游戏下载平台|在线玩CS|无水印下载解析|"
+    r"海量菜谱|烹饪教学视频|影视资源采集|电影.*电视剧.*动漫.*在线观看|"
+    r"免费影视|追剧体验|网盘下载.*电影|闯关类游戏|小游戏平台)",
+    re.I,
+)
+
+# Legitimate creative/reading utilities previously placed under 划水摸鱼 -> clean AI/media categories
+LEISURE_SAFE_REROUTE = {
+    "freesound.cn": "视频音频",
+    "freesound.org": "视频音频",
+    "app.soundstripe.com": "视频音频",
+    "soundstripe.com": "视频音频",
+    "freepd.com": "视频音频",
+    "mp3cut.net": "视频音频",
+    "convertio.co": "视频音频",
+    "zeli.app": "学习知识库",
+}
+
+# Canonical URL consolidation for duplicate flagship entries & invite paths
+DOMAIN_ALIAS_RULES = [
+    (re.compile(r"^https?://(?:www\.)?chat\.deepseek\.com(?:/.*)?$", re.I), "https://deepseek.com"),
+    (re.compile(r"^https?://(?:www\.)?kimi\.moonshot\.cn(?:/.*)?$", re.I), "https://kimi.com"),
+    (re.compile(r"^https?://(?:www\.)?chat\.openai\.com(?:/.*)?$", re.I), "https://chatgpt.com"),
+    (re.compile(r"^https?://(?:www\.)?wenxin\.baidu\.com(?:/.*)?$", re.I), "https://yiyan.baidu.com"),
+    (re.compile(r"^https?://(?:www\.)?midjourney\.com/home/?$", re.I), "https://www.midjourney.com"),
+    (re.compile(r"^https?://cloud\.siliconflow\.cn/i/[^/?#]+.*$", re.I), "https://cloud.siliconflow.cn"),
+    (re.compile(r"^https?://affiliate\.notion\.so(?:/.*)?$", re.I), "https://www.notion.so/product/ai"),
+    (re.compile(r"^https?://deepgram\.partnerlinks\.io(?:/.*)?$", re.I), "https://deepgram.com"),
+    (re.compile(r"^https?://partner\.canva\.com/kjnJeV(?:/.*)?$", re.I), "https://www.canva.com/ai-image-generator"),
+    (re.compile(r"^https?://partner\.canva\.com/a1JrqY(?:/.*)?$", re.I), "https://www.canva.com/magic-write"),
+    (re.compile(r"^https?://login\.123pan\.com(?:/.*)?$", re.I), "https://www.123pan.com"),
+]
+
+# Authoritative category corrections for high-profile misclassified tools
+CURATED_CATEGORY_OVERRIDES = {
+    "beautiful.ai": "办公效率",
+    "chatba.com": "办公效率",
+    "decktopus.com": "办公效率",
+    "gamma.app": "办公效率",
+    "tome.app": "办公效率",
+    "aippt.cn": "办公效率",
+    "pitch.com": "办公效率",
+    "magicstudio.com": "图像设计",
+    "piccopilot.com": "图像设计",
+    "patchwork.midjourney.com": "图像设计",
+    "chatbase.co": "Agent与自动化",
+    "n8n.io": "Agent与自动化",
+    "tripo3d.ai": "图像设计",
+    "copilot.tencent.com": "编程开发",
+}
+
+CURATED_URL_CATEGORY_OVERRIDES = [
+    ("microsoft.com/en-us/microsoft-365", "办公效率"),
+    ("github.com/copilotkit/copilotkit", "编程开发"),
+    ("github.com/features/copilot", "编程开发"),
+    ("copilot.tencent.com/ide", "编程开发"),
+    ("magicstudio.com/zh/magiceraser", "图像设计"),
+]
+
+UPSTREAM_NAME_SUFFIX_RE = re.compile(
+    r"\s*(?:\||｜|—)\s*(?:AI工具集|AI智库|AIbase|鱼皮AI导航|WaytoAGI|程序员宝盒)\s*$",
+    re.I,
+)
+
+GITHUB_NON_REPO_SEGMENTS = {
+    "features", "enterprise", "pricing", "about", "marketplace",
+    "sponsors", "solutions", "copilot", "orgs", "topics",
+    "collections", "explore", "security", "team", "customer-stories",
 }
 
 # Curated pricing overrides for flagship tools
@@ -282,6 +400,31 @@ CURATED_PRICING = {
     "canva.cn": "免费额度",
     "effidit.qq.com": "完全免费",
     "wenxiaobai.com": "完全免费",
+    "yiyan.baidu.com": "免费额度",
+    "wenxin.baidu.com": "免费额度",
+    "cloud.siliconflow.cn": "免费额度",
+    "siliconflow.cn": "免费额度",
+    "siliconflow.com": "免费额度",
+    "zread.ai": "免费额度",
+    "fast.ai": "完全免费",
+    "beautiful.ai": "付费订阅",
+    "decktopus.com": "免费额度",
+    "chatba.com": "免费额度",
+    "huggingface.co": "开源免费",
+    "modelscope.cn": "开源免费",
+    "pytorch.org": "开源免费",
+    "gradio.app": "开源免费",
+    "n8n.io": "开源免费",
+    "ollama.com": "开源免费",
+    "lobehub.com": "开源免费",
+    "cherry-ai.com": "开源免费",
+    "maxkb.cn": "开源免费",
+    "fastgpt.in": "开源免费",
+    "fastgpt.io": "开源免费",
+}
+
+CURATED_URL_PRICING = {
+    "github.com/features/copilot": "免费额度",
 }
 
 FT_PRICING_MAP = {
@@ -784,8 +927,24 @@ BOILERPLATE_SENTENCE_RE = re.compile(
 )
 
 
+def clean_tool_name(raw_name):
+    s = html.unescape(repair_mojibake((raw_name or "").strip()))
+    s = re.sub(r"[\u200b-\u200f\ufeff]", "", s)
+    s = UPSTREAM_NAME_SUFFIX_RE.sub("", s).strip()
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+def canonicalize_alias_url(norm_url):
+    for rx, replacement in DOMAIN_ALIAS_RULES:
+        if rx.match(norm_url):
+            return replacement
+    return norm_url
+
+
 def smart_polish_description(name, desc, max_len=175):
-    d = repair_mojibake((desc or "").strip())
+    d = html.unescape(repair_mojibake((desc or "").strip()))
+    d = re.sub(r"[\u200b-\u200f\ufeff]", "", d)
     if not d:
         return ""
 
@@ -795,8 +954,11 @@ def smart_polish_description(name, desc, max_len=175):
         d = re.sub(rf"^{esc_name}\s*是什么[？?:\s，,。]*", "", d, flags=re.I).strip()
     d = re.sub(r"^[A-Za-z0-9\u4e00-\u9fff\-\s（）()]{1,28}是什么[？?:\s]+(?=[A-Za-z0-9\u4e00-\u9fff])", "", d).strip()
 
-    # Remove AIbase machine-speculation filler clauses
+    # Remove AIbase machine-speculation filler clauses & repeated typos
     d = BOILERPLATE_SENTENCE_RE.sub("", d).strip()
+    d = re.sub(r"([\u4e00-\u9fff]{2,8})\1", r"\1", d)
+    d = d.replace("是是", "是").replace("的的", "的")
+    d = re.sub(r"\s+zh$", "", d, flags=re.I)
     d = re.sub(r"\s+", " ", d).strip()
     if not d:
         return ""
@@ -825,16 +987,33 @@ def smart_polish_description(name, desc, max_len=175):
     return d
 
 
+def _is_real_git_repo_url(url_lower):
+    p = urllib.parse.urlsplit(url_lower)
+    host = re.sub(r"^www\.", "", p.netloc)
+    if host not in ("github.com", "gitee.com", "gitlab.com"):
+        return False
+    segs = [s for s in p.path.strip("/").split("/") if s]
+    if len(segs) < 2:
+        return False
+    if segs[0] in GITHUB_NON_REPO_SEGMENTS:
+        return False
+    return True
+
+
 def infer_pricing(item, ft_meta):
     dom = (item.get("domain") or "").lower()
     url = (item.get("url") or "").lower()
+    url_key = re.sub(r"^https?://(?:www\.)?", "", url).rstrip("/")
+    for prefix, label in CURATED_URL_PRICING.items():
+        if url_key == prefix or url_key.startswith(prefix + "/"):
+            return label
     if dom in CURATED_PRICING:
         return CURATED_PRICING[dom]
     for root, label in CURATED_PRICING.items():
         if dom.endswith("." + root):
             return label
 
-    if dom in ("github.com", "gitee.com", "gitlab.com", "modelscope.cn") or "/github.com/" in url:
+    if _is_real_git_repo_url(url) or dom == "modelscope.cn":
         return "开源免费"
 
     # Check FutureTools upstream pricing_tier
@@ -847,16 +1026,14 @@ def infer_pricing(item, ft_meta):
                 return mapped
 
     text = f"{item.get('name', '')} {item.get('description', '')}".lower()
-    if re.search(r"(开源|open[- ]source|mit license|apache 2|self[- ]host|可本地部署|源码)", text):
+    if re.search(r"(开源免费|开源项目|开源框架|开源大模型|开源的|源码开放|open[- ]source|mit license|apache 2|self[- ]host|可本地部署)", text):
         return "开源免费"
-    if re.search(r"(完全免费|永久免费|免费无限制|100%\s*free|free forever|totally free|completely free|免费开源)", text):
+    if re.search(r"(完全免费|永久免费|免费无限制|100%\s*free|free forever|totally free|completely free)", text):
         return "完全免费"
     if re.search(r"(免费试用|免费额度|免费版|免费体验|免费使用|freemium|free plan|free tier|free trial|start for free)", text):
         return "免费额度"
     if re.search(r"(付费订阅|按量计费|企业付费|paid plan|subscription)", text):
         return "付费订阅"
-    if item.get("category") == "划水摸鱼":
-        return "完全免费"
     return "免费额度"
 
 
@@ -1071,6 +1248,7 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
         "unwrapped_urls": 0,
         "merged_duplicates": 0,
         "dropped_dead_or_parked": 0,
+        "dropped_non_ai_compliance": 0,
         "repaired_mojibake": 0,
         "bilingual_enriched": 0,
     }
@@ -1078,7 +1256,7 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
     # Pre-index existing official keys -> original ID so user localStorage favorites never break!
     canonical_id_by_key = {}
     for it in raw_items:
-        u = normalize_url(it.get("url") or "")
+        u = canonicalize_alias_url(normalize_url(it.get("url") or ""))
         if u and domain_of(u) not in WRAPPER_HOSTS:
             k = dedupe_key(u)
             if k not in canonical_id_by_key and it.get("id"):
@@ -1091,7 +1269,7 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
         if not orig_url:
             continue
 
-        # 1. Unwrap wrapper URL if resolved
+        # 1. Unwrap wrapper URL if resolved, then apply domain alias & tracking param strip
         final_url = orig_url
         if domain_of(orig_url) in WRAPPER_HOSTS:
             unwrapped = redirect_cache.get(orig_url) or ""
@@ -1099,6 +1277,7 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
                 final_url = normalize_url(unwrapped) or orig_url
                 if final_url != orig_url:
                     stats_report["unwrapped_urls"] += 1
+        final_url = canonicalize_alias_url(normalize_url(final_url) or final_url)
 
         dom = domain_of(final_url)
         if not dom or dom in SKIP_DOMAINS:
@@ -1113,22 +1292,54 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
             stats_report["dropped_dead_or_parked"] += 1
             continue
 
+        # 2b. Compliance & ICP-safety filter: purge pirate movie/BT/game/non-AI leisure entries
+        raw_name_probe = html.unescape(it.get("name") or "")
+        raw_desc_probe = html.unescape(it.get("description") or "")
+        if _matches_domain_set(dom, NON_AI_COMPLIANCE_BLOCKED_DOMAINS) or NON_AI_COMPLIANCE_RE.search(
+            f"{raw_name_probe} {raw_desc_probe}"
+        ):
+            stats_report["dropped_non_ai_compliance"] += 1
+            continue
+
+        if it.get("category") in ("划水摸鱼", "影音娱乐"):
+            reroute_cat = LEISURE_SAFE_REROUTE.get(dom)
+            if reroute_cat:
+                it["category"] = reroute_cat
+            else:
+                stats_report["dropped_non_ai_compliance"] += 1
+                continue
+
         it["url"] = final_url
         it["domain"] = dom
 
-        # 3. Repair Mojibake in name/description & apply curated fixes
+        # 3. Repair Mojibake & HTML entities in name/description, strip upstream suffixes & apply curated fixes
         if has_mojibake(it.get("name", "")) or has_mojibake(it.get("description", "")):
             stats_report["repaired_mojibake"] += 1
-            it["name"] = repair_mojibake(it.get("name", ""))
-            it["description"] = repair_mojibake(it.get("description", ""))
+        it["name"] = clean_tool_name(it.get("name", ""))
+        it["description"] = html.unescape(repair_mojibake(it.get("description", "")))
 
-        if dom in CURATED_FIXES:
+        url_path_clean = urllib.parse.urlsplit(final_url).path.strip("/").lower()
+        if dom in CURATED_FIXES and url_path_clean in ("", "home", "zh", "en", "zh-cn", "chat"):
             c_name, c_desc = CURATED_FIXES[dom]
             it["name"] = c_name
             it["description"] = c_desc
 
-        # Re-evaluate category if previously stuck in 其他工具
-        if it.get("category") == "其他工具":
+        # Authoritative category corrections
+        url_key_low = re.sub(r"^https?://(?:www\.)?", "", final_url.lower()).rstrip("/")
+        cat_overridden = False
+        for prefix, target_cat in CURATED_URL_CATEGORY_OVERRIDES:
+            if url_key_low == prefix or url_key_low.startswith(prefix + "/"):
+                it["category"] = target_cat
+                cat_overridden = True
+                break
+        if not cat_overridden and dom in CURATED_CATEGORY_OVERRIDES:
+            it["category"] = CURATED_CATEGORY_OVERRIDES[dom]
+            cat_overridden = True
+
+        # Re-evaluate category if previously stuck in 其他工具 or retired category
+        if not cat_overridden and it.get("category") not in CATEGORIES:
+            it["category"] = map_category("", it.get("name", ""), it.get("description", ""))
+        elif not cat_overridden and it.get("category") == "其他工具":
             re_cat = map_category("", it.get("name", ""), it.get("description", ""))
             if re_cat != "其他工具":
                 it["category"] = re_cat

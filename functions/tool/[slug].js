@@ -1,8 +1,8 @@
 /**
  * Cloudflare Pages Dynamic Route: GET /tool/:slug
- * Serves all 8,240+ AI tool detail & domestic-alternative comparison pages at the Cloudflare Edge.
+ * Serves all curated AI tool detail & domestic-alternative comparison pages at the Cloudflare Edge.
  * - Pre-built flagship static pages delegate to Pages ASSETS when present.
- * - Long-tail tools (7,600+ items) render full semantic HTML + SoftwareApplication/Offer/FAQPage JSON-LD at Edge
+ * - Long-tail tools render full semantic HTML + SoftwareApplication/Offer/FAQPage JSON-LD at Edge
  *   and cache in Cloudflare Edge Cache for 24h (s-maxage=86400).
  */
 
@@ -16,6 +16,7 @@ import {
   regionLabel,
   todayCstDate,
 } from "../../edge-lib/catalog-runtime.js";
+import { SITE_CONFIG } from "../../edge-lib/site-config.js";
 
 function pricingChipHtml(pricing) {
   if (!pricing) return "";
@@ -107,7 +108,6 @@ function renderSubmitDialogHtml() {
             <option value="办公效率">办公效率</option>
             <option value="Agent与自动化">Agent与自动化</option>
             <option value="学习知识库">学习知识库</option>
-            <option value="影音娱乐">影音娱乐</option>
             <option value="新品速递">新品速递</option>
             <option value="其他工具">其他工具</option>
           </select>
@@ -130,7 +130,52 @@ function renderSubmitDialogHtml() {
   </dialog>`;
 }
 
-function renderShellHtml({ relRoot, title, description, canonicalUrl, jsonLdObj, mainHtml, keywords }) {
+function renderFooterHtml(relRoot) {
+  const brand = SITE_CONFIG.brandName;
+  const partnerLink = SITE_CONFIG.showPartnerNav ? `\n        <a href="${relRoot}partner/">商务合作</a>` : "";
+  const ghUrl = SITE_CONFIG.contact?.github || "https://github.com/biqiufeng/ai-nav-hub";
+  const icpNum = (SITE_CONFIG.icp?.number || "").trim();
+  const icpUrl = (SITE_CONFIG.icp?.url || "https://beian.miit.gov.cn/").trim();
+  const psbNum = (SITE_CONFIG.psb?.number || "").trim();
+  const psbCode = (SITE_CONFIG.psb?.code || "").trim();
+  const opName = (SITE_CONFIG.operatorName || "").trim();
+  const compParts = [];
+  if (opName) compParts.push(`<span>© ${escHtml(opName)}</span>`);
+  if (icpNum) compParts.push(`<a href="${escHtml(icpUrl)}" target="_blank" rel="noopener noreferrer">${escHtml(icpNum)}</a>`);
+  if (psbNum) {
+    const psbHref = psbCode
+      ? `https://beian.mps.gov.cn/#/query/webSearch?code=${encodeURIComponent(psbCode)}`
+      : "https://beian.mps.gov.cn/";
+    compParts.push(`<a href="${psbHref}" target="_blank" rel="noopener noreferrer">${escHtml(psbNum)}</a>`);
+  }
+  const compRow = compParts.length > 0 ? `\n    <div class="site-footer__inner site-footer__compliance">${compParts.join(' <span aria-hidden="true">·</span> ')}</div>` : "";
+  return `  <footer class="site-footer">
+    <div class="site-footer__inner site-footer__bar">
+      <p class="site-footer__copy">${escHtml(brand)} · 每日自动同步国内外主流 AI 工具、早报与热榜 · 零弹窗免登录</p>
+      <nav class="site-footer__links" aria-label="站点底部导航">
+        <button class="footer-link-btn" id="installAppBtn" type="button" hidden>安装桌面应用</button>
+        <button class="footer-link-btn" type="button" command="show-modal" commandfor="submitToolDialog">免费提交工具收录</button>
+        <a href="${relRoot}scene/">场景专题</a>
+        <a href="${relRoot}vs/">VS对比库</a>
+        <a href="${relRoot}category/">分类专题</a>
+        <a href="${relRoot}tool/">热门工具库</a>
+        <a href="${relRoot}daily/">每日AI早报</a>
+        <a href="${relRoot}about/">关于我们</a>
+        <a href="${relRoot}privacy/">隐私政策</a>
+        <a href="${relRoot}disclaimer/">免责声明</a>${partnerLink}
+        <a href="${relRoot}api/mcp">MCP服务</a>
+        <a href="${relRoot}llms.txt">llms.txt</a>
+        <a href="${relRoot}openapi.json">OpenAPI</a>
+        <a href="${relRoot}feed.xml">RSS订阅</a>
+        <a href="${relRoot}sitemap.xml">Sitemap</a>
+        <a href="${escHtml(ghUrl)}" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+    </div>${compRow}
+  </footer>`;
+}
+
+function renderShellHtml({ relRoot, originBase, title, description, canonicalUrl, jsonLdObj, mainHtml, keywords }) {
+  const brand = SITE_CONFIG.brandName;
   const ldJson = JSON.stringify(jsonLdObj);
   return `<!doctype html>
 <html lang="zh-CN">
@@ -151,26 +196,26 @@ function renderShellHtml({ relRoot, title, description, canonicalUrl, jsonLdObj,
   <meta name="keywords" content="${escHtml(keywords)}">
   <link rel="canonical" href="${escHtml(canonicalUrl)}">
   <link rel="manifest" href="${relRoot}manifest.webmanifest">
-  <link rel="search" type="application/opensearchdescription+xml" title="AI 导航聚合站" href="${relRoot}opensearch.xml">
-  <link rel="alternate" type="application/rss+xml" title="AI 导航聚合站 · 每日 AI 资讯 RSS" href="https://dlzbkj-ai.pages.dev/feed.xml">
+  <link rel="search" type="application/opensearchdescription+xml" title="${escHtml(brand)}" href="${relRoot}opensearch.xml">
+  <link rel="alternate" type="application/rss+xml" title="${escHtml(brand)} · 每日 AI 资讯 RSS" href="${escHtml(originBase)}/feed.xml">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="AI 导航聚合站">
+  <meta property="og:site_name" content="${escHtml(brand)}">
   <meta property="og:locale" content="zh_CN">
   <meta property="og:title" content="${escHtml(title)}">
   <meta property="og:description" content="${escHtml(description)}">
   <meta property="og:url" content="${escHtml(canonicalUrl)}">
-  <meta property="og:image" content="https://dlzbkj-ai.pages.dev/og-cover.png?v=2">
+  <meta property="og:image" content="${escHtml(originBase)}/og-cover.png?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="${escHtml(title)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${escHtml(title)}">
   <meta name="twitter:description" content="${escHtml(description)}">
-  <meta name="twitter:image" content="https://dlzbkj-ai.pages.dev/og-cover.png?v=2">
+  <meta name="twitter:image" content="${escHtml(originBase)}/og-cover.png?v=2">
   <link rel="icon" type="image/png" sizes="64x64" href="${relRoot}favicon.png?v=5">
   <link rel="apple-touch-icon" sizes="180x180" href="${relRoot}apple-touch-icon.png?v=5">
   <link rel="stylesheet" href="${relRoot}styles.css?v=20">
-  <link rel="stylesheet" href="${relRoot}seo-geo.css?v=2">
+  <link rel="stylesheet" href="${relRoot}seo-geo.css?v=3">
   <script type="application/ld+json">${ldJson}</script>
   <script type="module" src="${relRoot}subpage.js?v=4"></script>
 </head>
@@ -178,9 +223,9 @@ function renderShellHtml({ relRoot, title, description, canonicalUrl, jsonLdObj,
   <header class="top-bar site-header" id="topBar">
     <div class="top-bar__inner">
       <div class="top-bar__left">
-        <a class="brand" href="${relRoot}" aria-label="AI 导航聚合站首页">
+        <a class="brand" href="${relRoot}" aria-label="${escHtml(brand)}首页">
           <img class="brand__icon" src="${relRoot}logo.jpg?v=5" alt="" width="28" height="28">
-          <span class="brand__name">AI 导航聚合站</span>
+          <span class="brand__name">${escHtml(brand)}</span>
         </a>
       </div>
       <div class="top-bar__actions">
@@ -221,26 +266,7 @@ function renderShellHtml({ relRoot, title, description, canonicalUrl, jsonLdObj,
   <main class="seo-shell">
 ${mainHtml}
   </main>
-  <footer class="site-footer">
-    <div class="site-footer__inner site-footer__bar">
-      <p class="site-footer__copy">AI 导航聚合站 · 每日自动同步国内外主流 AI 工具、早报与热榜 · 零广告免登录</p>
-      <nav class="site-footer__links" aria-label="站点底部导航">
-        <button class="footer-link-btn" id="installAppBtn" type="button" hidden>安装桌面应用</button>
-        <button class="footer-link-btn" type="button" command="show-modal" commandfor="submitToolDialog">免费提交工具收录</button>
-        <a href="${relRoot}scene/">场景专题</a>
-        <a href="${relRoot}vs/">VS对比库</a>
-        <a href="${relRoot}category/">分类专题</a>
-        <a href="${relRoot}tool/">热门工具库</a>
-        <a href="${relRoot}daily/">每日AI早报</a>
-        <a href="${relRoot}api/mcp">MCP服务</a>
-        <a href="${relRoot}llms.txt">llms.txt</a>
-        <a href="${relRoot}openapi.json">OpenAPI</a>
-        <a href="${relRoot}feed.xml">RSS订阅</a>
-        <a href="${relRoot}sitemap.xml">Sitemap</a>
-        <a href="https://github.com/biqiufeng/ai-nav-hub" target="_blank" rel="noopener noreferrer">GitHub</a>
-      </nav>
-    </div>
-  </footer>
+${renderFooterHtml(relRoot)}
 ${renderSubmitDialogHtml()}
   <div class="toast-region" aria-live="polite" aria-atomic="true">
     <div class="toast" id="toast" hidden></div>
@@ -285,8 +311,9 @@ export async function onRequestGet(context) {
   if (!item) {
     const notFoundHtml = renderShellHtml({
       relRoot: "../../",
-      title: "未找到该 AI 工具 · AI 导航聚合站",
-      description: "该工具页面不存在或已合并更新，请返回首页检索 8,200+ 款国内外 AI 工具。",
+      originBase,
+      title: `未找到该 AI 工具 · ${SITE_CONFIG.brandName}`,
+      description: `该工具页面不存在或已合并更新，请返回首页检索 ${index.items.length.toLocaleString("zh-CN")} 款国内外 AI 工具。`,
       canonicalUrl: `${originBase}/tool/`,
       jsonLdObj: { "@context": "https://schema.org", "@type": "WebPage", name: "404 Not Found" },
       mainHtml: `    <section class="seo-hero">
@@ -295,10 +322,10 @@ export async function onRequestGet(context) {
       <p class="seo-hero__desc">该短链可能已归并至官方主域名。你可以直接前往首页实时搜索全库 ${index.items.length.toLocaleString("zh-CN")} 款 AI 工具。</p>
       <div class="seo-hero__stats">
         <a class="btn-primary" href="../../?q=${encodeURIComponent(rawSlug)}">在全库搜索「${escHtml(rawSlug)}」→</a>
-        <a class="btn-secondary" href="../../category/">浏览 10 大分类榜单</a>
+        <a class="btn-secondary" href="../../category/">浏览 ${CATEGORY_META.length} 大分类榜单</a>
       </div>
     </section>`,
-      keywords: "AI工具检索,AI导航聚合站",
+      keywords: `AI工具检索,${SITE_CONFIG.brandName}`,
     });
     return new Response(notFoundHtml, {
       status: 404,
@@ -504,10 +531,11 @@ ${faqHtml}
     ],
   };
 
-  const title = `${name} 官网入口、核心功能与 2026 国内直连平替推荐 · AI 导航聚合站`;
+  const title = `${name} 官网入口、核心功能与 2026 国内直连平替推荐 · ${SITE_CONFIG.brandName}`;
   const metaDesc = `${name}（${domain}）官方入口与功能解析：${desc.slice(0, 82)}… 同步整理 ${altNamesTop5} 等同赛道平替工具对比。`;
   const htmlDoc = renderShellHtml({
     relRoot: "../../",
+    originBase,
     title,
     description: metaDesc,
     canonicalUrl,

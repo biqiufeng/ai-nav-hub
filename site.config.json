@@ -1,0 +1,38 @@
+{
+  "brand_name": "AI 导航聚合站",
+  "brand_en": "AI Nav Hub",
+  "tagline": "纯净直连 · 国内外主流 AI 工具、每日早报与 Agent 开放检索平台",
+  "base_url": "https://dlzbkj-ai.pages.dev",
+  "legacy_hosts": [
+    "dlzbkj-ai.pages.dev"
+  ],
+  "operator_name": "",
+  "icp": {
+    "number": "",
+    "url": "https://beian.miit.gov.cn/"
+  },
+  "psb": {
+    "number": "",
+    "code": ""
+  },
+  "contact": {
+    "email": "",
+    "wechat": "",
+    "github": "https://github.com/biqiufeng/ai-nav-hub"
+  },
+  "verification": {
+    "bing": "B2F44D3D0A74F583564CE90A92216ACF",
+    "baidu": "",
+    "sogou": "",
+    "shenma": "",
+    "bytedance": "",
+    "google": ""
+  },
+  "commercial": {
+    "enabled": true,
+    "show_partner_nav": true,
+    "partner_path": "/partner/",
+    "disclosure_text": "本站坚持核心工具检索零弹窗、零强制登录。所有商业合作与精选赞助均显式标注「赞助」，并严格遵守 rel=\"sponsored\" 规范与合规审核红线。",
+    "featured_tools": []
+  }
+}

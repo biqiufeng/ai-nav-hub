@@ -1,0 +1,644 @@
+#!/usr/bin/env python3
+"""
+Unified brand, domain, ICP/PSB compliance, and lightweight monetization page generator
+for AI Nav Hub (strictly following modern-web-guidance: html, card, content-first-noise-reduction).
+"""
+import html
+import json
+import os
+import urllib.parse
+
+
+def esc(val):
+    return html.escape(str(val or ""), quote=True)
+
+
+def load_site_config(repo_root, base_url_override=""):
+    cfg_path = os.path.join(repo_root, "site.config.json")
+    cfg = {
+        "brand_name": "AI 导航聚合站",
+        "brand_en": "AI Nav Hub",
+        "tagline": "纯净直连 · 国内外主流 AI 工具、每日早报与 Agent 开放检索平台",
+        "base_url": "https://dlzbkj-ai.pages.dev",
+        "legacy_hosts": ["dlzbkj-ai.pages.dev"],
+        "operator_name": "",
+        "icp": {"number": "", "url": "https://beian.miit.gov.cn/"},
+        "psb": {"number": "", "code": ""},
+        "contact": {"email": "", "wechat": "", "github": "https://github.com/biqiufeng/ai-nav-hub"},
+        "verification": {"bing": "", "baidu": "", "sogou": "", "shenma": "", "bytedance": "", "google": ""},
+        "commercial": {
+            "enabled": True,
+            "show_partner_nav": True,
+            "partner_path": "/partner/",
+            "disclosure_text": "本站坚持核心工具检索零弹窗、零强制登录。所有商业合作与精选赞助均显式标注「赞助」，并严格遵守 rel=\"sponsored\" 规范与合规审核红线。",
+            "featured_tools": [],
+        },
+    }
+    if os.path.isfile(cfg_path):
+        try:
+            with open(cfg_path, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                for k, v in loaded.items():
+                    if isinstance(v, dict) and isinstance(cfg.get(k), dict):
+                        cfg[k].update(v)
+                    else:
+                        cfg[k] = v
+        except Exception:
+            pass
+
+    # Allow CI / GitHub Repository Variables to override seamlessly without editing code
+    env_map = {
+        "SITE_BRAND_NAME": ("brand_name",),
+        "SITE_BRAND_EN": ("brand_en",),
+        "SITE_TAGLINE": ("tagline",),
+        "SITE_OPERATOR_NAME": ("operator_name",),
+        "SITE_ICP_NUMBER": ("icp", "number"),
+        "SITE_PSB_NUMBER": ("psb", "number"),
+        "SITE_PSB_CODE": ("psb", "code"),
+        "SITE_CONTACT_EMAIL": ("contact", "email"),
+        "SITE_CONTACT_WECHAT": ("contact", "wechat"),
+        "SITE_VERIFY_BAIDU": ("verification", "baidu"),
+        "SITE_VERIFY_BING": ("verification", "bing"),
+        "SITE_VERIFY_SOGOU": ("verification", "sogou"),
+        "SITE_VERIFY_SHENMA": ("verification", "shenma"),
+        "SITE_VERIFY_BYTEDANCE": ("verification", "bytedance"),
+        "SITE_VERIFY_GOOGLE": ("verification", "google"),
+    }
+    for env_key, path_tuple in env_map.items():
+        val = (os.environ.get(env_key) or "").strip()
+        if not val:
+            continue
+        if len(path_tuple) == 1:
+            cfg[path_tuple[0]] = val
+        else:
+            cfg[path_tuple[0]][path_tuple[1]] = val
+
+    show_partner_env = (os.environ.get("SITE_SHOW_PARTNER_NAV") or "").strip().lower()
+    if show_partner_env in ("0", "false", "no"):
+        cfg["commercial"]["show_partner_nav"] = False
+    elif show_partner_env in ("1", "true", "yes"):
+        cfg["commercial"]["show_partner_nav"] = True
+
+    final_base = (base_url_override or os.environ.get("CF_LIVE_URL") or cfg.get("base_url") or "https://dlzbkj-ai.pages.dev").strip().rstrip("/")
+    cfg["base_url"] = final_base
+    cfg["host"] = urllib.parse.urlsplit(final_base).netloc.lower()
+    return cfg
+
+
+def sync_edge_site_config(repo_root, cfg):
+    """Writes edge-lib/site-config.js from site.config.json so Pages Functions never drift."""
+    edge_dir = os.path.join(repo_root, "edge-lib")
+    os.makedirs(edge_dir, exist_ok=True)
+    js_obj = {
+        "brandName": cfg["brand_name"],
+        "brandEn": cfg["brand_en"],
+        "tagline": cfg["tagline"],
+        "defaultBaseUrl": cfg["base_url"],
+        "legacyHosts": cfg.get("legacy_hosts") or ["dlzbkj-ai.pages.dev"],
+        "operatorName": cfg.get("operator_name") or "",
+        "icp": cfg.get("icp") or {"number": "", "url": "https://beian.miit.gov.cn/"},
+        "psb": cfg.get("psb") or {"number": "", "code": ""},
+        "contact": cfg.get("contact") or {},
+        "showPartnerNav": bool(cfg.get("commercial", {}).get("enabled", True) and cfg.get("commercial", {}).get("show_partner_nav", True)),
+    }
+    out_path = os.path.join(edge_dir, "site-config.js")
+    content = (
+        "// Auto-synced from site.config.json by crawler/build_seo_geo.py — do not drift manually.\n"
+        f"export const SITE_CONFIG = {json.dumps(js_obj, ensure_ascii=False, indent=2)};\n"
+    )
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(content)
+
+
+def render_verification_meta_tags(cfg):
+    v = cfg.get("verification") or {}
+    mapping = [
+        ("bing", "msvalidate.01"),
+        ("baidu", "baidu-site-verification"),
+        ("sogou", "sogou_site_verification"),
+        ("shenma", "shenma-site-verification"),
+        ("bytedance", "bytedance-verification-code"),
+        ("google", "google-site-verification"),
+    ]
+    tags = []
+    for key, meta_name in mapping:
+        val = (v.get(key) or "").strip()
+        if val:
+            tags.append(f'  <meta name="{meta_name}" content="{esc(val)}">')
+    return "\n".join(tags)
+
+
+def render_footer_html(cfg, rel_root="./"):
+    brand = cfg["brand_name"]
+    github = (cfg.get("contact") or {}).get("github") or "https://github.com/biqiufeng/ai-nav-hub"
+    show_partner = bool(cfg.get("commercial", {}).get("enabled", True) and cfg.get("commercial", {}).get("show_partner_nav", True))
+    partner_link = f'\n        <a href="{rel_root}partner/">商务合作</a>' if show_partner else ""
+
+    icp_num = ((cfg.get("icp") or {}).get("number") or "").strip()
+    icp_url = ((cfg.get("icp") or {}).get("url") or "https://beian.miit.gov.cn/").strip()
+    psb_num = ((cfg.get("psb") or {}).get("number") or "").strip()
+    psb_code = ((cfg.get("psb") or {}).get("code") or "").strip()
+    operator = (cfg.get("operator_name") or "").strip()
+
+    compliance_parts = []
+    if operator:
+        compliance_parts.append(f"<span>© 2026 {esc(operator)}</span>")
+    else:
+        compliance_parts.append(f"<span>© 2026 {esc(brand)}</span>")
+    if icp_num:
+        compliance_parts.append(
+            f'<a href="{esc(icp_url)}" target="_blank" rel="noopener noreferrer">{esc(icp_num)}</a>'
+        )
+    if psb_num:
+        psb_href = (
+            f"https://beian.mps.gov.cn/#/query/webSearch?code={urllib.parse.quote(psb_code)}"
+            if psb_code
+            else "https://beian.mps.gov.cn/"
+        )
+        compliance_parts.append(
+            f'<a href="{esc(psb_href)}" target="_blank" rel="noopener noreferrer">{esc(psb_num)}</a>'
+        )
+    compliance_row = (
+        f'\n      <p class="site-footer__compliance">{" · ".join(compliance_parts)}</p>'
+        if compliance_parts
+        else ""
+    )
+
+    return f"""  <footer class="site-footer">
+    <div class="site-footer__inner site-footer__bar">
+      <p class="site-footer__copy">{esc(brand)} · {esc(cfg["tagline"])}</p>
+      <nav class="site-footer__links" aria-label="站点底部导航">
+        <button class="footer-link-btn" id="installAppBtn" type="button" hidden>安装桌面应用</button>
+        <button class="footer-link-btn" type="button" command="show-modal" commandfor="submitToolDialog">免费提交工具收录</button>
+        <a href="{rel_root}scene/">场景专题</a>
+        <a href="{rel_root}vs/">VS对比库</a>
+        <a href="{rel_root}category/">分类专题</a>
+        <a href="{rel_root}tool/">热门工具库</a>
+        <a href="{rel_root}daily/">每日AI早报</a>
+        <a href="{rel_root}api/mcp">MCP服务</a>
+        <a href="{rel_root}llms.txt">llms.txt</a>
+        <a href="{rel_root}openapi.json">OpenAPI</a>
+        <a href="{rel_root}feed.xml">RSS订阅</a>
+        <a href="{rel_root}sitemap.xml">Sitemap</a>
+        <a href="{rel_root}about/">关于我们</a>
+        <a href="{rel_root}privacy/">隐私政策</a>
+        <a href="{rel_root}disclaimer/">免责声明</a>{partner_link}
+        <a href="{esc(github)}" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>{compliance_row}
+    </div>
+  </footer>"""
+
+
+def build_featured_sponsored_section(cfg, rel_root="./"):
+    """Renders non-intrusive sponsored featured tools ONLY when explicitly configured in site.config.json."""
+    comm = cfg.get("commercial") or {}
+    featured = comm.get("featured_tools") or []
+    if not comm.get("enabled") or not featured:
+        return ""
+
+    cards = []
+    for item in featured[:6]:
+        name = (item.get("name") or "").strip()
+        url = (item.get("url") or "").strip()
+        desc = (item.get("description") or "").strip()
+        tag = (item.get("badge") or item.get("tag") or "精选赞助").strip()
+        cat_label = (item.get("category") or "").strip()
+        if not name or not url:
+            continue
+        dom = urllib.parse.urlsplit(url).netloc.replace("www.", "")
+        cat_chip = f'<span class="tag-chip">{esc(cat_label)}</span>' if cat_label else ""
+        cards.append(f"""        <article class="plan-card plan-card--sponsored">
+          <header class="plan-card__head">
+            <div class="plan-card__chips">
+              <span class="tag-chip tag-chip--sponsored">{esc(tag)}</span>{cat_chip}
+            </div>
+            <h3 class="plan-card__title"><a class="card-link" href="{esc(url)}" target="_blank" rel="sponsored noopener noreferrer">{esc(name)}</a></h3>
+          </header>
+          <p class="plan-card__desc">{esc(desc)}</p>
+          <footer class="plan-card__foot">
+            <span class="region-hint">{esc(dom)}</span>
+            <span class="compare-table__link">访问官网 ↗</span>
+          </footer>
+        </article>""")
+    if not cards:
+        return ""
+
+    partner_href = f"{rel_root}partner/"
+    return f"""      <section class="seo-section sponsored-strip" aria-labelledby="sponsoredHeading">
+        <div class="seo-section__head">
+          <h2 class="seo-section__title" id="sponsoredHeading">精选合作伙伴推荐</h2>
+          <a class="cat-section__more" href="{partner_href}">了解合作标准 →</a>
+        </div>
+        <div class="plan-grid">
+{chr(10).join(cards)}
+        </div>
+      </section>"""
+
+
+def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, today_str, page_shell_html_fn):
+    """Generates /about/, /privacy/, /disclaimer/, /partner/ and /404.html."""
+    base_url = cfg["base_url"]
+    brand = cfg["brand_name"]
+    brand_en = cfg["brand_en"]
+    operator = (cfg.get("operator_name") or "").strip() or f"{brand} 运营团队"
+    email = ((cfg.get("contact") or {}).get("email") or "").strip()
+    wechat = ((cfg.get("contact") or {}).get("wechat") or "").strip()
+    github = ((cfg.get("contact") or {}).get("github") or "https://github.com/biqiufeng/ai-nav-hub").strip()
+    icp_num = ((cfg.get("icp") or {}).get("number") or "").strip()
+
+    contact_rows = []
+    if email:
+        contact_rows.append(f'<li>商务与合规联系邮箱：<a href="mailto:{esc(email)}">{esc(email)}</a></li>')
+    if wechat:
+        contact_rows.append(f"<li>官方微信号：<code>{esc(wechat)}</code>（添加请注明来意）</li>")
+    contact_rows.append(
+        f'<li>开源仓库与工单反馈：<a href="{esc(github)}" target="_blank" rel="noopener noreferrer">{esc(github)}</a></li>'
+    )
+    contact_rows.append('<li>工具自助收录：点击页脚「免费提交工具收录」免登录直投审核队列</li>')
+    contact_list_html = "\n".join(f"          {r}" for r in contact_rows)
+
+    generated_urls = []
+
+    # 1. /about/
+    about_url = f"{base_url}/about/"
+    about_main = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
+      <ol>
+        <li><a href="../">首页</a></li>
+        <li><a href="./" aria-current="page">关于我们</a></li>
+      </ol>
+    </nav>
+
+    <section class="seo-hero">
+      <span class="seo-hero__eyebrow">纯净 AI 检索底座 · 开源透明治理</span>
+      <h1 class="seo-hero__title">关于 {esc(brand)}（{esc(brand_en)}）</h1>
+      <p class="seo-hero__desc">{esc(brand)}是一个面向中文开发者、创作者与企业团队的纯净 AI 工具聚合与 Agent 开放检索平台。我们每日自动同步并清洗全网 9 大公开 AI 目录，去除死链、跟踪参数与非 AI 噪声，当前收录 {total_items:,} 款已校验 AI 工具，并为 {flagship_count:,} 款高共识产品生成独立平替对比页。</p>
+      <div class="seo-hero__stats">
+        <span class="stat-pill">已清洗 AI 工具 <strong>{total_items:,} 款</strong></span>
+        <span class="stat-pill">独立平替页 <strong>{flagship_count:,} 页</strong></span>
+        <span class="stat-pill">开放协议 <strong>MCP / OpenAPI 3.1</strong></span>
+        <a class="btn-primary btn-compact" href="../api/mcp">接入远程 MCP 服务 →</a>
+      </div>
+    </section>
+
+    <section class="seo-section" aria-labelledby="aboutPrinciplesHeading">
+      <div class="seo-section__head">
+        <h2 class="seo-section__title" id="aboutPrinciplesHeading">我们的四项核心产品原则</h2>
+      </div>
+      <div class="plan-grid">
+        <article class="plan-card">
+          <h3 class="plan-card__title">纯净直达 · 零侵入干扰</h3>
+          <p class="plan-card__desc">核心搜索与工具浏览免登录、无诱导弹窗、不劫持跳转；所有工具链接自动剥离第三方推广与联盟追踪参数，直达官方主域。</p>
+        </article>
+        <article class="plan-card">
+          <h3 class="plan-card__title">多源共识 · 持续死链巡检</h3>
+          <p class="plan-card__desc">基于国内外 9 大公开 AI 目录交叉校验共识度，自动区分国内免翻墙直连、免费/开源模式，并定期剔除失效与停泊域名。</p>
+        </article>
+        <article class="plan-card">
+          <h3 class="plan-card__title">Agent 原生 · 机器可读开放</h3>
+          <p class="plan-card__desc">同时提供人类友好的极速静态页面与面向大模型的 Streamable HTTP MCP Server、OpenAPI 3.1.0、JSON API 及 llms.txt 索引。</p>
+        </article>
+        <article class="plan-card">
+          <h3 class="plan-card__title">严格合规 · 拒绝灰产噪声</h3>
+          <p class="plan-card__desc">坚持纯 AI 生产力与研发工具定位，不收录盗版影视、BT 磁力、违法违规或夸大欺诈类站点，并保留透明的版权更正通道。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="seo-section" aria-labelledby="aboutOperatorHeading">
+      <div class="seo-section__head">
+        <h2 class="seo-section__title" id="aboutOperatorHeading">运营主体与联系我们</h2>
+      </div>
+      <div class="prose-card">
+        <p><strong>运营主体</strong>：{esc(operator)}{f"（备案号：{esc(icp_num)}）" if icp_num else ""}</p>
+        <p><strong>数据更新日期</strong>：{today_str}（每日自动同步 + 人工抽检校准）</p>
+        <ul>
+{contact_list_html}
+        </ul>
+      </div>
+    </section>"""
+
+    org_entity = {
+        "@type": "Organization",
+        "name": operator,
+        "url": f"{base_url}/",
+        "sameAs": [github],
+    }
+    if email:
+        org_entity["email"] = email
+
+    about_ld = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {"@type": "ListItem", "position": 1, "name": "首页", "item": f"{base_url}/"},
+                    {"@type": "ListItem", "position": 2, "name": "关于我们", "item": about_url},
+                ],
+            },
+            {
+                "@type": "AboutPage",
+                "name": f"关于 {brand}",
+                "url": about_url,
+                "inLanguage": "zh-CN",
+                "mainEntity": org_entity,
+            },
+        ],
+    }
+    about_dir = os.path.join(web_dir, "about")
+    os.makedirs(about_dir, exist_ok=True)
+    with open(os.path.join(about_dir, "index.html"), "w", encoding="utf-8") as f:
+        f.write(
+            page_shell_html_fn(
+                rel_root="../",
+                title=f"关于我们 · 收录标准与开放生态 · {brand}",
+                description=f"了解 {brand}（{brand_en}）的产品定位、多源共识清洗机制、MCP/OpenAPI 开放接口与联系方式。",
+                canonical_url=about_url,
+                active_nav="",
+                json_ld_obj=about_ld,
+                main_html=about_main,
+                keywords=f"关于{brand},AI导航收录标准,MCP服务,开放AI目录",
+            )
+        )
+    generated_urls.append((about_url, today_str, "monthly", "0.7"))
+
+    # 2. /privacy/
+    privacy_url = f"{base_url}/privacy/"
+    privacy_main = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
+      <ol>
+        <li><a href="../">首页</a></li>
+        <li><a href="./" aria-current="page">隐私政策</a></li>
+      </ol>
+    </nav>
+
+    <section class="seo-hero">
+      <span class="seo-hero__eyebrow">隐私优先 · 免登录架构</span>
+      <h1 class="seo-hero__title">隐私政策（{esc(brand)}）</h1>
+      <p class="seo-hero__desc">生效与更新日期：{today_str}。{esc(operator)}尊重并保护每一位访问者的隐私，本站核心功能坚持“免注册、免登录、数据最小化”原则。</p>
+    </section>
+
+    <article class="prose-card">
+      <h2>一、我们不主动收集的敏感信息</h2>
+      <p>访问 {esc(brand)} 浏览工具目录、搜索、查看早报与热榜，均无需注册账号，亦无需提供手机号、身份证号、银行卡或真实姓名。</p>
+
+      <h2>二、浏览器本地存储（LocalStorage）</h2>
+      <p>您的「我的收藏」列表与深浅色外观偏好仅保存在您本人设备的浏览器 <code>localStorage</code> 中，不会上传至本站服务器。您随时可以在站内点击「清空收藏」或通过浏览器清理站点数据自行删除。</p>
+
+      <h2>三、匿名汇总统计与主动提交信息</h2>
+      <ul>
+        <li><strong>热度统计</strong>：当您点击出站链接时，本站仅记录工具 ID 维度的匿名点击计数用于生成「7日热击榜」，不与个人身份关联。</li>
+        <li><strong>工具提交与失效反馈</strong>：当您主动提交 AI 工具或反馈失效链接时，我们仅保存您填写的工具名称、官网链接、分类与简介用于审核展示，并对请求源 IP 进行单向哈希脱敏以防止恶意刷单。</li>
+      </ul>
+
+      <h2>四、第三方网站链接说明</h2>
+      <p>本站作为 AI 工具导航与检索聚合平台，包含大量指向第三方 AI 产品官网的外链。您离开本站访问第三方网站后，其隐私保护规则适用该第三方自身政策，请您注意核查。</p>
+
+      <h2>五、联系与权利行使</h2>
+      <p>如您对本隐私政策有任何疑问，或希望更正/删除您主动提交的工具信息，请通过以下方式联系我们：</p>
+      <ul>
+{contact_list_html}
+      </ul>
+    </article>"""
+
+    privacy_ld = {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": f"隐私政策 · {brand}",
+        "url": privacy_url,
+        "inLanguage": "zh-CN",
+    }
+    privacy_dir = os.path.join(web_dir, "privacy")
+    os.makedirs(privacy_dir, exist_ok=True)
+    with open(os.path.join(privacy_dir, "index.html"), "w", encoding="utf-8") as f:
+        f.write(
+            page_shell_html_fn(
+                rel_root="../",
+                title=f"隐私政策 · {brand}",
+                description=f"{brand} 隐私政策：免登录架构、本地收藏存储、匿名统计与第三方外链说明。",
+                canonical_url=privacy_url,
+                active_nav="",
+                json_ld_obj=privacy_ld,
+                main_html=privacy_main,
+            )
+        )
+    generated_urls.append((privacy_url, today_str, "yearly", "0.4"))
+
+    # 3. /disclaimer/
+    disc_url = f"{base_url}/disclaimer/"
+    disc_main = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
+      <ol>
+        <li><a href="../">首页</a></li>
+        <li><a href="./" aria-current="page">免责声明与收录规范</a></li>
+      </ol>
+    </nav>
+
+    <section class="seo-hero">
+      <span class="seo-hero__eyebrow">合规红线 · 版权尊重</span>
+      <h1 class="seo-hero__title">免责声明与收录规范（{esc(brand)}）</h1>
+      <p class="seo-hero__desc">更新日期：{today_str}。使用本站前，请知悉以下中立索引与合规声明。</p>
+    </section>
+
+    <article class="prose-card">
+      <h2>一、中立工具索引与知识产权声明</h2>
+      <p>{esc(brand)}（{esc(base_url)}）是一个面向公开互联网 AI 工具的自动化整理与检索索引平台。站内展示的所有第三方 AI 产品名称、商标、图标及官网链接，其知识产权均归原权利人所有。</p>
+
+      <h2>二、信息准确性与外部服务风险提示</h2>
+      <ul>
+        <li>各 AI 工具的计费政策、免费额度、国内网络可达性及服务可用性可能随时调整，请以目标产品官网实时公示为准。</li>
+        <li>第三方 AI 工具生成的文本、图像、音视频或代码内容仅供参考，不构成法律、医疗、金融或投资建议，使用风险由用户自行评估承担。</li>
+      </ul>
+
+      <h2>三、严格拒绝收录与合作的内容红线</h2>
+      <p>本站坚决遵守中华人民共和国相关法律法规，拒绝收录或合作以下类型的网站与产品：盗版影视/BT 磁力/侵权资源站、色情低俗、网络赌博、虚假医疗或金融诈骗、未获授权的侵权仿冒工具及恶意诱导下载站点。</p>
+
+      <h2>四、版权更正与下架通道</h2>
+      <p>如您是某款已收录产品的官方权利人，希望更新产品介绍、图标或申请撤销收录，请通过以下方式联系我们，我们将在核实身份后及时处理：</p>
+      <ul>
+{contact_list_html}
+      </ul>
+    </article>"""
+
+    disc_ld = {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": f"免责声明与收录规范 · {brand}",
+        "url": disc_url,
+        "inLanguage": "zh-CN",
+    }
+    disc_dir = os.path.join(web_dir, "disclaimer")
+    os.makedirs(disc_dir, exist_ok=True)
+    with open(os.path.join(disc_dir, "index.html"), "w", encoding="utf-8") as f:
+        f.write(
+            page_shell_html_fn(
+                rel_root="../",
+                title=f"免责声明与收录规范 · {brand}",
+                description=f"{brand} 免责声明、AI 工具收录合规红线与官方版权更正下架通道。",
+                canonical_url=disc_url,
+                active_nav="",
+                json_ld_obj=disc_ld,
+                main_html=disc_main,
+            )
+        )
+    generated_urls.append((disc_url, today_str, "yearly", "0.4"))
+
+    # 4. /partner/ (Lightweight, restrained commercialization landing page)
+    if cfg.get("commercial", {}).get("enabled", True):
+        partner_url = f"{base_url}/partner/"
+        disclosure = (cfg.get("commercial") or {}).get("disclosure_text") or ""
+        partner_main = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
+      <ol>
+        <li><a href="../">首页</a></li>
+        <li><a href="./" aria-current="page">商务合作与精选赞助</a></li>
+      </ol>
+    </nav>
+
+    <section class="seo-hero">
+      <span class="seo-hero__eyebrow">克制、透明、合规 · 面向 AI 产品团队与开发者生态</span>
+      <h1 class="seo-hero__title">商务合作与轻量赞助方案</h1>
+      <p class="seo-hero__desc">{esc(disclosure)}</p>
+      <div class="seo-hero__stats">
+        <span class="stat-pill">收录规模 <strong>{total_items:,} 款纯 AI 工具</strong></span>
+        <span class="stat-pill">独立详情页 <strong>{flagship_count:,} 页</strong></span>
+        <span class="stat-pill">开放分发 <strong>Web + MCP + OpenAPI + llms.txt</strong></span>
+        <button class="btn-primary btn-compact" type="button" command="show-modal" commandfor="submitToolDialog">先免费提交产品收录 →</button>
+      </div>
+    </section>
+
+    <section class="seo-section" aria-labelledby="partnerPlansHeading">
+      <div class="seo-section__head">
+        <h2 class="seo-section__title" id="partnerPlansHeading">三种轻量合作方式（零弹窗、不打扰普通用户）</h2>
+        <p class="seo-section__sub">全部商业链接规范标注 rel=&quot;sponsored&quot;，保障长期 SEO 与用户体验</p>
+      </div>
+      <div class="plan-grid">
+        <article class="plan-card">
+          <header class="plan-card__head">
+            <span class="tag-chip tag-chip--free">方案一 · 免费优先 / 极速审核</span>
+            <h3 class="plan-card__title">官方收录校准与徽章互换</h3>
+          </header>
+          <div>
+            <p class="plan-card__desc">面向独立开发者与初创 AI 产品：永久免费开放提交。若在贵站页脚或 GitHub README 挂入本站 SVG 徽章，系统自动检测并进入优先审核与展示通道。</p>
+            <ul class="plan-card__list">
+              <li>生成独立工具详情与国内平替对比页</li>
+              <li>同步进入全站搜索、OpenAPI 与远程 MCP 索引</li>
+              <li>可选当日加急人工核验与简介精修</li>
+            </ul>
+          </div>
+          <footer class="plan-card__foot">
+            <span class="stat-pill">费用 <strong>免费互换 / 加急按需</strong></span>
+            <button class="btn-secondary" type="button" command="show-modal" commandfor="submitToolDialog">立即提交收录</button>
+          </footer>
+        </article>
+
+        <article class="plan-card">
+          <header class="plan-card__head">
+            <span class="tag-chip tag-chip--freemium">方案二 · 高意图精准曝光</span>
+            <h3 class="plan-card__title">垂直分类 / 场景专题精选赞助位</h3>
+          </header>
+          <div>
+            <p class="plan-card__desc">在对应垂直赛道（如 AI 编程、PPT 办公、电商设计、AI 视频）或首页「精选合作伙伴」区以与原生卡片一致的克制样式展示，精准触达主动选型用户。</p>
+            <ul class="plan-card__list">
+              <li>全站显式标注「精选赞助」，无闪烁横幅与弹窗</li>
+              <li>支持按月试投，上线前提供页面效果预览</li>
+              <li>每个分类限额展示，保证信息密度与点击质量</li>
+            </ul>
+          </div>
+          <footer class="plan-card__foot">
+            <span class="stat-pill">周期 <strong>按月 / 按季灵活合作</strong></span>
+            <a class="compare-table__link" href="#partnerContact">联系洽谈 ↓</a>
+          </footer>
+        </article>
+
+        <article class="plan-card">
+          <header class="plan-card__head">
+            <span class="tag-chip tag-chip--oss">方案三 · 内容与开发者生态</span>
+            <h3 class="plan-card__title">深度实测专栏 &amp; Agent 生态联名</h3>
+          </header>
+          <div>
+            <p class="plan-card__desc">围绕真实业务工作流输出客观对比实测、国内可用性评测与上手指南，并同步优化结构化 Schema 与 llms.txt 语料覆盖，兼顾自然搜索与 AI 搜索发现。</p>
+            <ul class="plan-card__list">
+              <li>基于真实实测数据撰写，拒绝虚假夸大宣传</li>
+              <li>配套两两 VS 对比页与场景工作流推荐位</li>
+              <li>支持 MCP Server / OpenAPI 开发者工具联合推广</li>
+            </ul>
+          </div>
+          <footer class="plan-card__foot">
+            <span class="stat-pill">形式 <strong>实测评测 / 生态联名</strong></span>
+            <a class="compare-table__link" href="#partnerContact">联系洽谈 ↓</a>
+          </footer>
+        </article>
+      </div>
+    </section>
+
+    <section class="seo-section" id="partnerContact" aria-labelledby="partnerRulesHeading">
+      <div class="seo-section__head">
+        <h2 class="seo-section__title" id="partnerRulesHeading">合作审核红线与对接方式</h2>
+      </div>
+      <div class="prose-card">
+        <p><strong>合规红线</strong>：仅接受合法合规、真实可用的 AI 产品、大模型服务、开发工具与云基础设施合作；明确拒绝博彩、医疗夸大宣传、金融欺诈、盗版资源及强制诱导下载类产品。</p>
+        <p><strong>合作对接</strong>（请附公司/产品名称、官网 URL 与意向合作方向）：</p>
+        <ul>
+{contact_list_html}
+        </ul>
+      </div>
+    </section>"""
+
+        partner_ld = {
+            "@context": "https://schema.org",
+            "@type": "WebPage",
+            "name": f"商务合作与精选赞助 · {brand}",
+            "url": partner_url,
+            "inLanguage": "zh-CN",
+        }
+        partner_dir = os.path.join(web_dir, "partner")
+        os.makedirs(partner_dir, exist_ok=True)
+        with open(os.path.join(partner_dir, "index.html"), "w", encoding="utf-8") as f:
+            f.write(
+                page_shell_html_fn(
+                    rel_root="../",
+                    title=f"商务合作与精选赞助 · {brand}",
+                    description=f"{brand} 轻量商务合作方案：官方免费收录与徽章互换、垂直分类精选赞助位、深度实测与 MCP 开发者生态合作。",
+                    canonical_url=partner_url,
+                    active_nav="",
+                    json_ld_obj=partner_ld,
+                    main_html=partner_main,
+                    keywords=f"{brand}合作,AI工具推广,AI导航赞助,MCP生态合作",
+                )
+            )
+        if cfg.get("commercial", {}).get("show_partner_nav", True):
+            generated_urls.append((partner_url, today_str, "monthly", "0.5"))
+
+    # 5. /404.html (eliminates Cloudflare Pages SPA soft-404 on unknown paths!)
+    not_found_main = f"""    <section class="seo-hero seo-hero--centered">
+      <span class="seo-hero__eyebrow">HTTP 404 · 页面不存在</span>
+      <h1 class="seo-hero__title">抱歉，您访问的页面未找到</h1>
+      <p class="seo-hero__desc seo-hero__desc--centered">该链接可能已过期、更名或路径拼写有误。您可以返回首页直接搜索全库 {total_items:,} 款 AI 工具，或通过下方热门专题继续浏览。</p>
+      <div class="seo-hero__stats seo-hero__stats--centered">
+        <a class="btn-primary" href="/">返回首页检索 AI 工具</a>
+        <a class="btn-secondary" href="/scene/">浏览 12 大场景专题</a>
+        <a class="btn-secondary" href="/vs/">查看 VS 对比库</a>
+        <a class="btn-secondary" href="/category/">浏览 9 大 AI 分类</a>
+      </div>
+    </section>"""
+
+    not_found_ld = {
+        "@context": "https://schema.org",
+        "@type": "WebPage",
+        "name": f"页面未找到 (404) · {brand}",
+        "inLanguage": "zh-CN",
+    }
+    with open(os.path.join(web_dir, "404.html"), "w", encoding="utf-8") as f:
+        f.write(
+            page_shell_html_fn(
+                rel_root="/",
+                title=f"页面未找到 (404) · {brand}",
+                description=f"您访问的页面不存在，返回 {brand} 检索全部已清洗国内外 AI 工具。",
+                canonical_url="",
+                active_nav="",
+                json_ld_obj=not_found_ld,
+                main_html=not_found_main,
+                robots="noindex, follow",
+            )
+        )
+
+    return generated_urls

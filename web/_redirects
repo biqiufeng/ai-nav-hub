@@ -1,2 +1,5 @@
 /admin / 302
 /admin/* / 302
+/category/media-leisure /category/ 301
+/category/media-leisure/ /category/ 301
+/category/media-leisure/* /category/ 301

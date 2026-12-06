@@ -1,11 +1,12 @@
 /**
  * Cloudflare Pages Function: /api/submit
  * - POST /api/submit: Zero-login AI tool submission directly into Cloudflare D1 with honeypot spam guard,
- *   per-IP rate limit, and automatic backlink badge detection (badge.svg / dlzbkj-ai.pages.dev).
+ *   per-IP rate limit, and automatic backlink badge detection against active site domain & brand.
  * - GET /api/submit: Returns non-PII queue summary & recent items for the ops dashboard.
  */
 
 import { sha256Short, todayCstDate } from "../../edge-lib/catalog-runtime.js";
+import { SITE_CONFIG } from "../../edge-lib/site-config.js";
 
 const VALID_CATEGORIES = new Set([
   "对话写作",
@@ -15,7 +16,6 @@ const VALID_CATEGORIES = new Set([
   "办公效率",
   "Agent与自动化",
   "学习知识库",
-  "影音娱乐",
   "新品速递",
   "其他工具",
 ]);
@@ -26,11 +26,18 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "Content-Type, Accept",
 };
 
-async function detectBacklinkBadge(targetUrl) {
+async function detectBacklinkBadge(targetUrl, originBase, currentHost) {
+  const markers = [
+    currentHost,
+    ...(SITE_CONFIG.legacyHosts || []),
+    SITE_CONFIG.brandName,
+    SITE_CONFIG.brandEn,
+  ].filter(Boolean);
+  const hasMarker = (text) => markers.some((m) => text.includes(m));
   try {
     const res = await fetch(targetUrl, {
       headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; AI-Nav-Hub-BadgeVerifier/1.0; +https://dlzbkj-ai.pages.dev/)",
+        "User-Agent": `Mozilla/5.0 (compatible; AI-Nav-Hub-BadgeVerifier/1.0; +${originBase}/)`,
         Accept: "text/html,application/xhtml+xml",
       },
       redirect: "follow",
@@ -47,12 +54,12 @@ async function detectBacklinkBadge(targetUrl) {
       if (done) break;
       scanned += value.byteLength;
       snippet += decoder.decode(value, { stream: true });
-      if (snippet.includes("dlzbkj-ai.pages.dev") || snippet.includes("AI 导航聚合站")) {
+      if (hasMarker(snippet)) {
         await reader.cancel().catch(() => {});
         return true;
       }
     }
-    return snippet.includes("dlzbkj-ai.pages.dev");
+    return hasMarker(snippet);
   } catch {
     return false;
   }
@@ -182,7 +189,9 @@ export async function onRequestPost({ request, env }) {
     .bind(cleanDomain)
     .first();
 
-  const hasBadge = (await detectBacklinkBadge(cleanUrl)) ? 1 : 0;
+  const reqUrl = new URL(request.url);
+  const originBase = `${reqUrl.protocol}//${reqUrl.host}`;
+  const hasBadge = (await detectBacklinkBadge(cleanUrl, originBase, reqUrl.hostname)) ? 1 : 0;
   const createdAt = new Date().toISOString();
 
   if (dupCheck?.id) {

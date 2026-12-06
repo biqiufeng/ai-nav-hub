@@ -15,6 +15,7 @@ import {
   regionLabel,
   todayCstDate,
 } from "../../edge-lib/catalog-runtime.js";
+import { SITE_CONFIG } from "../../edge-lib/site-config.js";
 
 function wrapLines(text, maxUnits = 26, maxLines = 2) {
   const str = String(text || "").trim();
@@ -41,10 +42,11 @@ function wrapLines(text, maxUnits = 26, maxLines = 2) {
   return lines;
 }
 
-function buildToolCardSvg(item, alts, totalCatalog) {
+function buildToolCardSvg(item, alts, totalCatalog, originBase) {
+  const brand = SITE_CONFIG.brandName;
   const name = item.name || item.domain || "AI 工具";
   const domain = item.domain || "";
-  const cat = item.category === "划水摸鱼" ? "影音娱乐" : item.category || "AI 工具";
+  const cat = item.category || "AI 工具";
   const reg = regionLabel(item);
   const pricing = item.pricing || "免费额度";
   const accent = avatarColor(domain || name);
@@ -85,7 +87,7 @@ function buildToolCardSvg(item, alts, totalCatalog) {
   <g transform="translate(72, 68)">
     <rect width="38" height="38" rx="10" fill="#0a84ff"/>
     <text x="19" y="26" text-anchor="middle" fill="#ffffff" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="20" font-weight="800">AI</text>
-    <text x="52" y="26" fill="#e5e7eb" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="21" font-weight="700">AI 导航聚合站 · 严选 ${totalCatalog.toLocaleString("en-US")}+ 款国内外 AI 工具</text>
+    <text x="52" y="26" fill="#e5e7eb" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="21" font-weight="700">${escHtml(brand)} · 严选 ${totalCatalog.toLocaleString("en-US")} 款国内外 AI 工具</text>
     <rect x="866" y="2" width="190" height="34" rx="17" fill="#17253b" stroke="#294775"/>
     <text x="961" y="24" text-anchor="middle" fill="#64d2ff" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif" font-size="15" font-weight="600">零广告 · 免登录直达</text>
   </g>
@@ -122,20 +124,21 @@ function buildToolCardSvg(item, alts, totalCatalog) {
 
   <!-- Footer URL -->
   <g transform="translate(72, 568)" font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
-    <text x="0" y="0" fill="#64748b" font-size="17">详情与平替对比：https://dlzbkj-ai.pages.dev/tool/${escHtml(item.slug)}/</text>
+    <text x="0" y="0" fill="#64748b" font-size="17">详情与平替对比：${escHtml(originBase)}/tool/${escHtml(item.slug)}/</text>
     <text x="1056" y="0" text-anchor="end" fill="#64748b" font-size="16">每日同步 · ${todayCstDate()}</text>
   </g>
 </svg>`;
 }
 
-function buildVsCardSvg(itemA, itemB) {
+function buildVsCardSvg(itemA, itemB, originBase) {
+  const brand = SITE_CONFIG.brandName;
   const colA = avatarColor(itemA.domain || itemA.name);
   const colB = avatarColor(itemB.domain || itemB.name);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="${escHtml(itemA.name)} vs ${escHtml(itemB.name)}">
   <rect width="1200" height="630" fill="#0b101b"/>
   <rect x="36" y="32" width="1128" height="566" rx="28" fill="#111827" stroke="#243046" stroke-width="1.5"/>
   <g font-family="system-ui,-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
-    <text x="600" y="88" text-anchor="middle" fill="#60a5fa" font-size="20" font-weight="700">AI 导航聚合站 · 2026 深度选型一对一横评</text>
+    <text x="600" y="88" text-anchor="middle" fill="#60a5fa" font-size="20" font-weight="700">${escHtml(brand)} · 2026 深度选型一对一横评</text>
     <rect x="76" y="132" width="468" height="360" rx="24" fill="#161f30" stroke="${colA}" stroke-width="2"/>
     <circle cx="140" cy="202" r="34" fill="${colA}"/>
     <text x="140" y="215" text-anchor="middle" fill="#fff" font-size="30" font-weight="800">${escHtml((itemA.name[0] || "A").toUpperCase())}</text>
@@ -155,7 +158,7 @@ function buildVsCardSvg(itemA, itemB) {
     <text x="686" y="294" fill="#34d399" font-size="20" font-weight="700">访问：${escHtml(regionLabel(itemB))} · ${escHtml(itemB.pricing || "免费额度")}</text>
     <text x="686" y="344" fill="#cbd5e1" font-size="19">${escHtml((itemB.description || "").slice(0, 21))}…</text>
 
-    <text x="600" y="554" text-anchor="middle" fill="#94a3b8" font-size="19">查看完整参数与免费平替对比：https://dlzbkj-ai.pages.dev/vs/</text>
+    <text x="600" y="554" text-anchor="middle" fill="#94a3b8" font-size="19">查看完整参数与免费平替对比：${escHtml(originBase)}/vs/</text>
   </g>
 </svg>`;
 }
@@ -163,6 +166,7 @@ function buildVsCardSvg(itemA, itemB) {
 export async function onRequestGet(context) {
   const { request, env } = context;
   const reqUrl = new URL(request.url);
+  const originBase = `${reqUrl.protocol}//${reqUrl.host}`;
   const cache = caches.default;
   const cacheKey = new Request(reqUrl.toString(), { method: "GET" });
   const cached = await cache.match(cacheKey);
@@ -178,28 +182,28 @@ export async function onRequestGet(context) {
       const slugB = (reqUrl.searchParams.get("b") || "").trim().toLowerCase();
       const itemA = index.bySlug.get(slugA) || index.items[0];
       const itemB = index.bySlug.get(slugB) || index.items[1];
-      svg = buildVsCardSvg(itemA, itemB);
+      svg = buildVsCardSvg(itemA, itemB, originBase);
     } else {
       const slug = (reqUrl.searchParams.get("slug") || "").trim().toLowerCase();
       const item =
         index.bySlug.get(slug) ||
         index.byId.get(reqUrl.searchParams.get("id") || "") || {
-          name: (reqUrl.searchParams.get("title") || "AI 导航聚合站").slice(0, 32),
-          domain: "dlzbkj-ai.pages.dev",
+          name: (reqUrl.searchParams.get("title") || SITE_CONFIG.brandName).slice(0, 32),
+          domain: reqUrl.host,
           slug: "",
           category: reqUrl.searchParams.get("badge") || "AI 全景索引",
           pricing: "完全免费",
           access_mode: "cn_native",
           description:
             reqUrl.searchParams.get("sub") ||
-            "零广告、免登录、国内直连秒开的 AI 工具、每日一手早报与 14 平台热榜聚合站。",
+            `${SITE_CONFIG.tagline}，提供 AI 工具、每日一手早报与 14 平台热榜。`,
         };
       const peers = (index.byCategory.get(item.category) || []).filter((p) => p.id !== item.id);
       const alts = [...peers.filter((p) => isDomestic(p)).slice(0, 3), ...peers.slice(0, 2)].slice(0, 4);
-      svg = buildToolCardSvg(item, alts, index.items.length);
+      svg = buildToolCardSvg(item, alts, index.items.length, originBase);
     }
   } catch {
-    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><rect width="1200" height="630" fill="#0b101b"/><text x="600" y="325" text-anchor="middle" fill="#fff" font-size="42" font-weight="800">AI 导航聚合站 · dlzbkj-ai.pages.dev</text></svg>`;
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><rect width="1200" height="630" fill="#0b101b"/><text x="600" y="325" text-anchor="middle" fill="#fff" font-size="42" font-weight="800">${escHtml(SITE_CONFIG.brandName)} · ${escHtml(reqUrl.host)}</text></svg>`;
   }
 
   const out = new Response(svg, {

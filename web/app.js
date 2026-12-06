@@ -13,7 +13,7 @@ import {
   initSubmitToolDialog,
   queueToolClickBeacon,
   yieldToMain,
-} from "./nav.js?v=7";
+} from "./nav.js?v=8";
 
 const CAT_ICONS = {
   "对话写作": `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
@@ -23,7 +23,6 @@ const CAT_ICONS = {
   "办公效率": `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9h8M8 13h5"/></svg>`,
   "Agent与自动化": `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>`,
   "学习知识库": `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>`,
-  "划水摸鱼": `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>`,
   "新品速递": `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>`,
   "其他工具": `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`,
 };
@@ -34,32 +33,13 @@ const QUICK_VIEWS = [
   { id: "domestic", label: "国内主流" },
   { id: "overseas", label: "海外主流" },
   { id: "dev", label: "开发效率" },
-  { id: "leisure", label: "影音娱乐" },
   { id: "favorites", label: "我的收藏" },
 ];
 
 const DEV_CATEGORIES = new Set(["编程开发", "办公效率", "图像设计", "Agent与自动化"]);
-const LEISURE_CATS = ["全部", "影视动漫", "音乐音效", "在线游戏", "磁力与工具", "休闲趣味"];
 
 function displayCategoryName(cat) {
-  return cat === "划水摸鱼" ? "影音娱乐" : cat;
-}
-
-function classifyLeisure(it) {
-  const text = `${it.name || ""} ${it.description || ""} ${it.domain || ""}`.toLowerCase();
-  if (/(音乐|音频|音效|配乐|歌曲|mp3|k歌|钢琴|猫耳fm|freesound|freepd|soundstripe|music|audio|bgm|声带|耳聆|淘声)/.test(text)) {
-    return "音乐音效";
-  }
-  if (/(磁力|\bbt\b|bt之家|bt联盟|种子|dht|网盘|解析下载|视频下载|av\/bv|语音转文字|提取音频|convertio|datatool|下载熊猫|vip视频解析)/.test(text)) {
-    return "磁力与工具";
-  }
-  if (/(游戏|game|贪吃蛇|红色警戒|红色井界|minecraft|我的世界|闯关|冒险|手柄|脑力|benchmark|play cs|poki|台球|弹力球|暗室|放风筝|在线驾驶)/.test(text)) {
-    return "在线游戏";
-  }
-  if (/(电影|影视|剧|动漫|综艺|片库|资源站|资源网|资源采集|预告片|netflix|奈飞|video|追剧|搜番|喵物|potplayer)/.test(text)) {
-    return "影视动漫";
-  }
-  return "休闲趣味";
+  return cat || "其他工具";
 }
 
 const FAVORITES_KEY = "ai_nav_hub_favorites_v1";
@@ -300,7 +280,7 @@ function saveFavorites() {
 
 function loadRegion() {
   const val = safeGetStorage(REGION_KEY);
-  return ["all", "hot", "domestic", "overseas", "dev", "leisure", "favorites"].includes(val) ? val : "all";
+  return ["all", "hot", "domestic", "overseas", "dev", "favorites"].includes(val) ? val : "all";
 }
 
 /* ---------- Segmented control thumb ---------- */
@@ -323,7 +303,6 @@ function matchesRegion(item, region) {
   if (region === "favorites") return state.favorites.has(item.id);
   if (region === "hot") return (item.sources?.length || 0) >= 2;
   if (region === "dev") return DEV_CATEGORIES.has(item.category);
-  if (region === "leisure") return item.category === "划水摸鱼" || item.category === "影音娱乐";
   if (region === "domestic") {
     return Array.isArray(item.regions) ? item.regions.includes("domestic") : item.region === "domestic";
   }
@@ -381,7 +360,7 @@ function scoreToolSearch(item, groups) {
   if (groups.length === 0) return item.score || 0;
   const nameL = (item.name || "").toLowerCase();
   const domL = (item.domain || "").toLowerCase();
-  const catL = `${item.category || ""} ${item._leisureSub || ""}`.toLowerCase();
+  const catL = (item.category || "").toLowerCase();
   const priceL = (item.pricing || "").toLowerCase();
   const accessL = `${item.access_mode || ""} ${formatAccessLabel(item, false)}`.toLowerCase();
   const descL = (item.description || "").toLowerCase();
@@ -501,7 +480,6 @@ function computeRegionCounts() {
       domestic: state.globalCounts.domestic ?? state.items.filter((i) => matchesRegion(i, "domestic")).length,
       overseas: state.globalCounts.overseas ?? state.items.filter((i) => matchesRegion(i, "overseas")).length,
       dev: state.globalCounts.dev ?? state.items.filter((i) => matchesRegion(i, "dev")).length,
-      leisure: state.globalCounts.leisure ?? state.items.filter((i) => matchesRegion(i, "leisure")).length,
       favorites: favCount,
     };
   }
@@ -511,7 +489,6 @@ function computeRegionCounts() {
     domestic: state.items.filter((i) => matchesRegion(i, "domestic")).length,
     overseas: state.items.filter((i) => matchesRegion(i, "overseas")).length,
     dev: state.items.filter((i) => matchesRegion(i, "dev")).length,
-    leisure: state.items.filter((i) => matchesRegion(i, "leisure")).length,
     favorites: favCount,
   };
 }
@@ -520,7 +497,6 @@ function renderSidebarInto(hostEl, isMobile = false) {
   const regionCounts = computeRegionCounts();
 
   const baseItems = getBaseItems();
-  const isLeisureView = state.region === "leisure";
   const catCounts = new Map();
   if (state.isPartialCatalog && state.region === "all" && state.globalCounts?.by_category) {
     for (const [k, v] of Object.entries(state.globalCounts.by_category)) {
@@ -528,8 +504,7 @@ function renderSidebarInto(hostEl, isMobile = false) {
     }
   } else {
     for (const it of baseItems) {
-      const key = isLeisureView ? it._leisureSub : it.category;
-      catCounts.set(key, (catCounts.get(key) || 0) + 1);
+      catCounts.set(it.category, (catCounts.get(it.category) || 0) + 1);
     }
   }
 
@@ -566,11 +541,11 @@ function renderSidebarInto(hostEl, isMobile = false) {
   navCats.setAttribute("aria-label", "分类快速导航");
 
   const sectionMode = isSectionMode();
-  const navCategories = isLeisureView ? LEISURE_CATS.slice(1) : (state.catalog?.categories || []);
+  const navCategories = state.catalog?.categories || [];
   for (const cat of navCategories) {
     const cnt = catCounts.get(cat) || 0;
     if (cnt === 0) continue;
-    const iconSvg = CAT_ICONS[isLeisureView ? "划水摸鱼" : cat] || CAT_ICONS["其他工具"];
+    const iconSvg = CAT_ICONS[cat] || CAT_ICONS["其他工具"];
     const el = document.createElement(sectionMode ? "a" : "button");
     if (sectionMode) {
       el.href = `#${catSlug(cat)}`;
@@ -579,16 +554,12 @@ function renderSidebarInto(hostEl, isMobile = false) {
       el.type = "button";
       el.className = "sidebar-item" + (state.category === cat ? " is-active" : "");
     }
-    el.innerHTML = `<span class="sidebar-item__left"><span class="sidebar-item__icon" aria-hidden="true">${iconSvg}</span><span class="sidebar-item__label">${isLeisureView ? cat : displayCategoryName(cat)}</span></span><span class="sidebar-item__count">${cnt}</span>`;
+    el.innerHTML = `<span class="sidebar-item__left"><span class="sidebar-item__icon" aria-hidden="true">${iconSvg}</span><span class="sidebar-item__label">${displayCategoryName(cat)}</span></span><span class="sidebar-item__count">${cnt}</span>`;
     el.addEventListener("click", () => {
       if (!sectionMode) {
-        if (!isLeisureView && cat === "划水摸鱼") {
-          setRegion("leisure");
-        } else {
-          state.category = state.category === cat ? "全部" : cat;
-          state.visibleLimit = PAGE_BATCH;
-          applyFilters(true);
-        }
+        state.category = state.category === cat ? "全部" : cat;
+        state.visibleLimit = PAGE_BATCH;
+        applyFilters(true);
       }
       if (isMobile) closeDrawer();
     });
@@ -664,7 +635,6 @@ function updateCounts() {
 }
 
 function renderCategories(baseItems) {
-  const isLeisureView = state.region === "leisure";
   const counts = new Map();
   if (state.isPartialCatalog && state.region === "all" && state.globalCounts?.by_category) {
     for (const [k, v] of Object.entries(state.globalCounts.by_category)) {
@@ -672,14 +642,11 @@ function renderCategories(baseItems) {
     }
   } else {
     for (const it of baseItems) {
-      const key = isLeisureView ? it._leisureSub : it.category;
-      counts.set(key, (counts.get(key) || 0) + 1);
+      counts.set(it.category, (counts.get(it.category) || 0) + 1);
     }
   }
 
-  const orderedCats = isLeisureView
-    ? LEISURE_CATS
-    : ["全部", ...(state.catalog?.categories || [])];
+  const orderedCats = ["全部", ...(state.catalog?.categories || [])];
   if (state.category !== "全部" && !counts.get(state.category)) {
     state.category = "全部";
   }
@@ -699,7 +666,7 @@ function renderCategories(baseItems) {
     btn.className = "cat-pill" + (state.category === cat ? " is-active" : "");
     btn.setAttribute("aria-pressed", String(state.category === cat));
     btn.dataset.category = cat;
-    btn.textContent = (isLeisureView ? cat : displayCategoryName(cat)) + " ";
+    btn.textContent = displayCategoryName(cat) + " ";
 
     const span = document.createElement("span");
     span.className = "cat-pill__num";
@@ -707,10 +674,6 @@ function renderCategories(baseItems) {
     btn.appendChild(span);
 
     btn.addEventListener("click", () => {
-      if (!isLeisureView && cat === "划水摸鱼") {
-        setRegion("leisure");
-        return;
-      }
       state.category = state.category === cat && cat !== "全部" ? "全部" : cat;
       state.visibleLimit = PAGE_BATCH;
       if (state.isPartialCatalog && state.category !== "全部") {
@@ -842,7 +805,7 @@ function createCardElement(item, index, animateEnter, deferIndex = 16) {
 
   const catTag = document.createElement("span");
   catTag.className = "tag-chip";
-  catTag.textContent = item._leisureSub || displayCategoryName(item.category);
+  catTag.textContent = displayCategoryName(item.category);
   tagsWrap.appendChild(catTag);
 
   if (item.pricing) {
@@ -903,22 +866,17 @@ function renderSectionedView(items, animateEnter) {
 
     const titleWrap = document.createElement("div");
     titleWrap.className = "cat-section__title-wrap";
-    const sectionTitle = cat === "划水摸鱼" ? "影音娱乐精选" : cat;
-    titleWrap.innerHTML = `<span class="cat-section__icon" aria-hidden="true">${CAT_ICONS[cat] || CAT_ICONS["其他工具"]}</span><h2 class="cat-section__title">${sectionTitle}</h2><span class="cat-section__count">${list.length} 款</span>`;
+    titleWrap.innerHTML = `<span class="cat-section__icon" aria-hidden="true">${CAT_ICONS[cat] || CAT_ICONS["其他工具"]}</span><h2 class="cat-section__title">${cat}</h2><span class="cat-section__count">${list.length} 款</span>`;
 
     const moreBtn = document.createElement("button");
     moreBtn.type = "button";
     moreBtn.className = "cat-section__more";
     moreBtn.textContent = list.length > SECTION_PREVIEW ? `查看全部 ${list.length} 款 →` : "只看本类 →";
     moreBtn.addEventListener("click", () => {
-      if (cat === "划水摸鱼") {
-        setRegion("leisure");
-      } else {
-        state.category = cat;
-        state.visibleLimit = PAGE_BATCH;
-        if (state.isPartialCatalog) hydrateFullCatalog();
-        applyFilters(true);
-      }
+      state.category = cat;
+      state.visibleLimit = PAGE_BATCH;
+      if (state.isPartialCatalog) hydrateFullCatalog();
+      applyFilters(true);
       window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
     });
 
@@ -948,14 +906,12 @@ function applyFilters(animateEnter = false) {
   renderSidebarInto(els.desktopSidebar, false);
   renderSidebarInto(els.mobileSidebarHost, true);
 
-  const isLeisureView = state.region === "leisure";
   const { groups, highlightTerms } = expandSearchQuery(state.query);
   const scoredMatches = [];
 
   for (const it of baseItems) {
     if (state.category !== "全部") {
-      const catKey = isLeisureView ? it._leisureSub : it.category;
-      if (catKey !== state.category) continue;
+      if (it.category !== state.category) continue;
     }
     if (state.pricingFilter !== "all") {
       if ((it.pricing || "免费额度") !== state.pricingFilter) continue;
@@ -1096,11 +1052,12 @@ els.exportFavBtn?.addEventListener("click", async () => {
         `    <DT><A HREF="${escHtml(it.url)}" ADD_DATE="${nowTs}">${escHtml(it.name)} — ${escHtml(displayCategoryName(it.category))}</A>`
     )
     .join("\n");
+  const brandLabel = document.querySelector(".brand__name")?.textContent?.trim() || "AI 工具导航";
   const bookmarkHtml = `<!DOCTYPE NETSCAPE-Bookmark-file-1>
 <!-- This is an automatically generated file. -->
 <META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">
-<TITLE>AI 导航聚合站精选收藏</TITLE>
-<H1>AI 导航聚合站精选收藏</H1>
+<TITLE>${escHtml(brandLabel)}精选收藏</TITLE>
+<H1>${escHtml(brandLabel)}精选收藏</H1>
 <DL><p>
   <DT><H3 ADD_DATE="${nowTs}">AI 导航精选工具 (${favItems.length})</H3>
   <DL><p>
@@ -1136,10 +1093,7 @@ function openDialog(item) {
       els.dialogPricingBadge.hidden = true;
     }
   }
-  const catLabel = displayCategoryName(item.category);
-  els.dialogCategoryBadge.textContent = item._leisureSub
-    ? `${catLabel} · ${item._leisureSub}`
-    : catLabel;
+  els.dialogCategoryBadge.textContent = displayCategoryName(item.category);
 
   const safeHref = safeHttpUrl(item.url);
   if (safeHref) {
@@ -1407,18 +1361,7 @@ if (!CSS.supports("container-type", "scroll-state") && els.heroDock) {
 
 /* ---------- Two-stage hot shard & chunked idle full hydration ---------- */
 async function normalizeCatalogItemsChunked(rawItems) {
-  const out = new Array(rawItems.length);
-  for (let i = 0; i < rawItems.length; i++) {
-    const it = rawItems[i];
-    out[i] =
-      it.category === "划水摸鱼" || it.category === "影音娱乐"
-        ? { ...it, _leisureSub: classifyLeisure(it) }
-        : it;
-    if (i > 0 && i % 1500 === 0) {
-      await yieldToMain();
-    }
-  }
-  return out;
+  return Array.isArray(rawItems) ? rawItems : [];
 }
 
 function hydrateFullCatalog({ priority = "auto" } = {}) {
@@ -1522,13 +1465,9 @@ async function init() {
     state.query = initialQ;
     searchController.sync();
   }
-  if (initialCat) {
-    if (initialCat === "划水摸鱼" || initialCat === "影音娱乐") {
-      state.region = "leisure";
-    } else {
-      state.region = "all";
-      state.category = initialCat;
-    }
+  if (initialCat && initialCat !== "划水摸鱼" && initialCat !== "影音娱乐") {
+    state.region = "all";
+    state.category = initialCat;
   }
   syncStickyMetrics();
   els.regionSegmented.querySelectorAll(".segmented__btn").forEach((b) => {

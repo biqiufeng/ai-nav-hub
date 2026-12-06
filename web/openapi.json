@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AI 导航聚合站 (AI Nav Hub) Open Discovery API",
-    "version": "1.2.0",
-    "description": "面向大模型智能体（AI Agents）、研究助手与开发者的零认证只读检索接口。支持按中英文关键词、10 大分类、国内免翻墙直连属性及免费/开源模式实时检索全库 8240 款已清洗 AI 工具。"
+    "version": "1.3.0",
+    "description": "面向大模型智能体（AI Agents）、研究助手与开发者的零认证只读检索接口。支持按中英文关键词、9 大纯净 AI 分类、国内免翻墙直连属性及免费/开源模式实时检索全库 8107 款已清洗 AI 工具。"
   },
   "servers": [
     {
@@ -29,7 +29,7 @@
             "name": "category",
             "in": "query",
             "required": false,
-            "description": "一级分类（对话写作/编程开发/图像设计/视频音频/办公效率/Agent与自动化/学习知识库/划水摸鱼/新品速递/其他工具）",
+            "description": "一级分类（对话写作/编程开发/图像设计/视频音频/办公效率/Agent与自动化/学习知识库/新品速递/其他工具）",
             "schema": {
               "type": "string"
             }

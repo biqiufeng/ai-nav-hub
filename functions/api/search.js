@@ -1,7 +1,7 @@
 /**
  * Cloudflare Pages Function: GET /api/search
  * Zero-auth, CORS-enabled AI Tool Discovery API for AI Agents, LLM Tool Use, and Frontend Search.
- * Returns full detail_url (/tool/<slug>/) coverage across all 8,240+ catalog items.
+ * Returns full detail_url (/tool/<slug>/) coverage across all curated catalog items.
  */
 
 import {
@@ -10,6 +10,7 @@ import {
   isDomestic,
   scoreTool,
 } from "../../edge-lib/catalog-runtime.js";
+import { SITE_CONFIG } from "../../edge-lib/site-config.js";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -47,7 +48,7 @@ export async function onRequestGet({ request, env }) {
 
   const scored = [];
   for (const it of allItems) {
-    if (category && it.category !== category && !(category === "影音娱乐" && it.category === "划水摸鱼")) {
+    if (category && it.category !== category) {
       continue;
     }
     if (region === "domestic" && !isDomestic(it)) {
@@ -76,7 +77,7 @@ export async function onRequestGet({ request, env }) {
     name: it.name,
     url: it.url,
     domain: it.domain,
-    category: it.category === "划水摸鱼" ? "影音娱乐" : it.category,
+    category: it.category || "其他工具",
     pricing: it.pricing || "免费额度",
     access_mode: it.access_mode || (isDomestic(it) ? "cn_native" : "overseas_direct"),
     description: it.description,
@@ -86,7 +87,7 @@ export async function onRequestGet({ request, env }) {
 
   return new Response(
     JSON.stringify({
-      site: "AI 导航聚合站",
+      site: SITE_CONFIG.brandName,
       site_url: `${originBase}/`,
       mcp_endpoint: `${originBase}/api/mcp`,
       openapi_spec: `${originBase}/openapi.json`,

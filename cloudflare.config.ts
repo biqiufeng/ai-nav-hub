@@ -8,11 +8,17 @@ const customDomains = (process.env.CF_CUSTOM_DOMAIN ?? "")
 export default defineConfig({
   worker: {
     name: process.env.CF_WORKER_NAME || "ai-nav-hub",
-    compatibilityDate: "2026-11-01",
+    compatibilityDate: "2026-12-02",
     workersDev: true,
+    observability: {
+      enabled: true,
+      traces: {
+        enabled: true,
+      },
+    },
     assets: {
       htmlHandling: "auto-trailing-slash",
-      notFoundHandling: "none",
+      notFoundHandling: "404-page",
     },
     ...(customDomains.length > 0 ? { domains: customDomains } : {}),
   },

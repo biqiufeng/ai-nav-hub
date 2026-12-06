@@ -15,7 +15,6 @@ export const CATEGORY_META = [
   { cat: "办公效率", display: "办公效率", slug: "office-productivity", appCat: "BusinessApplication", shortDesc: "一键生成 PPT、AI 表格公式分析、音视频会议纪要、PDF 文档总结、思维导图与协同效率工具" },
   { cat: "Agent与自动化", display: "Agent与自动化", slug: "agents-automation", appCat: "BusinessApplication", shortDesc: "多智能体开发平台、MCP 服务生态、自动化工作流编排与无代码机器人" },
   { cat: "学习知识库", display: "学习知识库", slug: "learning-knowledge", appCat: "EducationalApplication", shortDesc: "RAG 个人与企业知识库、科研文献语义检索、Prompt 提示词工程指南与 AI 公开课教程" },
-  { cat: "划水摸鱼", display: "影音娱乐", slug: "media-leisure", appCat: "EntertainmentApplication", shortDesc: "精选影视动漫检索、无损音乐音效素材、在线趣味小游戏与数字休闲实用工具" },
   { cat: "新品速递", display: "新品速递", slug: "new-releases", appCat: "WebApplication", shortDesc: "每日同步 Product Hunt 及国内外最新发布的创新 AI 原生应用与独立开发者新产品" },
   { cat: "其他工具", display: "其他工具", slug: "other-tools", appCat: "UtilitiesApplication", shortDesc: "垂直行业 AI 解决方案、翻译测评、数据工具与跨领域实用效率百宝箱" },
 ];

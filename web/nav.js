@@ -662,7 +662,7 @@ export function initSubmitToolDialog(onToast) {
       `- **官网链接**：${url}`,
       `- **推荐分类**：${cat}`,
       `- **核心亮点**：${desc}`,
-      `- **来源站点**：https://dlzbkj-ai.pages.dev/`,
+      `- **来源站点**：${window.location.origin}/`,
     ].join("\n");
     return { name, url, cat, desc, markdown };
   };
@@ -794,7 +794,8 @@ export function initSubmitToolDialog(onToast) {
     }
     const subject = encodeURIComponent(`[AI导航收录推荐] ${name}（${cat}）`);
     const body = encodeURIComponent(markdown);
-    window.location.href = `mailto:biqiufeng@gmail.com?subject=${subject}&body=${body}`;
+    const contactEmail = (mailBtn?.dataset?.email || "").trim() || "biqiufeng@gmail.com";
+    window.location.href = `mailto:${contactEmail}?subject=${subject}&body=${body}`;
     onToast?.("已唤起邮件并同步复制收录信息至剪贴板", { force: true });
   });
 

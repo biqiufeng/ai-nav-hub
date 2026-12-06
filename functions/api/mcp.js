@@ -1,8 +1,8 @@
 /**
  * Cloudflare Pages Function: /api/mcp
- * Stateless Streamable HTTP Model Context Protocol (MCP) Server (2025-03-26 & 2024-11-05 compatible).
+ * Stateless Streamable HTTP Model Context Protocol (MCP) Server (2025-06-18 / 2025-03-26 / 2024-11-05 compatible).
  * Enables Claude Desktop, Cursor, Cherry Studio, Antigravity, Windsurf & AI Agents to directly query:
- *   1. search_ai_tools — Search 8,240+ domestic & global AI tools by keyword, category, region, pricing
+ *   1. search_ai_tools — Search curated domestic & global AI tools by keyword, category, region, pricing
  *   2. get_tool_alternatives — Find direct domestic & free/open-source alternatives for any AI tool
  *   3. get_latest_ai_news — Read multi-source authoritative AI news (OpenAI, HF Daily Papers, HN, CN tech)
  */
@@ -14,18 +14,22 @@ import {
   regionLabel,
   scoreTool,
 } from "../../edge-lib/catalog-runtime.js";
+import { SITE_CONFIG } from "../../edge-lib/site-config.js";
+
+const SUPPORTED_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Session-Id, MCP-Protocol-Version",
+  "Access-Control-Expose-Headers": "Mcp-Session-Id, MCP-Protocol-Version",
 };
 
 const MCP_TOOLS = [
   {
     name: "search_ai_tools",
     description:
-      "检索 AI 导航聚合站收录的 8,240+ 款国内外主流 AI 工具，支持多关键词同义词检索、分类过滤、国内免翻墙直连筛选及免费/开源计费筛选。",
+      `检索 ${SITE_CONFIG.brandName} 收录的国内外主流 AI 工具，支持多关键词同义词检索、9 大纯 AI 分类过滤、国内免翻墙直连筛选及免费/开源计费筛选。`,
     inputSchema: {
       type: "object",
       properties: {
@@ -35,7 +39,7 @@ const MCP_TOOLS = [
         },
         category: {
           type: "string",
-          description: "可选一级分类：对话写作 | 编程开发 | 图像设计 | 视频音频 | 办公效率 | Agent与自动化 | 学习知识库 | 影音娱乐 | 新品速递 | 其他工具",
+          description: "可选一级分类：对话写作 | 编程开发 | 图像设计 | 视频音频 | 办公效率 | Agent与自动化 | 学习知识库 | 新品速递 | 其他工具",
         },
         region: {
           type: "string",
@@ -122,7 +126,7 @@ async function executeMcpTool(name, args, request, env) {
     const scored = [];
 
     for (const it of index.items) {
-      if (category && it.category !== category && !(category === "影音娱乐" && it.category === "划水摸鱼")) continue;
+      if (category && it.category !== category) continue;
       if (region === "domestic" && !isDomestic(it)) continue;
       if (region === "overseas" && isDomestic(it)) continue;
       if (pricing && pricing !== "all") {
@@ -140,7 +144,7 @@ async function executeMcpTool(name, args, request, env) {
       name: it.name,
       url: it.url,
       domain: it.domain,
-      category: it.category === "划水摸鱼" ? "影音娱乐" : it.category,
+      category: it.category || "其他工具",
       access: regionLabel(it),
       pricing: it.pricing || "免费额度",
       description: it.description,
@@ -265,21 +269,27 @@ async function handleRpcMessage(msg, request, env) {
   }
 
   if (method === "initialize") {
+    const reqUrl = new URL(request.url);
+    const originBase = `${reqUrl.protocol}//${reqUrl.host}`;
     const clientVer = String(params?.protocolVersion || "");
-    const supported = ["2025-03-26", "2024-11-05"];
-    const protocolVersion = supported.includes(clientVer) ? clientVer : "2025-03-26";
+    const protocolVersion = SUPPORTED_VERSIONS.includes(clientVer) ? clientVer : "2025-03-26";
     return {
       jsonrpc: "2.0",
       id,
       result: {
         protocolVersion,
-        capabilities: { tools: { listChanged: false } },
+        capabilities: {
+          tools: { listChanged: false },
+          resources: { subscribe: false, listChanged: false },
+          prompts: { listChanged: false },
+        },
         serverInfo: {
           name: "ai-nav-hub-mcp",
-          version: "1.0.0",
+          title: SITE_CONFIG.brandName,
+          version: "1.1.0",
         },
         instructions:
-          "AI 导航聚合站（https://dlzbkj-ai.pages.dev/）官方远程 MCP 服务：可按关键词/场景/计费/国内直连检索 8,240+ 款 AI 工具、查询任意海外工具的国内免翻墙平替，以及获取最新 OpenAI / Hugging Face / Hacker News 一手 AI 动态。",
+          `${SITE_CONFIG.brandName}（${originBase}/）官方远程 MCP 服务：可按关键词/场景/计费/国内直连检索已清洗的国内外 AI 工具库、查询任意海外工具的国内免翻墙平替，以及获取最新 OpenAI / Hugging Face / Hacker News 一手 AI 动态。`,
       },
     };
   }
@@ -290,6 +300,18 @@ async function handleRpcMessage(msg, request, env) {
 
   if (method === "tools/list") {
     return { jsonrpc: "2.0", id, result: { tools: MCP_TOOLS } };
+  }
+
+  if (method === "resources/list") {
+    return { jsonrpc: "2.0", id, result: { resources: [] } };
+  }
+
+  if (method === "resources/templates/list") {
+    return { jsonrpc: "2.0", id, result: { resourceTemplates: [] } };
+  }
+
+  if (method === "prompts/list") {
+    return { jsonrpc: "2.0", id, result: { prompts: [] } };
   }
 
   if (method === "tools/call") {
@@ -321,8 +343,8 @@ export async function onRequestGet({ request }) {
     JSON.stringify(
       {
         name: "ai-nav-hub-mcp",
-        title: "AI 导航聚合站 · 官方无状态远程 MCP Server (Streamable HTTP)",
-        protocol: "Model Context Protocol (Streamable HTTP 2025-03-26 / 2024-11-05)",
+        title: `${SITE_CONFIG.brandName} · 官方无状态远程 MCP Server (Streamable HTTP)`,
+        protocol: "Model Context Protocol (Streamable HTTP 2025-06-18 / 2025-03-26 / 2024-11-05)",
         endpoint,
         auth: "none (free public endpoint)",
         tools: MCP_TOOLS.map((t) => ({ name: t.name, description: t.description })),
@@ -349,12 +371,24 @@ export async function onRequestGet({ request }) {
   );
 }
 
+function buildMcpResponseHeaders(request, negotiatedVersion = "") {
+  const reqVer = (request.headers.get("mcp-protocol-version") || "").trim();
+  const protoVer = negotiatedVersion || (SUPPORTED_VERSIONS.includes(reqVer) ? reqVer : "2025-03-26");
+  const headers = {
+    ...CORS_HEADERS,
+    "MCP-Protocol-Version": protoVer,
+  };
+  const sid = (request.headers.get("mcp-session-id") || "").trim();
+  if (sid) headers["Mcp-Session-Id"] = sid;
+  return headers;
+}
+
 export async function onRequestPost({ request, env }) {
   const len = Number(request.headers.get("content-length") || 0);
   if (len > 65536) {
     return Response.json(
       { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Payload too large" } },
-      { status: 413, headers: CORS_HEADERS }
+      { status: 413, headers: buildMcpResponseHeaders(request) }
     );
   }
 
@@ -364,21 +398,25 @@ export async function onRequestPost({ request, env }) {
   } catch {
     return Response.json(
       { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
-      { status: 400, headers: CORS_HEADERS }
+      { status: 400, headers: buildMcpResponseHeaders(request) }
     );
   }
 
   if (Array.isArray(body)) {
     const responses = (await Promise.all(body.slice(0, 10).map((m) => handleRpcMessage(m, request, env)))).filter(Boolean);
+    const negotiated = responses.find((r) => r?.result?.protocolVersion)?.result?.protocolVersion || "";
+    const headers = buildMcpResponseHeaders(request, negotiated);
     if (responses.length === 0) {
-      return new Response(null, { status: 202, headers: CORS_HEADERS });
+      return new Response(null, { status: 202, headers });
     }
-    return Response.json(responses, { status: 200, headers: CORS_HEADERS });
+    return Response.json(responses, { status: 200, headers });
   }
 
   const reply = await handleRpcMessage(body, request, env);
+  const negotiated = reply?.result?.protocolVersion || "";
+  const headers = buildMcpResponseHeaders(request, negotiated);
   if (!reply) {
-    return new Response(null, { status: 202, headers: CORS_HEADERS });
+    return new Response(null, { status: 202, headers });
   }
-  return Response.json(reply, { status: 200, headers: CORS_HEADERS });
+  return Response.json(reply, { status: 200, headers });
 }
