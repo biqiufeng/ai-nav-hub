@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.biqiufeng/ai-nav-hub",
+  "title": "AI 工具导航库 (AI Nav Hub)",
+  "description": "Search 7,700+ curated global & China-direct AI tools, alternatives, and daily AI news via MCP.",
+  "repository": {
+    "url": "https://github.com/biqiufeng/ai-nav-hub",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "websiteUrl": "https://dlzbkj-ai.pages.dev/",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://dlzbkj-ai.pages.dev/api/mcp"
+    }
+  ]
+}
