@@ -730,18 +730,28 @@ def build_vs_pages(
         seen_pairs.add(key)
         pairs.append((a, b, cfg))
 
-    # Build domain/url lookup for curated anchor pairs
+    # Build domain/url lookup for curated anchor pairs (prefer clean non-suffixed canonical slug)
     cfg_by_cat = {c["cat"]: c for c in cat_configs}
     all_flagship_by_key = {}
+
+    def _prefer_anchor(existing, cand):
+        if existing is None:
+            return True
+        ex_hash = bool(re.search(r"-[0-9a-f]{4}$", slug_by_id.get(existing["id"], "")))
+        ca_hash = bool(re.search(r"-[0-9a-f]{4}$", slug_by_id.get(cand["id"], "")))
+        if ex_hash != ca_hash:
+            return not ca_hash
+        return False
+
     for cfg in cat_configs:
         for it in sort_tools_fn(by_cat.get(cfg["cat"], [])):
             if it["id"] not in slug_by_id:
                 continue
             dom = (it.get("domain") or "").lower()
             ukey = re.sub(r"^https?://(?:www\.)?", "", (it.get("url") or "").lower()).rstrip("/")
-            if ukey and ukey not in all_flagship_by_key:
+            if ukey and _prefer_anchor(all_flagship_by_key.get(ukey), it):
                 all_flagship_by_key[ukey] = it
-            if dom and dom not in all_flagship_by_key:
+            if dom and _prefer_anchor(all_flagship_by_key.get(dom), it):
                 all_flagship_by_key[dom] = it
 
     for ka, kb in CURATED_VS_ANCHOR_DOMAINS:
@@ -751,18 +761,32 @@ def build_vs_pages(
             cfg = cfg_by_cat.get(ia.get("category")) or cfg_by_cat.get(ib.get("category")) or cat_configs[0]
             add_pair(ia, ib, cfg)
 
+    # Exclude opaque hash-fallback slugs and overly generic corporate portals from auto VS pairings
+    VS_EXCLUDED_SLUGS = {"ibm", "microsoft", "google", "amazon", "apple", "baidu", "alibaba", "tencent"}
+
+    def is_clean_vs_candidate(it):
+        sl = slug_by_id.get(it["id"], "")
+        if not sl or sl.startswith("tool-") or sl in VS_EXCLUDED_SLUGS:
+            return False
+        if re.search(r"-[0-9a-f]{4}$", sl):
+            return False
+        return True
+
     # Pair strictly within identical sub-intent clusters inside each category
     for cfg in cat_configs:
         if cfg["cat"] in ("新品速递", "其他工具"):
             continue
-        cat_items = [i for i in sort_tools_fn(by_cat.get(cfg["cat"], [])) if i["id"] in slug_by_id]
+        cat_items = [
+            i for i in sort_tools_fn(by_cat.get(cfg["cat"], []))
+            if i["id"] in slug_by_id and is_clean_vs_candidate(i)
+        ]
         clusters = {}
         for it in cat_items:
             sub = _vs_sub_intent(it)
             clusters.setdefault(sub, []).append(it)
 
         cat_added = 0
-        for sub_items in sorted(clusters.values(), key=len, reverse=True):
+        for _, sub_items in sorted(clusters.items(), key=lambda kv: (-len(kv[1]), kv[0])):
             if len(sub_items) < 2 or cat_added >= 12:
                 continue
             dom_list = [i for i in sub_items if is_domestic_fn(i)]

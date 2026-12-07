@@ -192,8 +192,13 @@ def pricing_chip_html(pricing):
 def sort_tools(items):
     return sorted(
         items,
-        key=lambda x: (len(x.get("sources") or []), x.get("score") or 0),
-        reverse=True,
+        key=lambda x: (
+            -(len(x.get("sources") or [])),
+            -(x.get("score") or 0),
+            (x.get("domain") or "").lower(),
+            (x.get("url") or "").lower(),
+            str(x.get("id") or ""),
+        ),
     )
 
 
