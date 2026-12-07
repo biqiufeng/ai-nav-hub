@@ -1,15 +1,39 @@
-# AI 导航聚合站（AI Nav Hub）
+# AI 导航聚合站（AI Nav Hub） · Remote MCP Server
 
 [![在线访问 AI 导航聚合站](https://dlzbkj-ai.pages.dev/badge.svg)](https://dlzbkj-ai.pages.dev/)
 
-> **在线体验地址**：[https://dlzbkj-ai.pages.dev/](https://dlzbkj-ai.pages.dev/)（零广告 · 免登录 · 国内直连秒开）
-> **检索与订阅入口**：[10 大分类专题](https://dlzbkj-ai.pages.dev/category/) · [每日 AI 早报归档](https://dlzbkj-ai.pages.dev/daily/) · [llms.txt（GEO 大模型索引）](https://dlzbkj-ai.pages.dev/llms.txt) · [RSS 订阅源](https://dlzbkj-ai.pages.dev/feed.xml) · [Sitemap](https://dlzbkj-ai.pages.dev/sitemap.xml)
+> **Live Site**：https://dlzbkj-ai.pages.dev/（零广告 · 免登录 · 7,700+ 款已清洗国内外 AI 工具）
+> **Free Remote MCP Server (Streamable HTTP, No Auth)**：`https://dlzbkj-ai.pages.dev/api/mcp`
+> **核心入口**：[9 大纯 AI 分类](https://dlzbkj-ai.pages.dev/category/) · [12 大场景工作流](https://dlzbkj-ai.pages.dev/scene/) · [80 组同赛道 VS 对比](https://dlzbkj-ai.pages.dev/vs/) · [每日 AI 早报](https://dlzbkj-ai.pages.dev/daily/) · [OpenAPI 3.1](https://dlzbkj-ai.pages.dev/openapi.json) · [llms.txt](https://dlzbkj-ai.pages.dev/llms.txt) · [RSS](https://dlzbkj-ai.pages.dev/feed.xml)
 
-一个零外部依赖、每日自动聚合国内外主流 AI 工具导航站与新品动态的个人 AI 导航聚合项目。后端采用 Python 3 标准库实现多源抓取、占位图剔除与共识加权去重；前端采用零框架原生 HTML / CSS / ES Module，遵循现代 Web 最佳实践与克制、细腻的苹果级交互与状态动效。
+A curated directory of **7,700+ global and China-accessible AI tools** powered by Cloudflare Pages & Edge Functions, featuring a **free, zero-auth stateless remote Model Context Protocol (MCP) server** (`Streamable HTTP 2025-06-18 / 2025-03-26 / 2024-11-05`), OpenAPI 3.1 specification, `llms.txt`, and daily AI news briefs.
+
+## Remote MCP Server（免费免 Key 一键接入）
+
+Compatible with **Claude Desktop, Cursor, Windsurf, Cherry Studio, Antigravity, Cline**, and any Streamable HTTP MCP client:
+
+```json
+{
+  "mcpServers": {
+    "ai-nav-hub": {
+      "type": "streamable-http",
+      "url": "https://dlzbkj-ai.pages.dev/api/mcp"
+    }
+  }
+}
+```
+
+### Exposed MCP Tools
+
+| Tool | Description |
+| :--- | :--- |
+| `search_ai_tools` | Search 7,700+ cleaned global & China-direct AI tools by keyword, 9 AI categories, region (`domestic` / `overseas`), and pricing (`free` / `open-source` / `freemium` / `paid`). |
+| `get_tool_alternatives` | Look up official URL, China reachability, pricing, and curated domestic/open-source alternatives for popular tools (e.g., ChatGPT, Cursor, Midjourney, Perplexity, Sora). |
+| `get_latest_ai_news` | Fetch curated daily AI news aggregated from OpenAI, Hugging Face Daily Papers, Hacker News, and Chinese AI outlets. |
 
 ## 核心特性
 
-- **三大实用频道**：基于响应式自适应顶栏（`首页` 全库 AI 工具聚合导航、开发效率与影音娱乐精选，`AI资讯` 前沿 AI 行业动态与正文速览，`热榜` 14 大平台每 2 小时实时榜单）。
+- **纯净 AI 检索与三大频道**：基于响应式自适应顶栏（`首页` 全库 9 大纯 AI 分类与场景/VS 精选，`AI资讯` 前沿 AI 行业动态，`热榜` 14 大平台实时热榜），无盗版影视/灰产噪声、自动剥离推广追踪参数。
 - **全量多源聚合与两阶段去重**：全量遍历国内外 9 大公开 AI/开发导航目录与 RSS 订阅，统一去除追踪参数与多语言路径前缀并按规范化域名/路径合并，再将聚合页包装条目归并至官方主域名。
 - **零灰色地球 / 三层图标回退**：自动识别并过滤源站懒加载默认占位图（如出现频次 `>= 4` 的默认图标），前端按「真实图标 → 高清 Favicon → 域名哈希质感首字母 Monogram」平滑降级。
 - **每日全量 + 每小时热榜工作流**：通过 `flock` 防并发锁 + `crontab` 每日 `04:00` 定时爬取全库、`每小时 15 分` 刷新热榜；抓取总数低于安全阈值时自动保留线上旧版 `catalog.json`，并通过拷贝备份 + 单次 `os.replace` 实现零停机原子更新。
