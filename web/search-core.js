@@ -220,8 +220,9 @@ const DOMESTIC_REGIONS = Object.freeze(["domestic"]);
 const OVERSEAS_REGIONS = Object.freeze(["overseas"]);
 
 /**
- * Decodes Columnar SoA Edge Pack (`web/data/catalog-edge.json`) into runtime lookup structures
- * with zero `.toLowerCase()`, zero eager `hay` string concat, and lazy Maps (<5ms cold CPU on 8,010 items).
+ * Zero-allocation Columnar SoA Edge Pack view (`web/data/catalog-edge.json`).
+ * Keeps columnar arrays in-place for sub-millisecond cold-start searches on Cloudflare Workers,
+ * materializing full item objects only for the final matched slice (or lazily on `.items`/`.docs`).
  */
 export function decodeEdgePack(pack) {
   const cols = pack?.cols || {};
@@ -250,35 +251,36 @@ export function decodeEdgePack(pack) {
   const accessModes = pack?.access_modes || ["cn_native", "overseas_direct", "intl_network"];
   const accessHay = accessModes.map((am) => buildAccessHaystack(am, am === "cn_native", false));
 
-  const items = new Array(n);
-  const docs = new Array(n);
+  const itemCache = new Array(n);
+  let _allItems = null;
+  let _allDocs = null;
+  let _bySlug = null;
+  let _byId = null;
+  let _byCategory = null;
 
-  for (let i = 0; i < n; i++) {
+  function getItem(i) {
+    let it = itemCache[i];
+    if (it) return it;
     const domain = domains[i] || "";
     const rawUrl = urls[i] || "";
     const url = rawUrl
       ? (rawUrl.charCodeAt(0) === 47 ? `https://${domain}${rawUrl}` : rawUrl)
       : (domain ? `https://${domain}` : "");
     const ci = catIdxs[i] ?? 8;
-    const category = categories[ci] || "其他工具";
     const pi = priceIdxs[i] ?? 1;
-    const pricing = pricings[pi] || "免费额度";
     const ai = accessIdxs[i] ?? 1;
     const access_mode = accessModes[ai] || "overseas_direct";
     const domFlag = regionIdxs[i] === 0 || access_mode === "cn_native";
     const srcCount = srcCounts[i] || 1;
-    const name = names[i] || "";
-    const description = descs[i] || "";
-
-    const it = {
+    it = {
       id: ids[i] || "",
       slug: slugs[i] || "",
-      name,
+      name: names[i] || "",
       url,
       domain,
-      description,
-      category,
-      pricing,
+      description: descs[i] || "",
+      category: categories[ci] || "其他工具",
+      pricing: pricings[pi] || "免费额度",
       access_mode,
       region: domFlag ? "domestic" : "overseas",
       regions: domFlag ? DOMESTIC_REGIONS : OVERSEAS_REGIONS,
@@ -286,37 +288,83 @@ export function decodeEdgePack(pack) {
       sources_count: srcCount,
       sources: SHARED_SOURCES_PLACEHOLDER[srcCount < 16 ? srcCount : 15],
     };
-
-    items[i] = it;
-    docs[i] = {
-      it,
-      rank: i,
-      nameL: nameLs[i] !== undefined ? nameLs[i] : name.toLowerCase(),
-      domL: domLs[i] !== undefined ? domLs[i] : domain.toLowerCase(),
-      catL: catLow[ci] || "其他工具",
-      priceL: priceLow[pi] || "免费额度",
-      accessL: accessHay[ai] || buildAccessHaystack(access_mode, domFlag, false),
-      descL: descLs[i] !== undefined ? descLs[i] : description.toLowerCase(),
-      hay: "",
-      domFlag,
-      isHot: srcCount >= 2,
-      isDev: Boolean(catIsDev[ci]),
-    };
+    itemCache[i] = it;
+    return it;
   }
 
-  let _bySlug = null;
-  let _byId = null;
-  let _byCategory = null;
+  function ensureAllItems() {
+    if (!_allItems) {
+      const arr = new Array(n);
+      for (let i = 0; i < n; i++) arr[i] = getItem(i);
+      _allItems = arr;
+    }
+    return _allItems;
+  }
+
+  const _soa = {
+    n,
+    names,
+    nameLs,
+    domains,
+    domLs,
+    descs,
+    descLs,
+    catIdxs,
+    priceIdxs,
+    accessIdxs,
+    regionIdxs,
+    scores,
+    srcCounts,
+    categories,
+    catLow,
+    catIsDev,
+    pricings,
+    priceLow,
+    accessModes,
+    accessHay,
+    getItem,
+  };
 
   return {
-    items,
-    docs,
+    _soa,
+    getItem,
+    get items() {
+      return ensureAllItems();
+    },
+    get docs() {
+      if (!_allDocs) {
+        const arr = new Array(n);
+        for (let i = 0; i < n; i++) {
+          const it = getItem(i);
+          const ci = catIdxs[i] ?? 8;
+          const pi = priceIdxs[i] ?? 1;
+          const ai = accessIdxs[i] ?? 1;
+          const domFlag = it.region === "domestic";
+          arr[i] = {
+            it,
+            rank: i,
+            nameL: nameLs[i] !== undefined ? nameLs[i] : it.name.toLowerCase(),
+            domL: domLs[i] !== undefined ? domLs[i] : it.domain.toLowerCase(),
+            catL: catLow[ci] || "其他工具",
+            priceL: priceLow[pi] || "免费额度",
+            accessL: accessHay[ai] || buildAccessHaystack(it.access_mode, domFlag, false),
+            descL: descLs[i] !== undefined ? descLs[i] : it.description.toLowerCase(),
+            hay: "",
+            domFlag,
+            isHot: (srcCounts[i] || 1) >= 2,
+            isDev: Boolean(catIsDev[ci]),
+          };
+        }
+        _allDocs = arr;
+      }
+      return _allDocs;
+    },
     get bySlug() {
       if (!_bySlug) {
         _bySlug = new Map();
         for (let i = 0; i < n; i++) {
-          const s = items[i].slug;
-          if (s) _bySlug.set(s, items[i]);
+          const s = slugs[i];
+          if (s) _bySlug.set(s, getItem(i));
         }
       }
       return _bySlug;
@@ -325,14 +373,15 @@ export function decodeEdgePack(pack) {
       if (!_byId) {
         _byId = new Map();
         for (let i = 0; i < n; i++) {
-          const id = items[i].id;
-          if (id) _byId.set(id, items[i]);
+          const id = ids[i];
+          if (id) _byId.set(id, getItem(i));
         }
       }
       return _byId;
     },
     get byCategory() {
       if (!_byCategory) {
+        const items = ensureAllItems();
         _byCategory = new Map();
         for (let i = 0; i < n; i++) {
           const it = items[i];

@@ -196,7 +196,6 @@ export function searchEdgeCatalog(
   idx,
   { q = "", category = "", region = "all", pricing = "all", limit = 20 } = {}
 ) {
-  const docs = idx?.docs || [];
   const rawQ = String(q || "").trim().slice(0, 80);
   const { groups } = expandSearchQuery(rawQ);
   const hasQuery = groups.length > 0;
@@ -209,7 +208,127 @@ export function searchEdgeCatalog(
   const hasPricing = Boolean(pricingLower && pricingLower !== "all");
   const isFreeAlias = pricingLower === "free";
   const isCanonicalPricing = hasPricing && !isFreeAlias && CANONICAL_PRICINGS.has(pricingRaw);
+  const effLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0;
 
+  // Zero-allocation Columnar SoA fast path (materializes only the final matched slice!)
+  const soa = idx?._soa;
+  if (soa) {
+    const {
+      n,
+      names,
+      nameLs,
+      domains,
+      domLs,
+      descs,
+      descLs,
+      catIdxs,
+      priceIdxs,
+      accessIdxs,
+      regionIdxs,
+      scores,
+      srcCounts,
+      categories,
+      catLow,
+      catIsDev,
+      pricings,
+      priceLow,
+      accessModes,
+      accessHay,
+      getItem,
+    } = soa;
+
+    const targetCatIdx = hasCat ? categories.indexOf(catFilter) : -1;
+    if (hasCat && targetCatIdx === -1) return { totalMatches: 0, items: [] };
+
+    let allowedPriceMask = null;
+    if (hasPricing) {
+      allowedPriceMask = pricings.map((p, idxP) => {
+        const pl = priceLow[idxP] || "";
+        if (isFreeAlias) return p === "完全免费" || p === "开源免费";
+        if (isCanonicalPricing) return p === pricingRaw;
+        return pl.includes(pricingLower);
+      });
+    }
+
+    const scratchIt = { score: 0 };
+    const scratchDoc = {
+      it: scratchIt,
+      rank: 0,
+      nameL: "",
+      domL: "",
+      catL: "",
+      priceL: "",
+      accessL: "",
+      descL: "",
+      hay: "",
+    };
+
+    const scored = [];
+    for (let i = 0; i < n; i++) {
+      const ci = catIdxs[i] ?? 8;
+      if (hasCat && ci !== targetCatIdx) continue;
+
+      const ai = accessIdxs[i] ?? 1;
+      const domFlag = regionIdxs[i] === 0 || accessModes[ai] === "cn_native";
+      if (regFilter === "domestic" && !domFlag) continue;
+      if (regFilter === "overseas" && domFlag) continue;
+      if (regFilter === "hot" && (srcCounts[i] || 1) < 2) continue;
+      if (regFilter === "dev" && !catIsDev[ci]) continue;
+
+      const pi = priceIdxs[i] ?? 1;
+      if (allowedPriceMask && !allowedPriceMask[pi]) continue;
+
+      const baseScore = scores[i] || 0;
+      if (!hasQuery) {
+        scored.push({ sc: baseScore, rank: i, name: names[i] || "" });
+      } else {
+        scratchIt.score = baseScore;
+        scratchDoc.rank = i;
+        scratchDoc.nameL = nameLs[i] !== undefined ? nameLs[i] : (names[i] || "").toLowerCase();
+        scratchDoc.domL = domLs[i] !== undefined ? domLs[i] : (domains[i] || "").toLowerCase();
+        scratchDoc.catL = catLow[ci] || "其他工具";
+        scratchDoc.priceL = priceLow[pi] || "免费额度";
+        scratchDoc.accessL = accessHay[ai] || "";
+        scratchDoc.descL = descLs[i] !== undefined ? descLs[i] : (descs[i] || "").toLowerCase();
+        const sc = scoreDoc(scratchDoc, groups);
+        if (sc >= 0) {
+          scored.push({ sc, rank: i, name: names[i] || "" });
+        }
+      }
+    }
+
+    const totalMatches = scored.length;
+    if (hasQuery) {
+      const cmp = (a, b) =>
+        b.sc - a.sc ||
+        a.name.localeCompare(b.name) ||
+        a.rank - b.rank;
+      if (effLimit > 0 && effLimit < totalMatches && totalMatches > 64) {
+        const top = scored.slice(0, effLimit);
+        top.sort(cmp);
+        let worst = top[effLimit - 1];
+        for (let i = effLimit; i < totalMatches; i++) {
+          const cur = scored[i];
+          if (cmp(cur, worst) < 0) {
+            let pos = effLimit - 1;
+            while (pos > 0 && cmp(cur, top[pos - 1]) < 0) {
+              top[pos] = top[pos - 1];
+              pos--;
+            }
+            top[pos] = cur;
+            worst = top[effLimit - 1];
+          }
+        }
+        return { totalMatches, items: top.map((r) => getItem(r.rank)) };
+      }
+      scored.sort(cmp);
+    }
+
+    const outSlice = effLimit > 0 && totalMatches > effLimit ? scored.slice(0, effLimit) : scored;
+    return { totalMatches, items: outSlice.map((r) => getItem(r.rank)) };
+  }
+
+  const docs = idx?.docs || [];
   const scored = [];
   for (let i = 0; i < docs.length; i++) {
     const doc = docs[i];
@@ -243,7 +362,6 @@ export function searchEdgeCatalog(
   }
 
   const totalMatches = scored.length;
-  const effLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0;
 
   if (hasQuery) {
     const cmp = (a, b) =>
