@@ -68,6 +68,9 @@ def fetch_approved_from_live(live_url, admin_token, timeout=15, retries=2):
 def _normalize_approved_row(row):
     if not isinstance(row, dict):
         return None
+    # Defense in depth: if status field is present, strictly require 'approved'
+    if "status" in row and str(row.get("status") or "").strip().lower() != "approved":
+        return None
     raw_url = str(row.get("url") or "").strip()
     clean_url = normalize_url(raw_url)
     if not clean_url:

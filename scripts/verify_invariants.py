@@ -139,6 +139,16 @@ def main():
             "category": "Agent与自动化",
             "description": "Orkas 是开源、本地优先的 macOS 与 Windows 桌面 Agent 应用，自动整理经营复盘报告。",
             "has_badge": 0,
+            "status": "approved",
+        },
+        {
+            "id": 103,
+            "name": "Pending Should Skip",
+            "url": "https://pending-should-not-sync.ai/",
+            "category": "对话写作",
+            "description": "未审核通过的工具绝不能被同步进 catalog。",
+            "has_badge": 0,
+            "status": "pending",
         },
         {
             "id": 102,
@@ -147,6 +157,7 @@ def main():
             "category": sample_cat["items"][0]["category"],
             "description": sample_cat["items"][0]["description"],
             "has_badge": 1,
+            "status": "approved",
         },
     ]
     s1, rep1 = sda.apply_approved_submissions(sample_cat, approved_fixture)
