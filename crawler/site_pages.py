@@ -28,6 +28,7 @@ def load_site_config(repo_root, base_url_override=""):
             "email": "",
             "telegram": "",
             "wechat": "",
+            "wechat_qr": "",
             "wechat_kf_url": "",
             "wechat_kf_qr": "",
             "github": "https://github.com/biqiufeng/ai-nav-hub",
@@ -66,6 +67,7 @@ def load_site_config(repo_root, base_url_override=""):
         "SITE_CONTACT_EMAIL": ("contact", "email"),
         "SITE_CONTACT_TELEGRAM": ("contact", "telegram"),
         "SITE_CONTACT_WECHAT": ("contact", "wechat"),
+        "SITE_CONTACT_WECHAT_QR": ("contact", "wechat_qr"),
         "SITE_CONTACT_WECHAT_KF_URL": ("contact", "wechat_kf_url"),
         "SITE_CONTACT_WECHAT_KF_QR": ("contact", "wechat_kf_qr"),
         "SITE_VERIFY_BAIDU": ("verification", "baidu"),
@@ -293,12 +295,15 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
                 tg_url = f"https://t.me/{clean_h}"
                 tg_handle = f"@{clean_h}"
     wechat = ((cfg.get("contact") or {}).get("wechat") or "").strip()
+    wechat_qr = ((cfg.get("contact") or {}).get("wechat_qr") or "").strip()
     wechat_kf_url = ((cfg.get("contact") or {}).get("wechat_kf_url") or "").strip()
     wechat_kf_qr = ((cfg.get("contact") or {}).get("wechat_kf_qr") or "").strip()
     github = ((cfg.get("contact") or {}).get("github") or "https://github.com/biqiufeng/ai-nav-hub").strip()
     icp_num = ((cfg.get("icp") or {}).get("number") or "").strip()
 
     contact_rows = []
+    if wechat_qr and not wechat_kf_url:
+        contact_rows.append('<li>商务微信扫码联系：<a href="../partner/#partnerContact">前往合作页扫码添加（免验证自动通过）</a></li>')
     if tg_url:
         contact_rows.append(
             f'<li>Telegram 即时联系：<a href="{esc(tg_url)}" target="_blank" rel="noopener noreferrer">{esc(tg_handle)}（{esc(tg_url)}）</a></li>'
@@ -570,7 +575,7 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
             </div>
           </div>{qr_figure}
         </div>"""
-        elif tg_url or email:
+        elif wechat_qr or tg_url or email:
             action_btns = []
             if tg_url:
                 action_btns.append(
@@ -581,15 +586,31 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
                 action_btns.append(
                     f'<a class="{btn_cls}" href="mailto:{esc(email)}">发送商务邮件（{esc(email)}）</a>'
                 )
+            qr_figure = ""
+            if wechat_qr:
+                qr_src = wechat_qr if wechat_qr.startswith(("https://", "http://", "/")) else f"../{wechat_qr.lstrip('./')}"
+                qr_figure = f"""
+          <figure class="wechat-kf-card__qr">
+            <img class="wechat-kf-card__img wechat-kf-card__img--square" src="{esc(qr_src)}" alt="{esc(brand)}商务企业微信扫码联系二维码" width="176" height="176" loading="lazy">
+            <figcaption class="wechat-kf-card__cap">微信扫码添加商务（免验证自动通过）</figcaption>
+          </figure>"""
+            card_title = "即时商务对接（微信扫码 / Telegram / 邮箱）" if wechat_qr else "即时商务对接（Telegram / 邮箱直连）"
+            card_desc = (
+                "手机微信扫描右侧二维码可直接添加商务企业微信（免验证自动通过），也可通过 Telegram 或邮件快速对接赞助排期与新品收录校准，或填写下方私密表单。"
+                if wechat_qr
+                else "支持直接通过 Telegram 或邮件快速沟通合作方案、赞助位排期与新品收录校准；也可填写下方私密表单（仅站长可见，24 小时内回复）。"
+            )
+            actions_html = (
+                f'\n            <div class="wechat-kf-card__actions">\n              {chr(10).join("              " + b for b in action_btns).strip()}\n            </div>'
+                if action_btns
+                else ""
+            )
             direct_contact_block = f"""
         <div class="wechat-kf-card">
           <div class="wechat-kf-card__body">
-            <h3 class="wechat-kf-card__title">即时商务对接（Telegram / 邮箱直连）</h3>
-            <p class="wechat-kf-card__desc">支持直接通过 Telegram 或邮件快速沟通合作方案、赞助位排期与新品收录校准；也可填写下方私密表单（仅站长可见，24 小时内回复）。</p>
-            <div class="wechat-kf-card__actions">
-              {chr(10).join("              " + b for b in action_btns).strip()}
-            </div>
-          </div>
+            <h3 class="wechat-kf-card__title">{esc(card_title)}</h3>
+            <p class="wechat-kf-card__desc">{esc(card_desc)}</p>{actions_html}
+          </div>{qr_figure}
         </div>"""
         partner_main = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
       <ol>

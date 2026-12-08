@@ -857,6 +857,13 @@
   background: #ffffff;
 }
 
+.wechat-kf-card__img--square {
+  width: 176px;
+  height: 176px;
+  padding: 8px;
+  box-sizing: border-box;
+}
+
 .wechat-kf-card__cap {
   font-size: 12px;
   color: var(--text-secondary);

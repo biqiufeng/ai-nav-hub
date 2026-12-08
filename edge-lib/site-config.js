@@ -20,6 +20,7 @@ export const SITE_CONFIG = {
     "email": "biqiufeng@gmail.com",
     "telegram": "https://t.me/FrankQiufeng",
     "wechat": "",
+    "wechat_qr": "/wechat-contact-qr.png",
     "wechat_kf_url": "",
     "wechat_kf_qr": "",
     "github": "https://github.com/biqiufeng/ai-nav-hub",
