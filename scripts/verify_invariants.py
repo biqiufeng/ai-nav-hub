@@ -385,9 +385,9 @@ def main():
     sm_tools = open(os.path.join(web_dir, "sitemap-tools.xml"), encoding="utf-8").read()
     sm_tool_slugs = set(re.findall(r"/tool/([^/<]+)/</loc>", sm_tools))
     sm_core_tool_slugs = set(re.findall(r"/tool/([^/<]+)/</loc>", sm_core))
-    tier1_slugs = {i["slug"] for i in items if len(i.get("sources") or []) >= 2}
-    tier2_slugs = {i["slug"] for i in items if len(i.get("sources") or []) < 2}
-    check("I7c Sitemap crawl-budget split (sitemap-tools == Tier 1 >=2src, 0 Tier 2)",
+    tier1_slugs = {i["slug"] for i in items if bsg.is_tier1_indexable(i)}
+    tier2_slugs = {i["slug"] for i in items if not bsg.is_tier1_indexable(i)}
+    check("I7c Sitemap crawl-budget split (sitemap-tools == Tier 1 >=2src or community-approved, 0 Tier 2)",
           sm_tool_slugs == tier1_slugs and len(sm_core_tool_slugs) == 0 and len(sm_tool_slugs & tier2_slugs) == 0,
           f"sm_tools={len(sm_tool_slugs)} tier1={len(tier1_slugs)} tier2_leaked={len(sm_tool_slugs & tier2_slugs)}")
 
@@ -485,10 +485,10 @@ def main():
         cnt = len(re.findall(r"<h1\b", txt, re.I))
         if cnt != 1:
             h1_bad.append((os.path.relpath(hp, web_dir), cnt))
-        if "styles.css?v=16" not in txt or "seo-geo.css?v=10" not in txt:
+        if "styles.css?v=17" not in txt or "seo-geo.css?v=10" not in txt:
             ver_bad.append(os.path.relpath(hp, web_dir))
     check("I10c Strictly 1 <h1> per page across hubs/subpages", len(h1_bad) == 0, str(h1_bad))
-    check("I10d Unified CSS asset versions (styles.css?v=16, seo-geo.css?v=10)", len(ver_bad) == 0, str(ver_bad))
+    check("I10d Unified CSS asset versions (styles.css?v=17, seo-geo.css?v=10)", len(ver_bad) == 0, str(ver_bad))
 
     if not args.skip_handwritten_assets:
         nav_bad = []
@@ -518,6 +518,8 @@ def main():
             css_bad.append("missing .ops-toolbar [hidden] display:none guard")
         if ".meta-actions [hidden]" not in styles_css:
             css_bad.append("missing .meta-actions [hidden] display:none guard")
+        if ".load-more-wrap" not in styles_css or not re.search(r"\.load-more-wrap[^}]*\[hidden\]", styles_css):
+            css_bad.append("missing .load-more-wrap[hidden] display:none guard")
         if re.search(r"\.cat-section[^{]*\{[^}]*content-visibility\s*:\s*auto", styles_css):
             css_bad.append(".cat-section must not use content-visibility:auto (breaks ScrollSpy geometry)")
         if re.search(r"\.cat-section\s*\{[^}]*scroll-margin-top\s*:\s*var\(--sticky-offset", styles_css):

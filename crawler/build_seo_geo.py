@@ -507,7 +507,7 @@ def page_shell_html(
   <meta name="twitter:image" content="{esc(base_url)}/og-cover.png?v=2">
   <link rel="icon" type="image/png" sizes="64x64" href="{rel_root}favicon.png?v=5">
   <link rel="apple-touch-icon" sizes="180x180" href="{rel_root}apple-touch-icon.png?v=5">
-  <link rel="stylesheet" href="{rel_root}styles.css?v=16">
+  <link rel="stylesheet" href="{rel_root}styles.css?v=17">
   <link rel="stylesheet" href="{rel_root}seo-geo.css?v=10">
   <script type="application/ld+json">{ld_json}</script>
   <script type="module" src="{rel_root}subpage.js?v=5"></script>
@@ -648,6 +648,14 @@ def render_static_card(item, cat_display, rel_root="", slug_by_id=None, track_so
         </article>"""
 
 
+COMMUNITY_SOURCE_ID = "community-approved"
+
+
+def is_tier1_indexable(item):
+    srcs = item.get("sources") or []
+    return len(srcs) >= 2 or COMMUNITY_SOURCE_ID in srcs
+
+
 def prepare_flagship_slugs(sorted_by_cat):
     used_slugs = set()
     flagship_items = []
@@ -655,10 +663,11 @@ def prepare_flagship_slugs(sorted_by_cat):
     tier2_items = []
     for cfg in CATEGORY_CONFIG:
         for it in sorted_by_cat.get(cfg["cat"], []):
-            sc = len(it.get("sources") or [])
+            srcs = it.get("sources") or []
+            sc = len(srcs)
             if sc >= 3:
                 flagship_items.append(it)
-            elif sc == 2:
+            elif sc == 2 or COMMUNITY_SOURCE_ID in srcs:
                 tier1_mid_items.append(it)
             else:
                 tier2_items.append(it)
@@ -1082,7 +1091,7 @@ def build_flagship_tool_pages(
         if write_if_changed(os.path.join(page_dir, "index.html"), html_doc):
             written_count += 1
         if is_tier1:
-            prio = "0.75" if src_cnt >= 3 else "0.68"
+            prio = "0.75" if src_cnt >= 3 else ("0.72" if COMMUNITY_SOURCE_ID in (it.get("sources") or []) else "0.68")
             tier1_urls.append((canon, today_str, "weekly", prio))
 
     # Clean up stale orphan /tool/* directories so deleted/aliased slugs never linger

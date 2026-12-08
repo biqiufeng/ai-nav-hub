@@ -1571,6 +1571,10 @@ mark.search-mark {
   margin-top: 24px;
 }
 
+:is(.load-more-wrap, .empty-state, .dialog-alts, .btn-primary, .btn-secondary, .clear-fav-btn, .active-cat-chip, .meta-badge)[hidden] {
+  display: none;
+}
+
 .btn-primary,
 .btn-secondary {
   display: inline-flex;
