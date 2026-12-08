@@ -797,7 +797,73 @@
   font-variant-numeric: tabular-nums;
 }
 
+.wechat-kf-card {
+  margin: 16px 0 20px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.wechat-kf-card__body {
+  flex: 1 1 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wechat-kf-card__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.wechat-kf-card__desc {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  line-height: 1.65;
+}
+
+.wechat-kf-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.wechat-kf-card__qr {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.wechat-kf-card__img {
+  display: block;
+  width: 180px;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+}
+
+.wechat-kf-card__cap {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 @media (max-width: 640px) {
   .seo-shell { padding: 16px 14px 44px; }
   .seo-hero { padding: 18px 16px; }
+  .wechat-kf-card { padding: 16px; justify-content: center; }
 }

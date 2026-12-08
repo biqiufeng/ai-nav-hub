@@ -530,16 +530,19 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
             if wechat_kf_qr:
                 qr_src = wechat_kf_qr if wechat_kf_qr.startswith(("https://", "http://", "/")) else f"../{wechat_kf_qr.lstrip('./')}"
                 qr_figure = f"""
-          <figure style="margin:12px 0 0;display:inline-flex;flex-direction:column;align-items:center;gap:6px;">
-            <img src="{esc(qr_src)}" alt="{esc(brand)} 微信客服二维码" width="168" height="168" loading="lazy" style="border-radius:12px;border:1px solid var(--border);">
-            <figcaption style="font-size:12px;color:var(--text-secondary);">微信扫码直连客服（无需添加个人好友）</figcaption>
+          <figure class="wechat-kf-card__qr">
+            <img class="wechat-kf-card__img" src="{esc(qr_src)}" alt="{esc(brand)}微信客服二维码" width="200" height="259" loading="lazy">
+            <figcaption class="wechat-kf-card__cap">手机微信扫码咨询（免加好友）</figcaption>
           </figure>"""
             wechat_kf_block = f"""
-        <div style="margin:14px 0 18px;padding:14px 16px;border-radius:14px;border:1px solid var(--border);background:var(--surface-subtle);">
-          <p style="margin:0 0 8px;"><strong>微信客服直连（推荐）</strong>：点击下方按钮唤起微信客服对话，或用手机微信扫码联系，接入后请注明合作方向与产品链接。</p>
-          <p style="margin:0;">
-            <a class="btn-primary btn-compact" href="{esc(wechat_kf_url)}" target="_blank" rel="noopener noreferrer">打开微信客服在线咨询 ↗</a>
-          </p>{qr_figure}
+        <div class="wechat-kf-card">
+          <div class="wechat-kf-card__body">
+            <h3 class="wechat-kf-card__title">微信客服直连（推荐）</h3>
+            <p class="wechat-kf-card__desc">点击按钮直接唤起微信客服对话，或用手机微信扫码咨询（无需添加个人好友）。接入后请简述合作方向、产品官网与期望周期，便于快速对接。</p>
+            <div class="wechat-kf-card__actions">
+              <a class="btn-primary btn-compact" href="{esc(wechat_kf_url)}" target="_blank" rel="noopener noreferrer">打开微信客服在线咨询 ↗</a>
+            </div>
+          </div>{qr_figure}
         </div>"""
         partner_main = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
       <ol>

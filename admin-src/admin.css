@@ -102,6 +102,10 @@
   gap: 8px;
 }
 
+.ops-toolbar [hidden] {
+  display: none;
+}
+
 .ops-filter-bar {
   display: inline-flex;
   flex-wrap: wrap;
