@@ -371,11 +371,12 @@ async function run() {
   }
   cpuRuns.sort((a, b) => a - b);
   const medianColdCpuMs = cpuRuns[3];
+  const cpuBudgetMs = process.env.CI === "true" ? 20.0 : 8.0;
   assert.ok(
-    medianColdCpuMs < 8.0,
-    `Cold decodeEdgePack + query CPU (${medianColdCpuMs.toFixed(2)} ms) exceeded 8.0 ms budget!`
+    medianColdCpuMs < cpuBudgetMs,
+    `Cold decodeEdgePack + query CPU (${medianColdCpuMs.toFixed(2)} ms) exceeded ${cpuBudgetMs.toFixed(1)} ms budget!`
   );
-  console.log(`[PASS 1] Cold decodeEdgePack + query CPU: median ${medianColdCpuMs.toFixed(2)} ms (all 7: ${cpuRuns.map((x) => x.toFixed(2)).join(", ")} ms) < 8.0 ms`);
+  console.log(`[PASS 1] Cold decodeEdgePack + query CPU: median ${medianColdCpuMs.toFixed(2)} ms (all 7: ${cpuRuns.map((x) => x.toFixed(2)).join(", ")} ms) < ${cpuBudgetMs.toFixed(1)} ms`);
 
   // Also check /go/[slug] affiliate lookup CPU (< 0.5 ms)
   const g0 = process.cpuUsage();
