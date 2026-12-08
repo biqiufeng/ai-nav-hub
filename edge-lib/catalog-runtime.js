@@ -250,18 +250,21 @@ export function searchEdgeCatalog(
       });
     }
 
-    const scratchIt = { score: 0 };
-    const scratchDoc = {
-      it: scratchIt,
-      rank: 0,
-      nameL: "",
-      domL: "",
-      catL: "",
-      priceL: "",
-      accessL: "",
-      descL: "",
-      hay: "",
-    };
+    // Precompute enum hit masks (9 categories + 4 pricings + 3 accessModes) per query term
+    // Eliminates ~22,776 redundant string .includes() scans per query on 7,600+ tools!
+    let groupMeta = null;
+    if (hasQuery) {
+      groupMeta = groups.map((alts) =>
+        alts.map((term) => ({
+          term,
+          len: term.length,
+          hasSpace: term.includes(" "),
+          catHit: catLow.map((c) => c.includes(term)),
+          priceHit: priceLow.map((p) => p.includes(term)),
+          accessHit: accessHay.map((a) => a.includes(term)),
+        }))
+      );
+    }
 
     const scored = [];
     for (let i = 0; i < n; i++) {
@@ -282,17 +285,74 @@ export function searchEdgeCatalog(
       if (!hasQuery) {
         scored.push({ sc: baseScore, rank: i, name: names[i] || "" });
       } else {
-        scratchIt.score = baseScore;
-        scratchDoc.rank = i;
-        scratchDoc.nameL = nameLs[i] !== undefined ? nameLs[i] : (names[i] || "").toLowerCase();
-        scratchDoc.domL = domLs[i] !== undefined ? domLs[i] : (domains[i] || "").toLowerCase();
-        scratchDoc.catL = catLow[ci] || "其他工具";
-        scratchDoc.priceL = priceLow[pi] || "免费额度";
-        scratchDoc.accessL = accessHay[ai] || "";
-        scratchDoc.descL = descLs[i] !== undefined ? descLs[i] : (descs[i] || "").toLowerCase();
-        const sc = scoreDoc(scratchDoc, groups);
-        if (sc >= 0) {
-          scored.push({ sc, rank: i, name: names[i] || "" });
+        const nameL = nameLs[i] !== undefined ? nameLs[i] : (names[i] || "").toLowerCase();
+        const domL = domLs[i] !== undefined ? domLs[i] : (domains[i] || "").toLowerCase();
+        const descL = descLs[i] !== undefined ? descLs[i] : (descs[i] || "").toLowerCase();
+        let rel = 0;
+        let allMatched = true;
+        for (let g = 0; g < groupMeta.length; g++) {
+          const alts = groupMeta[g];
+          let matched = false;
+          let best = 0;
+          for (let a = 0; a < alts.length; a++) {
+            const tm = alts[a];
+            const term = tm.term;
+            if (!term) continue;
+            const ni = nameL.indexOf(term);
+            if (ni === 0) {
+              if (nameL.length === tm.len) {
+                best = 1200;
+                matched = true;
+                break;
+              }
+              if (650 > best) best = 650;
+              matched = true;
+              continue;
+            }
+            if (ni > 0) {
+              if (380 > best) best = 380;
+              matched = true;
+              continue;
+            }
+            if (best >= 340) continue;
+
+            const di = domL.indexOf(term);
+            if (di === 0) {
+              best = 340;
+              matched = true;
+              continue;
+            }
+            if (best >= 220) continue;
+
+            if (tm.priceHit[pi] || tm.catHit[ci] || tm.accessHit[ai]) {
+              best = 220;
+              matched = true;
+              continue;
+            }
+            if (best >= 90) continue;
+            if (descL.indexOf(term) !== -1) {
+              best = 90;
+              matched = true;
+              continue;
+            }
+            if (!matched) {
+              if (
+                di > 0 ||
+                (tm.hasSpace && `${nameL} ${domL} ${catLow[ci]} ${priceLow[pi]} ${accessHay[ai]} ${descL}`.includes(term))
+              ) {
+                if (40 > best) best = 40;
+                matched = true;
+              }
+            }
+          }
+          if (!matched) {
+            allMatched = false;
+            break;
+          }
+          rel += best;
+        }
+        if (allMatched) {
+          scored.push({ sc: rel + baseScore * 0.25, rank: i, name: names[i] || "" });
         }
       }
     }

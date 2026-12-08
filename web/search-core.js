@@ -125,6 +125,8 @@ export function buildSearchDoc(item, rank = 0) {
 
 export function scoreDoc(doc, groups) {
   if (!groups || groups.length === 0) return doc.it.score || 0;
+  const nameL = doc.nameL;
+  const domL = doc.domL;
   let rel = 0;
   for (let g = 0; g < groups.length; g++) {
     const alts = groups[g];
@@ -133,59 +135,36 @@ export function scoreDoc(doc, groups) {
     for (let a = 0; a < alts.length; a++) {
       const term = alts[a];
       if (!term) continue;
-      // Exact-bound pruning: skip scanning long fields that cannot beat current `best`
-      if (best >= 380) {
-        if (doc.nameL === term) {
+      // Single indexOf on nameL handles exact (1200), prefix (650), and substring (380) in one pass
+      const ni = nameL.indexOf(term);
+      if (ni === 0) {
+        if (nameL.length === term.length) {
           best = 1200;
           matched = true;
           break;
         }
-        if (best < 650 && doc.nameL.startsWith(term)) {
-          best = 650;
-          matched = true;
-        }
-        continue;
-      }
-      if (best >= 220) {
-        if (doc.nameL === term) {
-          best = 1200;
-          matched = true;
-          break;
-        }
-        if (doc.nameL.startsWith(term)) {
-          best = 650;
-          matched = true;
-        } else if (doc.nameL.includes(term)) {
-          best = 380;
-          matched = true;
-        } else if (best < 340 && (doc.domL === term || doc.domL.startsWith(term))) {
-          best = 340;
-          matched = true;
-        }
-        continue;
-      }
-      if (doc.nameL === term) {
-        best = 1200;
-        matched = true;
-        break;
-      }
-      if (doc.nameL.startsWith(term)) {
         if (650 > best) best = 650;
         matched = true;
         continue;
       }
-      if (doc.nameL.includes(term)) {
+      if (ni > 0) {
         if (380 > best) best = 380;
         matched = true;
         continue;
       }
-      if (doc.domL === term || doc.domL.startsWith(term)) {
-        if (340 > best) best = 340;
+      if (best >= 340) continue;
+
+      // Single indexOf on domL handles exact/prefix (340) and non-prefix substring (40)
+      const di = domL.indexOf(term);
+      if (di === 0) {
+        best = 340;
         matched = true;
         continue;
       }
+      if (best >= 220) continue;
+
       if (doc.priceL.includes(term) || doc.catL.includes(term) || doc.accessL.includes(term)) {
-        if (220 > best) best = 220;
+        best = 220;
         matched = true;
         continue;
       }
@@ -198,8 +177,8 @@ export function scoreDoc(doc, groups) {
       if (!matched) {
         const crossMatch = doc.hay
           ? doc.hay.includes(term)
-          : doc.domL.includes(term) ||
-            (term.includes(" ") && `${doc.nameL} ${doc.domL} ${doc.catL} ${doc.priceL} ${doc.accessL} ${doc.descL}`.includes(term));
+          : di > 0 ||
+            (term.includes(" ") && `${nameL} ${domL} ${doc.catL} ${doc.priceL} ${doc.accessL} ${doc.descL}`.includes(term));
         if (crossMatch) {
           if (40 > best) best = 40;
           matched = true;
@@ -251,7 +230,7 @@ export function decodeEdgePack(pack) {
   const accessModes = pack?.access_modes || ["cn_native", "overseas_direct", "intl_network"];
   const accessHay = accessModes.map((am) => buildAccessHaystack(am, am === "cn_native", false));
 
-  const itemCache = new Array(n);
+  const itemCache = new Map();
   let _allItems = null;
   let _allDocs = null;
   let _bySlug = null;
@@ -259,7 +238,7 @@ export function decodeEdgePack(pack) {
   let _byCategory = null;
 
   function getItem(i) {
-    let it = itemCache[i];
+    let it = itemCache.get(i);
     if (it) return it;
     const domain = domains[i] || "";
     const rawUrl = urls[i] || "";
@@ -288,7 +267,7 @@ export function decodeEdgePack(pack) {
       sources_count: srcCount,
       sources: SHARED_SOURCES_PLACEHOLDER[srcCount < 16 ? srcCount : 15],
     };
-    itemCache[i] = it;
+    itemCache.set(i, it);
     return it;
   }
 

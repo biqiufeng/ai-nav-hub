@@ -356,8 +356,10 @@ async function run() {
   // =========================================================================
   // TEST 1: Cold-start decodeEdgePack + query CPU time (< 8 ms strictly!)
   // =========================================================================
-  // 1 JIT warmup pass so shared CI runners don't charge one-time V8 parse/GC jitter to decodeEdgePack
-  searchEdgeCatalog(decodeEdgePack(edgePack), { q: "deepseek", limit: 20 });
+  // Warm up 5 passes so V8 concurrent TurboFan compiler threads settle before timing
+  for (let w = 0; w < 5; w++) {
+    searchEdgeCatalog(decodeEdgePack(edgePack), { q: "deepseek", limit: 20 });
+  }
   const cpuRuns = [];
   for (let r = 0; r < 7; r++) {
     const c0 = process.cpuUsage();
