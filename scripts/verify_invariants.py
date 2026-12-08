@@ -21,6 +21,7 @@ if CRAWLER_DIR not in sys.path:
 import build_seo_geo as bsg  # noqa: E402
 import data_governance as dg  # noqa: E402
 import seo_geo_phase3 as p3  # noqa: E402
+import sync_d1_approved as sda  # noqa: E402
 
 FAILURES = []
 PASSED = []
@@ -125,6 +126,52 @@ def main():
         if m_dy and m_dy.group(1).count("与") >= 2:
             polish_bad.append((nm, "unhealed double-yu", p1))
     check("I3b smart_polish_description idempotency & double-与 healing", len(polish_bad) == 0, str(polish_bad[:3]))
+
+    # 2b. D1 dynamic approved-tools sync property test (add -> idempotent -> merge -> govern -> revoke)
+    sample_cat = copy.deepcopy(catalog)
+    sample_cat["items"] = sample_cat["items"][:20]
+    existing_dom = sample_cat["items"][0]["url"]
+    approved_fixture = [
+        {
+            "id": 101,
+            "name": "Orkas Test",
+            "url": "https://orkas-example-sync.ai/",
+            "category": "Agent与自动化",
+            "description": "Orkas 是开源、本地优先的 macOS 与 Windows 桌面 Agent 应用，自动整理经营复盘报告。",
+            "has_badge": 0,
+        },
+        {
+            "id": 102,
+            "name": sample_cat["items"][0]["name"],
+            "url": existing_dom,
+            "category": sample_cat["items"][0]["category"],
+            "description": sample_cat["items"][0]["description"],
+            "has_badge": 1,
+        },
+    ]
+    s1, rep1 = sda.apply_approved_submissions(sample_cat, approved_fixture)
+    s2, rep2 = sda.apply_approved_submissions(s1, approved_fixture)
+    g_s1, _ = dg.govern_catalog_dict(copy.deepcopy(s1), redir, ft, dead)
+    g_s2, _ = dg.govern_catalog_dict(copy.deepcopy(g_s1), redir, ft, dead)
+    g_s1.pop("generated_at", None)
+    g_s2.pop("generated_at", None)
+    s_revoked, rep_rev = sda.apply_approved_submissions(s2, [])
+    orkas_in_s1 = any(i.get("domain") == "orkas-example-sync.ai" for i in s1["items"])
+    orkas_in_revoked = any(i.get("domain") == "orkas-example-sync.ai" for i in s_revoked["items"])
+    orig_kept = any(i.get("url") == existing_dom and sda.COMMUNITY_SOURCE_ID not in (i.get("sources") or []) for i in s_revoked["items"])
+    check(
+        "I3c D1 approved-tools sync add/idempotent/merge/govern/revoke",
+        rep1["added"] == 1
+        and rep1["merged"] == 1
+        and rep2["added"] == 0
+        and s1["items"] == s2["items"]
+        and g_s1 == g_s2
+        and orkas_in_s1
+        and not orkas_in_revoked
+        and rep_rev["removed"] == 1
+        and orig_kept,
+        f"rep1={rep1} rep2={rep2} rep_rev={rep_rev}",
+    )
 
     # 3. I1 & I2: Region partition & access_mode biconditional
     i1_viol = [i["id"] for i in items if i.get("regions") != [i.get("region")] or i.get("region") not in ("domestic", "overseas")]

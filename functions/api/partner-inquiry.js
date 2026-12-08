@@ -20,9 +20,11 @@ const VALID_TYPES = new Set([
   "other",
 ]);
 
+const VALID_INQUIRY_STATUSES = new Set(["new", "contacted", "closed"]);
+
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Accept, X-Admin-Token",
 };
 
@@ -77,6 +79,64 @@ export async function onRequestGet({ request, env }) {
   } catch (err) {
     return Response.json(
       { ok: false, error: String(err?.message || err), inquiries: [] },
+      { status: 500, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+    );
+  }
+}
+
+export async function onRequestPatch({ request, env }) {
+  // P0 Security Gate: require valid X-Admin-Token before updating B2B inquiry status
+  if (!isValidAdminToken(request, env)) {
+    return Response.json(
+      { ok: false, error: "Unauthorized" },
+      { status: 401, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+    );
+  }
+
+  if (!env?.DB) {
+    return Response.json(
+      { ok: false, error: "D1 数据库未绑定" },
+      { status: 503, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+    );
+  }
+
+  let body = {};
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json(
+      { ok: false, error: "请求体须为有效 JSON" },
+      { status: 400, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+    );
+  }
+
+  const id = Number(body?.id);
+  const nextStatus = String(body?.status || "").trim().toLowerCase();
+  if (!Number.isInteger(id) || id <= 0 || !VALID_INQUIRY_STATUSES.has(nextStatus)) {
+    return Response.json(
+      { ok: false, error: "参数无效（需要合法 id 与 status: new|contacted|closed）" },
+      { status: 400, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+    );
+  }
+
+  try {
+    await ensurePartnerTable(env.DB);
+    const res = await env.DB.prepare("UPDATE partner_inquiries SET status = ?1 WHERE id = ?2")
+      .bind(nextStatus, id)
+      .run();
+    if (!res?.meta?.changes) {
+      return Response.json(
+        { ok: false, error: "未找到该合作意向记录" },
+        { status: 404, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+      );
+    }
+    return Response.json(
+      { ok: true, id, status: nextStatus, message: "已更新合作意向跟进状态" },
+      { headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+    );
+  } catch (err) {
+    return Response.json(
+      { ok: false, error: String(err?.message || err) },
       { status: 500, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
     );
   }

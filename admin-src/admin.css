@@ -91,6 +91,131 @@
   gap: 12px;
 }
 
+.admin-panel__head--wrap {
+  flex-wrap: wrap;
+}
+
+.ops-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ops-filter-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.ops-filter-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 5px 10px;
+  min-block-size: 30px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.ops-filter-btn:hover {
+  color: var(--text-primary);
+}
+
+.ops-filter-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.ops-filter-btn:focus-visible,
+.ops-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ops-cell-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.ops-submeta {
+  font-size: 12px;
+  color: var(--text-secondary);
+  word-break: break-all;
+}
+
+.ops-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.ops-btn {
+  appearance: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 5px 11px;
+  min-block-size: 30px;
+  min-inline-size: 46px;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, opacity var(--dur-fast) ease;
+}
+
+.ops-btn:hover {
+  background: var(--surface-subtle);
+}
+
+.ops-btn--approve {
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
+}
+
+.ops-btn--approve:hover {
+  background: color-mix(in srgb, var(--success) 22%, transparent);
+}
+
+.ops-btn--reject {
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  color: var(--danger);
+}
+
+.ops-btn--reject:hover {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.ops-btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+@media (pointer: coarse) {
+  .ops-filter-btn,
+  .ops-btn {
+    min-block-size: 40px;
+    padding-inline: 12px;
+  }
+}
+
 .admin-panel__title {
   margin: 0 0 4px;
   font-size: 17px;
@@ -125,6 +250,24 @@
   --label-4: "抓取条数";
   --label-5: "耗时";
   --label-6: "备注";
+  --label-7: "操作";
+}
+
+.sources-table--d1 {
+  --label-2: "分类 / 状态";
+  --label-3: "友链优先";
+  --label-4: "链接";
+  --label-5: "亮点说明 / 原因";
+  --label-6: "提交时间";
+  --label-7: "操作";
+}
+
+.sources-table--partner {
+  --label-2: "合作类型";
+  --label-3: "联系方式";
+  --label-4: "官网 / 需求说明";
+  --label-5: "状态 / 时间";
+  --label-6: "操作";
 }
 
 .sources-table thead {
@@ -260,6 +403,7 @@
   .sources-table td:nth-child(4)::before { content: var(--label-4) "："; color: var(--text-secondary); font-weight: 500; }
   .sources-table td:nth-child(5)::before { content: var(--label-5) "："; color: var(--text-secondary); font-weight: 500; }
   .sources-table td:nth-child(6)::before { content: var(--label-6) "："; color: var(--text-secondary); font-weight: 500; }
+  .sources-table td:nth-child(7)::before { content: var(--label-7) "："; color: var(--text-secondary); font-weight: 500; }
 }
 
 .admin-two-col {

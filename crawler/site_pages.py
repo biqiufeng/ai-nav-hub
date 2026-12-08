@@ -24,7 +24,13 @@ def load_site_config(repo_root, base_url_override=""):
         "operator_name": "",
         "icp": {"number": "", "url": "https://beian.miit.gov.cn/"},
         "psb": {"number": "", "code": ""},
-        "contact": {"email": "", "wechat": "", "github": "https://github.com/biqiufeng/ai-nav-hub"},
+        "contact": {
+            "email": "",
+            "wechat": "",
+            "wechat_kf_url": "",
+            "wechat_kf_qr": "",
+            "github": "https://github.com/biqiufeng/ai-nav-hub",
+        },
         "verification": {"bing": "", "baidu": "", "sogou": "", "shenma": "", "bytedance": "", "google": ""},
         "commercial": {
             "enabled": True,
@@ -58,6 +64,8 @@ def load_site_config(repo_root, base_url_override=""):
         "SITE_PSB_CODE": ("psb", "code"),
         "SITE_CONTACT_EMAIL": ("contact", "email"),
         "SITE_CONTACT_WECHAT": ("contact", "wechat"),
+        "SITE_CONTACT_WECHAT_KF_URL": ("contact", "wechat_kf_url"),
+        "SITE_CONTACT_WECHAT_KF_QR": ("contact", "wechat_kf_qr"),
         "SITE_VERIFY_BAIDU": ("verification", "baidu"),
         "SITE_VERIFY_BING": ("verification", "bing"),
         "SITE_VERIFY_SOGOU": ("verification", "sogou"),
@@ -271,10 +279,16 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
     operator = (cfg.get("operator_name") or "").strip() or f"{brand} 运营团队"
     email = ((cfg.get("contact") or {}).get("email") or "").strip()
     wechat = ((cfg.get("contact") or {}).get("wechat") or "").strip()
+    wechat_kf_url = ((cfg.get("contact") or {}).get("wechat_kf_url") or "").strip()
+    wechat_kf_qr = ((cfg.get("contact") or {}).get("wechat_kf_qr") or "").strip()
     github = ((cfg.get("contact") or {}).get("github") or "https://github.com/biqiufeng/ai-nav-hub").strip()
     icp_num = ((cfg.get("icp") or {}).get("number") or "").strip()
 
     contact_rows = []
+    if wechat_kf_url and wechat_kf_url.startswith(("https://", "http://")):
+        contact_rows.append(
+            f'<li>微信客服在线咨询（免加好友直连）：<a href="{esc(wechat_kf_url)}" target="_blank" rel="noopener noreferrer">{esc(wechat_kf_url)}</a></li>'
+        )
     if email:
         contact_rows.append(f'<li>商务与合规联系邮箱：<a href="mailto:{esc(email)}">{esc(email)}</a></li>')
     if wechat:
@@ -510,6 +524,23 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
     if cfg.get("commercial", {}).get("enabled", True):
         partner_url = f"{base_url}/partner/"
         disclosure = (cfg.get("commercial") or {}).get("disclosure_text") or ""
+        wechat_kf_block = ""
+        if wechat_kf_url and wechat_kf_url.startswith(("https://", "http://")):
+            qr_figure = ""
+            if wechat_kf_qr:
+                qr_src = wechat_kf_qr if wechat_kf_qr.startswith(("https://", "http://", "/")) else f"../{wechat_kf_qr.lstrip('./')}"
+                qr_figure = f"""
+          <figure style="margin:12px 0 0;display:inline-flex;flex-direction:column;align-items:center;gap:6px;">
+            <img src="{esc(qr_src)}" alt="{esc(brand)} 微信客服二维码" width="168" height="168" loading="lazy" style="border-radius:12px;border:1px solid var(--border);">
+            <figcaption style="font-size:12px;color:var(--text-secondary);">微信扫码直连客服（无需添加个人好友）</figcaption>
+          </figure>"""
+            wechat_kf_block = f"""
+        <div style="margin:14px 0 18px;padding:14px 16px;border-radius:14px;border:1px solid var(--border);background:var(--surface-subtle);">
+          <p style="margin:0 0 8px;"><strong>微信客服直连（推荐）</strong>：点击下方按钮唤起微信客服对话，或用手机微信扫码联系，接入后请注明合作方向与产品链接。</p>
+          <p style="margin:0;">
+            <a class="btn-primary btn-compact" href="{esc(wechat_kf_url)}" target="_blank" rel="noopener noreferrer">打开微信客服在线咨询 ↗</a>
+          </p>{qr_figure}
+        </div>"""
         partner_main = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
       <ol>
         <li><a href="../">首页</a></li>
@@ -599,7 +630,7 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
         <h2 class="seo-section__title" id="partnerRulesHeading">合作审核红线与私密意向提交</h2>
       </div>
       <div class="prose-card">
-        <p><strong>合规红线</strong>：仅接受合法合规、真实可用的 AI 产品、大模型服务、开发工具与云基础设施合作；明确拒绝博彩、医疗夸大宣传、金融欺诈、盗版资源及强制诱导下载类产品。</p>
+        <p><strong>合规红线</strong>：仅接受合法合规、真实可用的 AI 产品、大模型服务、开发工具与云基础设施合作；明确拒绝博彩、医疗夸大宣传、金融欺诈、盗版资源及强制诱导下载类产品。</p>{wechat_kf_block}
         <form class="submit-form partner-inquiry-form" id="partnerInquiryForm" action="../api/partner-inquiry" method="POST" novalidate>
           <input type="text" name="website_hp" tabindex="-1" aria-hidden="true" autocomplete="off" class="sr-only">
           <div class="form-field">

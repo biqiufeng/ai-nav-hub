@@ -74,6 +74,14 @@ jobs:
             curl -fsSL -m 20 "$CF_LIVE_URL/data/news.json" -o web/data/news.json
           fi
 
+      - name: Sync admin-approved D1 tools (dynamic catalog maintenance)
+        env:
+          CF_LIVE_URL: ${{ vars.CF_LIVE_URL }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        shell: bash
+        run: |
+          python3 -u crawler/sync_d1_approved.py --catalog web/data/catalog.json --live-url "${CF_LIVE_URL:-https://dlzbkj-ai.pages.dev}"
+
       - name: Run data quality governance (URL unwrapping, deduplication, bilingual & dead-link patrol)
         shell: bash
         run: |
@@ -110,6 +118,8 @@ jobs:
           SITE_PSB_CODE: ${{ vars.SITE_PSB_CODE }}
           SITE_CONTACT_EMAIL: ${{ vars.SITE_CONTACT_EMAIL }}
           SITE_CONTACT_WECHAT: ${{ vars.SITE_CONTACT_WECHAT }}
+          SITE_CONTACT_WECHAT_KF_URL: ${{ vars.SITE_CONTACT_WECHAT_KF_URL }}
+          SITE_CONTACT_WECHAT_KF_QR: ${{ vars.SITE_CONTACT_WECHAT_KF_QR }}
           SITE_VERIFY_BAIDU: ${{ vars.SITE_VERIFY_BAIDU }}
           SITE_VERIFY_BING: ${{ vars.SITE_VERIFY_BING }}
           SITE_VERIFY_SOGOU: ${{ vars.SITE_VERIFY_SOGOU }}

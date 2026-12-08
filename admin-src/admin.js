@@ -17,6 +17,17 @@ const SOURCE_URLS = {
   "futurepedia": "https://www.futurepedia.io/",
 };
 
+const PARTNER_TYPE_LABELS = {
+  featured_slot: "精选赞助位",
+  fast_track: "新品极速审核",
+  review_mcp: "深度评测 / MCP",
+  white_label: "私有化定制部署",
+  deep_review: "深度评测",
+  whitelabel: "私有化部署",
+  mcp_pro: "MCP Pro",
+  other: "其他合作",
+};
+
 const els = {
   topBar: document.getElementById("topBar"),
   themeToggle: document.getElementById("themeToggle"),
@@ -35,11 +46,28 @@ const els = {
   catStatsHeading: document.getElementById("catStatsHeading"),
   categoryStats: document.getElementById("categoryStats"),
   d1SummaryDesc: document.getElementById("d1SummaryDesc"),
+  d1FilterBar: document.getElementById("d1FilterBar"),
+  triggerSyncBtn: document.getElementById("triggerSyncBtn"),
+  triggerSyncLink: document.getElementById("triggerSyncLink"),
   d1SubmissionsBody: document.getElementById("d1SubmissionsBody"),
+  partnerLeadsDesc: document.getElementById("partnerLeadsDesc"),
+  partnerLeadsBody: document.getElementById("partnerLeadsBody"),
   toast: document.getElementById("toast"),
 };
 
 const showToast = createToast(els.toast);
+
+const d1State = {
+  filter: "all",
+  submissions: [],
+  reports: [],
+  inquiries: [],
+  counts: { pending: 0, approved: 0, rejected: 0, broken: 0 },
+  clicks7d: 0,
+  autoPublishEnabled: false,
+  unlocked: false,
+  busyKeys: new Set(),
+};
 
 function formatDateTime(isoStr) {
   const dt = isoStr ? new Date(isoStr) : null;
@@ -225,6 +253,22 @@ function setAdminToken(token) {
   } catch {}
 }
 
+function makeActionBtn(label, ariaLabel, variant, busyKey, onClick) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = variant ? `ops-btn ops-btn--${variant}` : "ops-btn";
+  btn.textContent = label;
+  btn.setAttribute("aria-label", ariaLabel);
+  if (d1State.busyKeys.has(busyKey)) {
+    btn.setAttribute("aria-disabled", "true");
+  }
+  btn.addEventListener("click", () => {
+    if (btn.getAttribute("aria-disabled") === "true" || d1State.busyKeys.has(busyKey)) return;
+    onClick(btn);
+  });
+  return btn;
+}
+
 function renderD1AuthGateRow(hadToken) {
   const tr = document.createElement("tr");
   const th = document.createElement("th");
@@ -232,7 +276,7 @@ function renderD1AuthGateRow(hadToken) {
   th.textContent = "需要鉴权";
 
   const td = document.createElement("td");
-  td.colSpan = 5;
+  td.colSpan = 6;
 
   const form = document.createElement("form");
   form.style.display = "flex";
@@ -279,119 +323,519 @@ function renderD1AuthGateRow(hadToken) {
   td.appendChild(form);
   tr.append(th, td);
   els.d1SubmissionsBody.replaceChildren(tr);
+
+  if (els.partnerLeadsBody) {
+    const ptr = document.createElement("tr");
+    const pth = document.createElement("th");
+    pth.scope = "row";
+    pth.textContent = "已锁定";
+    const ptd = document.createElement("td");
+    ptd.colSpan = 5;
+    ptd.textContent = "请在上方输入运维 Token 后自动加载商务合作线索。";
+    ptr.append(pth, ptd);
+    els.partnerLeadsBody.replaceChildren(ptr);
+  }
 }
 
-async function loadD1OpsData() {
+function updateFilterBarCounts() {
+  if (!els.d1FilterBar) return;
+  const totalAll = d1State.counts.pending + d1State.counts.approved + d1State.counts.rejected + d1State.counts.broken;
+  const labels = {
+    all: `全部 (${totalAll})`,
+    pending: `待审核 (${d1State.counts.pending})`,
+    approved: `已收录 (${d1State.counts.approved})`,
+    rejected: `已忽略 (${d1State.counts.rejected})`,
+  };
+  for (const btn of els.d1FilterBar.querySelectorAll(".ops-filter-btn")) {
+    const f = btn.dataset.filter || "all";
+    btn.textContent = labels[f] || f;
+    btn.setAttribute("aria-pressed", String(f === d1State.filter));
+  }
+}
+
+function updateSummaryHeader() {
+  const clicks7dText = Number(d1State.clicks7d || 0).toLocaleString("zh-CN");
+  if (els.d1SummaryDesc) {
+    els.d1SummaryDesc.textContent =
+      `待审 ${d1State.counts.pending} 款 · 已收录动态维护 ${d1State.counts.approved} 款 · 死链反馈 ${d1State.counts.broken} 条 · 近 7 日真实访客点击 ${clicks7dText} 次`;
+  }
+  updateFilterBarCounts();
+  if (els.triggerSyncBtn && els.triggerSyncLink) {
+    els.triggerSyncBtn.hidden = !(d1State.unlocked && d1State.autoPublishEnabled);
+    els.triggerSyncLink.hidden = !(d1State.unlocked && !d1State.autoPublishEnabled);
+  }
+}
+
+function statusPillFor(status) {
+  const pill = document.createElement("span");
+  if (status === "approved") {
+    pill.className = "status-pill status-pill--ok";
+    pill.textContent = "已收录 · 动态维护";
+  } else if (status === "rejected") {
+    pill.className = "status-pill status-pill--ref";
+    pill.textContent = "已忽略";
+  } else {
+    pill.className = "status-pill status-pill--error";
+    pill.textContent = "待审核";
+  }
+  return pill;
+}
+
+async function handleSubmissionAction(sub, action) {
+  const adminToken = getAdminToken();
+  if (!adminToken) {
+    showToast("请先输入运维 Token 解锁后台");
+    return;
+  }
+  const busyKey = `sub:${sub.id}`;
+  d1State.busyKeys.add(busyKey);
+  renderD1QueueTable();
+
+  try {
+    const res = await fetch("../api/submit", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Admin-Token": adminToken,
+      },
+      body: JSON.stringify({ target: "submission", id: sub.id, action }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 || res.status === 403) {
+      setAdminToken("");
+      d1State.unlocked = false;
+      renderD1AuthGateRow(true);
+      showToast("运维 Token 已失效，请重新解锁");
+      return;
+    }
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+    showToast(data.message || "审核状态已更新");
+    await loadD1OpsData(`sub-row-${sub.id}`);
+  } catch (err) {
+    showToast(`操作失败：${err?.message || "网络异常"}`);
+  } finally {
+    d1State.busyKeys.delete(busyKey);
+    if (d1State.unlocked) renderD1QueueTable();
+  }
+}
+
+async function handleReportResolve(rep) {
+  const adminToken = getAdminToken();
+  if (!adminToken) {
+    showToast("请先输入运维 Token 解锁后台");
+    return;
+  }
+  const busyKey = `rep:${rep.id}`;
+  d1State.busyKeys.add(busyKey);
+  renderD1QueueTable();
+
+  try {
+    const res = await fetch("../api/submit", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Admin-Token": adminToken,
+      },
+      body: JSON.stringify({ target: "report", id: rep.id, action: "resolve" }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    showToast(data.message || "死链反馈已归档");
+    await loadD1OpsData();
+  } catch (err) {
+    showToast(`操作失败：${err?.message || "网络异常"}`);
+  } finally {
+    d1State.busyKeys.delete(busyKey);
+    if (d1State.unlocked) renderD1QueueTable();
+  }
+}
+
+async function handleManualSync() {
+  const adminToken = getAdminToken();
+  if (!adminToken) return;
+  if (els.triggerSyncBtn.getAttribute("aria-disabled") === "true") return;
+  els.triggerSyncBtn.setAttribute("aria-disabled", "true");
+  const prevLabel = els.triggerSyncBtn.textContent;
+  els.triggerSyncBtn.textContent = "触发中…";
+  try {
+    const res = await fetch("../api/submit", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Admin-Token": adminToken,
+      },
+      body: JSON.stringify({ target: "sync" }),
+    });
+    const data = await res.json().catch(() => ({}));
+    showToast(data.message || (res.ok ? "已触发同步上线" : "触发同步失败"));
+  } catch (err) {
+    showToast(`同步触发失败：${err?.message || "网络异常"}`);
+  } finally {
+    els.triggerSyncBtn.removeAttribute("aria-disabled");
+    els.triggerSyncBtn.textContent = prevLabel;
+  }
+}
+
+function renderD1QueueTable(focusRowId = "") {
+  const frag = document.createDocumentFragment();
+  const filter = d1State.filter;
+  const subs = d1State.submissions.filter((s) => {
+    const st = String(s.status || "pending").toLowerCase();
+    return filter === "all" ? true : st === filter;
+  });
+  const reps = filter === "all" || filter === "pending" ? d1State.reports : [];
+
+  if (subs.length === 0 && reps.length === 0) {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th");
+    th.scope = "row";
+    th.textContent = "暂无记录";
+    const td = document.createElement("td");
+    td.colSpan = 6;
+    td.textContent = filter === "all"
+      ? "当前 D1 队列暂无新的用户提交或死链反馈记录。"
+      : "当前筛选条件下暂无工具提交记录。";
+    tr.append(th, td);
+    frag.appendChild(tr);
+  } else {
+    for (const s of subs) {
+      const status = String(s.status || "pending").toLowerCase();
+      const tr = document.createElement("tr");
+      tr.id = `sub-row-${s.id}`;
+
+      const th = document.createElement("th");
+      th.scope = "row";
+      th.textContent = s.name || "未命名工具";
+
+      const tdCat = document.createElement("td");
+      const catStack = document.createElement("div");
+      catStack.className = "ops-cell-stack";
+      const catText = document.createElement("span");
+      catText.textContent = s.category || "—";
+      catStack.append(catText, statusPillFor(status));
+      tdCat.appendChild(catStack);
+
+      const tdBadge = document.createElement("td");
+      const pill = document.createElement("span");
+      pill.className = s.has_badge ? "status-pill status-pill--ok" : "status-pill status-pill--ref";
+      pill.textContent = s.has_badge ? "已挂徽章置顶" : "普通提交";
+      tdBadge.appendChild(pill);
+
+      const tdUrl = document.createElement("td");
+      const urlStack = document.createElement("div");
+      urlStack.className = "ops-cell-stack";
+      const a = document.createElement("a");
+      a.className = "source-link";
+      a.href = s.url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = s.domain || s.url;
+      urlStack.appendChild(a);
+      if (s.contact) {
+        const contactEl = document.createElement("span");
+        contactEl.className = "ops-submeta";
+        contactEl.textContent = `联系：${s.contact}`;
+        urlStack.appendChild(contactEl);
+      }
+      tdUrl.appendChild(urlStack);
+
+      const tdDesc = document.createElement("td");
+      tdDesc.textContent = s.description || "—";
+
+      const tdTime = document.createElement("td");
+      tdTime.textContent = formatDateTime(s.created_at);
+
+      const tdAct = document.createElement("td");
+      const actBox = document.createElement("div");
+      actBox.className = "ops-actions";
+      const busyKey = `sub:${s.id}`;
+      const labelName = s.name || s.domain || `#${s.id}`;
+
+      if (status === "approved") {
+        actBox.append(
+          makeActionBtn("撤回", `撤回 ${labelName}`, "", busyKey, () => handleSubmissionAction(s, "pending")),
+          makeActionBtn("移出", `移出 ${labelName}`, "reject", busyKey, () => handleSubmissionAction(s, "reject"))
+        );
+      } else if (status === "rejected") {
+        actBox.append(
+          makeActionBtn("收录", `收录 ${labelName}`, "approve", busyKey, () => handleSubmissionAction(s, "approve")),
+          makeActionBtn("恢复待审", `恢复待审 ${labelName}`, "", busyKey, () => handleSubmissionAction(s, "pending"))
+        );
+      } else {
+        actBox.append(
+          makeActionBtn("收录", `收录 ${labelName}`, "approve", busyKey, () => handleSubmissionAction(s, "approve")),
+          makeActionBtn("忽略", `忽略 ${labelName}`, "reject", busyKey, () => handleSubmissionAction(s, "reject"))
+        );
+      }
+      tdAct.appendChild(actBox);
+
+      tr.append(th, tdCat, tdBadge, tdUrl, tdDesc, tdTime, tdAct);
+      frag.appendChild(tr);
+    }
+
+    for (const r of reps) {
+      const tr = document.createElement("tr");
+      const th = document.createElement("th");
+      th.scope = "row";
+      th.textContent = `[失效反馈] ${r.tool_name}`;
+
+      const tdCat = document.createElement("td");
+      const catStack = document.createElement("div");
+      catStack.className = "ops-cell-stack";
+      const catTxt = document.createElement("span");
+      catTxt.textContent = "死链复核";
+      const pill = document.createElement("span");
+      pill.className = "status-pill status-pill--error";
+      pill.textContent = "待巡检";
+      catStack.append(catTxt, pill);
+      tdCat.appendChild(catStack);
+
+      const tdBadge = document.createElement("td");
+      tdBadge.textContent = "—";
+
+      const tdUrl = document.createElement("td");
+      if (r.url && /^https?:\/\//i.test(r.url)) {
+        const a = document.createElement("a");
+        a.className = "source-link";
+        a.href = r.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = r.url;
+        tdUrl.appendChild(a);
+      } else {
+        tdUrl.textContent = r.url || "—";
+      }
+
+      const tdDesc = document.createElement("td");
+      tdDesc.textContent = r.reason || "用户上报无法打开";
+
+      const tdTime = document.createElement("td");
+      tdTime.textContent = formatDateTime(r.created_at);
+
+      const tdAct = document.createElement("td");
+      const actBox = document.createElement("div");
+      actBox.className = "ops-actions";
+      actBox.append(
+        makeActionBtn(
+          "已处理",
+          `标记死链反馈 ${r.tool_name || r.id} 已处理`,
+          "",
+          `rep:${r.id}`,
+          () => handleReportResolve(r)
+        )
+      );
+      tdAct.appendChild(actBox);
+
+      tr.append(th, tdCat, tdBadge, tdUrl, tdDesc, tdTime, tdAct);
+      frag.appendChild(tr);
+    }
+  }
+
+  els.d1SubmissionsBody.replaceChildren(frag);
+  if (focusRowId) {
+    const row = document.getElementById(focusRowId);
+    const firstBtn = row?.querySelector(".ops-btn");
+    if (firstBtn) firstBtn.focus();
+  }
+}
+
+async function handlePartnerStatus(item, status) {
+  const adminToken = getAdminToken();
+  if (!adminToken) return;
+  const busyKey = `inq:${item.id}`;
+  d1State.busyKeys.add(busyKey);
+  renderPartnerLeadsTable();
+  try {
+    const res = await fetch("../api/partner-inquiry", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Admin-Token": adminToken,
+      },
+      body: JSON.stringify({ id: item.id, status }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    showToast(data.message || "已更新合作意向状态");
+    await loadD1OpsData();
+  } catch (err) {
+    showToast(`更新失败：${err?.message || "网络异常"}`);
+  } finally {
+    d1State.busyKeys.delete(busyKey);
+    if (d1State.unlocked) renderPartnerLeadsTable();
+  }
+}
+
+function renderPartnerLeadsTable() {
+  if (!els.partnerLeadsBody) return;
+  const list = d1State.inquiries || [];
+  if (els.partnerLeadsDesc) {
+    const newCnt = list.filter((x) => (x.status || "new") === "new").length;
+    els.partnerLeadsDesc.textContent = `共收到 ${list.length} 条商务合作意向（待跟进 ${newCnt} 条）；仅运维 Token 解锁可见。`;
+  }
+
+  const frag = document.createDocumentFragment();
+  if (list.length === 0) {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th");
+    th.scope = "row";
+    th.textContent = "暂无线索";
+    const td = document.createElement("td");
+    td.colSpan = 5;
+    td.textContent = "目前尚未收到新的 /partner/ 商务合作表单提交。";
+    tr.append(th, td);
+    frag.appendChild(tr);
+  } else {
+    for (const item of list) {
+      const st = String(item.status || "new").toLowerCase();
+      const tr = document.createElement("tr");
+
+      const th = document.createElement("th");
+      th.scope = "row";
+      th.textContent = item.name || "未署名";
+
+      const tdType = document.createElement("td");
+      tdType.textContent = PARTNER_TYPE_LABELS[item.type] || item.type || "其他合作";
+
+      const tdContact = document.createElement("td");
+      tdContact.textContent = item.contact || "—";
+
+      const tdMsg = document.createElement("td");
+      const msgStack = document.createElement("div");
+      msgStack.className = "ops-cell-stack";
+      if (item.url && /^https?:\/\//i.test(item.url)) {
+        const a = document.createElement("a");
+        a.className = "source-link";
+        a.href = item.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = item.url;
+        msgStack.appendChild(a);
+      }
+      const msgTxt = document.createElement("span");
+      msgTxt.textContent = item.message || "—";
+      msgStack.appendChild(msgTxt);
+      tdMsg.appendChild(msgStack);
+
+      const tdStatus = document.createElement("td");
+      const stStack = document.createElement("div");
+      stStack.className = "ops-cell-stack";
+      const pill = document.createElement("span");
+      if (st === "contacted") {
+        pill.className = "status-pill status-pill--ok";
+        pill.textContent = "已联系";
+      } else if (st === "closed") {
+        pill.className = "status-pill status-pill--ref";
+        pill.textContent = "已结单";
+      } else {
+        pill.className = "status-pill status-pill--error";
+        pill.textContent = "待跟进";
+      }
+      const tEl = document.createElement("span");
+      tEl.className = "ops-submeta";
+      tEl.textContent = formatDateTime(item.created_at);
+      stStack.append(pill, tEl);
+      tdStatus.appendChild(stStack);
+
+      const tdAct = document.createElement("td");
+      const actBox = document.createElement("div");
+      actBox.className = "ops-actions";
+      const busyKey = `inq:${item.id}`;
+      const labelName = item.name || `#${item.id}`;
+      if (st === "new") {
+        actBox.append(
+          makeActionBtn("已联系", `标记 ${labelName} 已联系`, "approve", busyKey, () => handlePartnerStatus(item, "contacted")),
+          makeActionBtn("结单", `标记 ${labelName} 结单`, "", busyKey, () => handlePartnerStatus(item, "closed"))
+        );
+      } else if (st === "contacted") {
+        actBox.append(
+          makeActionBtn("结单", `标记 ${labelName} 结单`, "", busyKey, () => handlePartnerStatus(item, "closed"))
+        );
+      } else {
+        actBox.append(
+          makeActionBtn("重开", `重开 ${labelName} 合作线索`, "", busyKey, () => handlePartnerStatus(item, "new"))
+        );
+      }
+      tdAct.appendChild(actBox);
+
+      tr.append(th, tdType, tdContact, tdMsg, tdStatus, tdAct);
+      frag.appendChild(tr);
+    }
+  }
+  els.partnerLeadsBody.replaceChildren(frag);
+}
+
+async function loadD1OpsData(focusRowId = "") {
   if (!els.d1SubmissionsBody) return;
   try {
     const adminToken = getAdminToken();
-    const subOpts = {
+    const authOpts = {
       cache: "no-store",
       priority: "low",
       ...(adminToken ? { headers: { "X-Admin-Token": adminToken } } : {}),
     };
-    const [subRes, trendRes] = await Promise.all([
-      fetch(`../api/submit?t=${Date.now()}`, subOpts),
+    const [subRes, trendRes, inqRes] = await Promise.all([
+      fetch(`../api/submit?t=${Date.now()}`, authOpts),
       fetch(`../api/trending?t=${Date.now()}`, { cache: "no-store", priority: "low" }),
+      adminToken
+        ? fetch(`../api/partner-inquiry?t=${Date.now()}`, authOpts)
+        : Promise.resolve(null),
     ]);
     const trendData = trendRes.ok ? await trendRes.json() : { total_clicks_7d: 0, items: [] };
-    const clicks7dText = Number(trendData.total_clicks_7d || 0).toLocaleString("zh-CN");
+    d1State.clicks7d = Number(trendData.total_clicks_7d || 0);
+    const clicks7dText = d1State.clicks7d.toLocaleString("zh-CN");
 
     if (subRes.status === 401 || subRes.status === 403) {
+      d1State.unlocked = false;
       if (adminToken) setAdminToken("");
       if (els.d1SummaryDesc) {
         els.d1SummaryDesc.textContent = `D1 审核队列已锁定（需输入运维 Token） · 近 7 日真实访客点击 ${clicks7dText} 次`;
       }
+      if (els.triggerSyncBtn) els.triggerSyncBtn.hidden = true;
+      if (els.triggerSyncLink) els.triggerSyncLink.hidden = true;
       renderD1AuthGateRow(Boolean(adminToken));
       return;
     }
 
     const subData = subRes.ok ? await subRes.json() : { submissions: [], reports: [] };
+    const inqData = inqRes && inqRes.ok ? await inqRes.json() : { inquiries: [] };
 
-    if (els.d1SummaryDesc) {
-      els.d1SummaryDesc.textContent = `待审新工具 ${subData.pending_count || 0} 款 · 死链反馈 ${subData.broken_count || 0} 条 · 近 7 日真实访客点击 ${clicks7dText} 次`;
-    }
+    d1State.unlocked = true;
+    d1State.submissions = Array.isArray(subData.submissions) ? subData.submissions : [];
+    d1State.reports = Array.isArray(subData.reports) ? subData.reports : [];
+    d1State.inquiries = Array.isArray(inqData.inquiries) ? inqData.inquiries : [];
+    d1State.counts = {
+      pending: Number(subData.pending_count ?? d1State.submissions.filter((x) => (x.status || "pending") === "pending").length),
+      approved: Number(subData.approved_count ?? d1State.submissions.filter((x) => x.status === "approved").length),
+      rejected: Number(subData.rejected_count ?? d1State.submissions.filter((x) => x.status === "rejected").length),
+      broken: Number(subData.broken_count ?? d1State.reports.length),
+    };
+    d1State.autoPublishEnabled = Boolean(subData.auto_publish_enabled);
 
-    const frag = document.createDocumentFragment();
-    const subs = Array.isArray(subData.submissions) ? subData.submissions : [];
-    const reps = Array.isArray(subData.reports) ? subData.reports : [];
-
-    if (subs.length === 0 && reps.length === 0) {
-      const tr = document.createElement("tr");
-      const th = document.createElement("th");
-      th.scope = "row";
-      th.textContent = "暂无待办";
-      const td = document.createElement("td");
-      td.colSpan = 5;
-      td.textContent = "当前 D1 队列暂无新的用户提交或死链反馈记录。";
-      tr.append(th, td);
-      frag.appendChild(tr);
-    } else {
-      for (const s of subs) {
-        const tr = document.createElement("tr");
-        const th = document.createElement("th");
-        th.scope = "row";
-        th.textContent = `[新收录] ${s.name}`;
-
-        const tdCat = document.createElement("td");
-        tdCat.textContent = s.category || "—";
-
-        const tdBadge = document.createElement("td");
-        const pill = document.createElement("span");
-        pill.className = s.has_badge ? "status-pill status-pill--ok" : "status-pill status-pill--ref";
-        pill.textContent = s.has_badge ? "已挂徽章置顶" : "普通提交";
-        tdBadge.appendChild(pill);
-
-        const tdUrl = document.createElement("td");
-        const a = document.createElement("a");
-        a.className = "source-link";
-        a.href = s.url;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.textContent = s.domain || s.url;
-        tdUrl.appendChild(a);
-
-        const tdDesc = document.createElement("td");
-        tdDesc.textContent = s.description || "—";
-
-        const tdTime = document.createElement("td");
-        tdTime.textContent = formatDateTime(s.created_at);
-
-        tr.append(th, tdCat, tdBadge, tdUrl, tdDesc, tdTime);
-        frag.appendChild(tr);
-      }
-      for (const r of reps) {
-        const tr = document.createElement("tr");
-        const th = document.createElement("th");
-        th.scope = "row";
-        th.textContent = `[失效反馈] ${r.tool_name}`;
-
-        const tdCat = document.createElement("td");
-        tdCat.textContent = "死链复核";
-
-        const tdBadge = document.createElement("td");
-        const pill = document.createElement("span");
-        pill.className = "status-pill status-pill--error";
-        pill.textContent = "待巡检";
-        tdBadge.appendChild(pill);
-
-        const tdUrl = document.createElement("td");
-        tdUrl.textContent = r.url || "—";
-
-        const tdDesc = document.createElement("td");
-        tdDesc.textContent = r.reason || "用户上报无法打开";
-
-        const tdTime = document.createElement("td");
-        tdTime.textContent = formatDateTime(r.created_at);
-
-        tr.append(th, tdCat, tdBadge, tdUrl, tdDesc, tdTime);
-        frag.appendChild(tr);
-      }
-    }
-    els.d1SubmissionsBody.replaceChildren(frag);
+    updateSummaryHeader();
+    renderD1QueueTable(focusRowId);
+    renderPartnerLeadsTable();
   } catch {
     if (els.d1SummaryDesc) els.d1SummaryDesc.textContent = "D1 实时队列暂未返回数据";
   }
+}
+
+if (els.d1FilterBar) {
+  els.d1FilterBar.addEventListener("click", (e) => {
+    const btn = e.target.closest(".ops-filter-btn");
+    if (!btn) return;
+    const next = btn.dataset.filter || "all";
+    if (next === d1State.filter) return;
+    d1State.filter = next;
+    updateFilterBarCounts();
+    if (d1State.unlocked) renderD1QueueTable();
+  });
+}
+
+if (els.triggerSyncBtn) {
+  els.triggerSyncBtn.addEventListener("click", handleManualSync);
 }
 
 els.refreshBtn.addEventListener("click", () => loadAdminData(true));

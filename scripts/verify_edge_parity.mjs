@@ -36,8 +36,8 @@ import {
 import { resolveAffiliateTarget } from "../edge-lib/affiliate-map.js";
 import { onRequestGet as searchGet } from "../functions/api/search.js";
 import { onRequestGet as mcpGet, onRequestPost as mcpPost } from "../functions/api/mcp.js";
-import { onRequestGet as submitGet, onRequestPost as submitPost } from "../functions/api/submit.js";
-import { onRequestGet as inquiryGet, onRequestPost as inquiryPost } from "../functions/api/partner-inquiry.js";
+import { onRequestGet as submitGet, onRequestPatch as submitPatch, onRequestPost as submitPost } from "../functions/api/submit.js";
+import { onRequestGet as inquiryGet, onRequestPatch as inquiryPatch, onRequestPost as inquiryPost } from "../functions/api/partner-inquiry.js";
 import { onRequestGet as goGet } from "../functions/go/[slug].js";
 import { onRequestGet as ogGet } from "../functions/api/og.js";
 import { onRequestPost as clickPost } from "../functions/api/click.js";
@@ -215,12 +215,49 @@ function makeMockD1() {
       async run() {
         calls.run.push({ sql, bound });
         if (sql.includes("INSERT INTO tool_submissions")) {
-          state.submissions.push({ sql, bound });
+          state.submissions.push({
+            id: state.submissions.length + 1,
+            name: bound[0],
+            url: bound[1],
+            domain: bound[2],
+            category: bound[3],
+            description: bound[4],
+            contact: bound[5] || "",
+            has_badge: bound[6] || 0,
+            status: "pending",
+            sql,
+            bound,
+          });
           return { meta: { last_row_id: state.submissions.length, changes: 1 } };
         }
+        if (sql.includes("UPDATE tool_submissions SET status = ?1 WHERE id = ?2")) {
+          const row = state.submissions.find((s) => s.id === bound[1]);
+          if (!row) return { meta: { changes: 0 } };
+          row.status = bound[0];
+          return { meta: { changes: 1 } };
+        }
+        if (sql.includes("DELETE FROM broken_reports WHERE id = ?1")) {
+          return { meta: { changes: bound[0] === 1 ? 1 : 0 } };
+        }
         if (sql.includes("INSERT INTO partner_inquiries")) {
-          state.inquiries.push({ sql, bound });
+          state.inquiries.push({
+            id: state.inquiries.length + 1,
+            name: bound[0],
+            contact: bound[1],
+            type: bound[2],
+            url: bound[3],
+            message: bound[4],
+            status: "new",
+            sql,
+            bound,
+          });
           return { meta: { last_row_id: state.inquiries.length, changes: 1 } };
+        }
+        if (sql.includes("UPDATE partner_inquiries SET status = ?1 WHERE id = ?2")) {
+          const row = state.inquiries.find((x) => x.id === bound[1]);
+          if (!row) return { meta: { changes: 0 } };
+          row.status = bound[0];
+          return { meta: { changes: 1 } };
         }
         if (sql.includes("INSERT INTO go_clicks")) {
           state.goClicks.push({ sql, bound });
@@ -233,7 +270,18 @@ function makeMockD1() {
         if (sql.includes("FROM tool_clicks")) {
           return { results: state.trendingRows };
         }
+        if (sql.includes("GROUP BY status")) {
+          const map = new Map();
+          for (const s of state.submissions) {
+            const st = s.status || "pending";
+            map.set(st, (map.get(st) || 0) + 1);
+          }
+          return { results: [...map.entries()].map(([status, cnt]) => ({ status, cnt })) };
+        }
         if (sql.includes("FROM tool_submissions")) {
+          if (sql.includes("WHERE status = ?1")) {
+            return { results: state.submissions.filter((s) => (s.status || "pending") === bound[0]) };
+          }
           return { results: state.submissions };
         }
         if (sql.includes("FROM partner_inquiries")) {
@@ -243,6 +291,9 @@ function makeMockD1() {
       },
       async first() {
         calls.first.push({ sql, bound });
+        if (sql.includes("FROM tool_submissions WHERE id = ?1")) {
+          return state.submissions.find((s) => s.id === bound[0]) || null;
+        }
         if (sql.includes("COUNT(*) AS cnt FROM partner_inquiries WHERE ip_hash")) {
           return { cnt: state.rateCount };
         }
@@ -681,7 +732,74 @@ async function run() {
     env: { DB: d1Sec.db },
   });
   assert.equal(inqLimit.status, 429);
-  console.log("[PASS 3] P0 Security Gate (401 without X-Admin-Token) + submit/partner-inquiry validation & D1 persistence");
+
+  // Test PATCH /api/submit & PATCH /api/partner-inquiry auth gate + status transitions
+  const patchNoAuth = await submitPatch({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/submit", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target: "submission", id: 1, action: "approve" }),
+    }),
+    env: { DB: d1Sec.db, ADMIN_TOKEN: ADMIN_SECRET },
+  });
+  assert.equal(patchNoAuth.status, 401, "PATCH /api/submit MUST return 401 without X-Admin-Token");
+
+  const patchApprove = await submitPatch({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/submit", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "X-Admin-Token": ADMIN_SECRET },
+      body: JSON.stringify({ target: "submission", id: 1, action: "approve" }),
+    }),
+    env: { DB: d1Sec.db, ADMIN_TOKEN: ADMIN_SECRET },
+  });
+  assert.equal(patchApprove.status, 200);
+  const approveJson = await patchApprove.json();
+  assert.equal(approveJson.status, "approved");
+
+  const getApproved = await submitGet({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/submit?status=approved", {
+      headers: { "X-Admin-Token": ADMIN_SECRET },
+    }),
+    env: { DB: d1Sec.db, ADMIN_TOKEN: ADMIN_SECRET },
+  });
+  assert.equal(getApproved.status, 200);
+  const approvedList = await getApproved.json();
+  assert.equal(approvedList.approved_count, 1);
+  assert.equal(approvedList.pending_count, 0);
+  assert.equal(approvedList.submissions.length, 1);
+
+  const patchMissing = await submitPatch({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/submit", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "X-Admin-Token": ADMIN_SECRET },
+      body: JSON.stringify({ target: "submission", id: 9999, action: "approve" }),
+    }),
+    env: { DB: d1Sec.db, ADMIN_TOKEN: ADMIN_SECRET },
+  });
+  assert.equal(patchMissing.status, 404);
+
+  const inqPatchNoAuth = await inquiryPatch({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/partner-inquiry", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: 1, status: "contacted" }),
+    }),
+    env: { DB: d1Sec.db, ADMIN_TOKEN: ADMIN_SECRET },
+  });
+  assert.equal(inqPatchNoAuth.status, 401);
+
+  const inqPatchOk = await inquiryPatch({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/partner-inquiry", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "X-Admin-Token": ADMIN_SECRET },
+      body: JSON.stringify({ id: 1, status: "contacted" }),
+    }),
+    env: { DB: d1Sec.db, ADMIN_TOKEN: ADMIN_SECRET },
+  });
+  assert.equal(inqPatchOk.status, 200);
+  assert.equal(d1Sec.state.inquiries[0].status, "contacted");
+
+  console.log("[PASS 3] P0 Security Gate (401 without X-Admin-Token on GET/PATCH) + submit/partner-inquiry review & D1 persistence");
 
   // =========================================================================
   // TEST 4: MCP Streamable HTTP Spec Compliance + Affiliate TOS Guardrail
