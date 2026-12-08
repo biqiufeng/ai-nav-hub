@@ -43,6 +43,7 @@ import { onRequestGet as ogGet } from "../functions/api/og.js";
 import { onRequestPost as clickPost } from "../functions/api/click.js";
 import { onRequestGet as trendingGet } from "../functions/api/trending.js";
 import { onRequestGet as analyticsGet } from "../functions/api/analytics.js";
+import { onRequestPost as opsSessionPost, onRequestDelete as opsSessionDelete } from "../functions/api/ops-session.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -1034,7 +1035,66 @@ async function run() {
   assert.equal(anJson.summary.mcp_est_calls_range, 20);
   assert.equal(anJson.summary.go_clicks_range, 2);
   assert.equal(anJson.channels[0]?.channel, "vs");
-  console.log("[PASS 7] click.js atomic dedup batch, trending.js single SELECT & /api/analytics auth + telemetry");
+
+  // Test /api/ops-session HttpOnly __Host- cookie issuance, same-origin auto-unlock, CSRF rejection & Clear-Site-Data logout
+  const sessBad = await opsSessionPost({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/ops-session", {
+      method: "POST",
+      headers: { "X-Admin-Token": "wrong-token" },
+    }),
+    env: { ADMIN_TOKEN: ADMIN_SECRET },
+  });
+  assert.equal(sessBad.status, 401, "POST /api/ops-session MUST fail closed with 401 on wrong token");
+
+  const sessOk = await opsSessionPost({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/ops-session", {
+      method: "POST",
+      headers: { "X-Admin-Token": ADMIN_SECRET },
+    }),
+    env: { ADMIN_TOKEN: ADMIN_SECRET },
+  });
+  assert.equal(sessOk.status, 200);
+  const setCookie = sessOk.headers.get("set-cookie") || "";
+  assert.match(setCookie, /^__Host-ops_session=v1\.\d+\.[a-f0-9]{64};/);
+  assert.match(setCookie, /HttpOnly/);
+  assert.match(setCookie, /Secure/);
+  assert.match(setCookie, /SameSite=Lax/);
+  assert.match(setCookie, /Path=\//);
+  const cookiePair = setCookie.split(";")[0];
+
+  // Same-origin cookie auto-unlocks /api/analytics without X-Admin-Token header
+  const anCookieOk = await analyticsGet({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/analytics?days=7", {
+      headers: { Cookie: cookiePair, "Sec-Fetch-Site": "same-origin" },
+    }),
+    env: { DB: d1An.db, ADMIN_TOKEN: ADMIN_SECRET },
+  });
+  assert.equal(anCookieOk.status, 200, "Valid __Host-ops_session cookie must auto-unlock /api/analytics");
+
+  // Cross-site Fetch Metadata CSRF attempt MUST be rejected even with valid cookie
+  const anCsrfBlocked = await analyticsGet({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/analytics?days=7", {
+      headers: { Cookie: cookiePair, "Sec-Fetch-Site": "cross-site" },
+    }),
+    env: { DB: d1An.db, ADMIN_TOKEN: ADMIN_SECRET },
+  });
+  assert.equal(anCsrfBlocked.status, 401, "Cross-site request with ops cookie MUST be rejected with 401");
+
+  // Tampered cookie signature MUST be rejected
+  const anTampered = await analyticsGet({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/analytics?days=7", {
+      headers: { Cookie: cookiePair.slice(0, -1) + (cookiePair.endsWith("0") ? "1" : "0"), "Sec-Fetch-Site": "same-origin" },
+    }),
+    env: { DB: d1An.db, ADMIN_TOKEN: ADMIN_SECRET },
+  });
+  assert.equal(anTampered.status, 401, "Tampered __Host-ops_session cookie MUST be rejected");
+
+  // Logout endpoint clears cookie + sends Clear-Site-Data
+  const sessDel = await opsSessionDelete();
+  assert.equal(sessDel.status, 200);
+  assert.match(sessDel.headers.get("set-cookie") || "", /Max-Age=0/);
+  assert.match(sessDel.headers.get("clear-site-data") || "", /"cookies"/);
+  console.log("[PASS 7] click.js atomic dedup, trending.js single SELECT, /api/analytics & __Host-ops_session HttpOnly/CSRF/Logout");
 
   console.log(`\nALL EDGE PARITY & SECURITY CHECKS PASSED in ${(performance.now() - tStart).toFixed(1)} ms!`);
 }

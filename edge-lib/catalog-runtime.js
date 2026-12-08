@@ -474,6 +474,86 @@ export function isValidAdminToken(request, env) {
   return diff === 0;
 }
 
+export const OPS_SESSION_COOKIE = "__Host-ops_session";
+export const OPS_SESSION_TTL_SECONDS = 30 * 24 * 3600;
+
+async function hmacHex(secret, message) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(message));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function timingSafeHexEqual(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function readCookieValue(cookieHeader, name) {
+  if (!cookieHeader) return "";
+  const parts = String(cookieHeader).split(";");
+  for (let i = 0; i < parts.length; i++) {
+    const idx = parts[i].indexOf("=");
+    if (idx <= 0) continue;
+    if (parts[i].slice(0, idx).trim() === name) {
+      return parts[i].slice(idx + 1).trim();
+    }
+  }
+  return "";
+}
+
+export async function createOpsSessionCookie(secret, ttlSeconds = OPS_SESSION_TTL_SECONDS) {
+  const cleanSecret = String(secret || "").trim();
+  if (!cleanSecret) return "";
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const sig = await hmacHex(cleanSecret, `ops-v1:${exp}`);
+  return `${OPS_SESSION_COOKIE}=v1.${exp}.${sig}; SameSite=Lax; HttpOnly; Secure; Path=/; Max-Age=${ttlSeconds}`;
+}
+
+export function clearOpsSessionCookie() {
+  return `${OPS_SESSION_COOKIE}=; SameSite=Lax; HttpOnly; Secure; Path=/; Max-Age=0`;
+}
+
+/**
+ * Unified admin authorization: accepts either valid `X-Admin-Token` header (CLI / CI / curl)
+ * OR a valid HMAC-signed `__Host-ops_session` HttpOnly cookie on same-origin browser requests.
+ * Rejects cross-site Fetch Metadata (`Sec-Fetch-Site`) on cookie-authenticated calls to prevent CSRF.
+ */
+export async function isAuthorizedAdmin(request, env) {
+  if (isValidAdminToken(request, env)) return true;
+
+  const expected = String(env?.ADMIN_TOKEN || "").trim();
+  if (!expected) return false;
+
+  const fetchSite = String(request?.headers?.get("sec-fetch-site") || "").trim().toLowerCase();
+  if (fetchSite && fetchSite !== "same-origin" && fetchSite !== "none") {
+    return false;
+  }
+
+  const rawVal = readCookieValue(request?.headers?.get("cookie") || "", OPS_SESSION_COOKIE);
+  if (!rawVal) return false;
+
+  const parts = rawVal.split(".");
+  if (parts.length !== 3 || parts[0] !== "v1") return false;
+  const exp = Number.parseInt(parts[1], 10);
+  const providedSig = parts[2];
+  if (!Number.isFinite(exp) || exp <= Math.floor(Date.now() / 1000)) return false;
+  if (!/^[a-f0-9]{64}$/i.test(providedSig)) return false;
+
+  const expectedSig = await hmacHex(expected, `ops-v1:${exp}`);
+  return timingSafeHexEqual(expectedSig, providedSig.toLowerCase());
+}
+
 export async function sha256Short(input) {
   const buf = new TextEncoder().encode(String(input || ""));
   const hash = await crypto.subtle.digest("SHA-256", buf);

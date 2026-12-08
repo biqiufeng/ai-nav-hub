@@ -5,7 +5,7 @@
  * and returns daily click trends, top clicked tools, landing-page/channel attribution, and GEO MCP stats.
  */
 
-import { isValidAdminToken, todayCstDate } from "../../edge-lib/catalog-runtime.js";
+import { isAuthorizedAdmin, todayCstDate } from "../../edge-lib/catalog-runtime.js";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -45,7 +45,7 @@ export async function onRequestOptions() {
 export async function onRequestGet(context) {
   const { request, env } = context;
 
-  if (!isValidAdminToken(request, env)) {
+  if (!(await isAuthorizedAdmin(request, env))) {
     return Response.json(
       { ok: false, error: "Unauthorized" },
       { status: 401, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }

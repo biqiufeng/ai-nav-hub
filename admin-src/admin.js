@@ -44,6 +44,7 @@ const els = {
   topBar: document.getElementById("topBar"),
   themeToggle: document.getElementById("themeToggle"),
   themeToggleLabel: document.getElementById("themeToggleLabel"),
+  lockOpsBtn: document.getElementById("lockOpsBtn"),
   refreshBtn: document.getElementById("refreshBtn"),
   adminSubtitle: document.getElementById("adminSubtitle"),
   kpiTotal: document.getElementById("kpiTotal"),
@@ -259,30 +260,83 @@ async function loadAdminData(showFeedback = false) {
 }
 
 const ADMIN_TOKEN_KEY = "admin_token";
+let ephemeralAdminToken = "";
 
-function getAdminToken() {
+function extractOneTimeBootstrapToken() {
   try {
     if (location.hash && location.hash.includes("token=")) {
       const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
       const hashToken = (hashParams.get("token") || "").trim();
-      if (hashToken) {
-        sessionStorage.setItem(ADMIN_TOKEN_KEY, hashToken);
-        history.replaceState(null, "", location.pathname + location.search);
-        return hashToken;
-      }
+      history.replaceState(null, "", location.pathname + location.search);
+      if (hashToken) return hashToken;
     }
-    return (sessionStorage.getItem(ADMIN_TOKEN_KEY) || "").trim();
+    const legacy = (sessionStorage.getItem(ADMIN_TOKEN_KEY) || "").trim();
+    if (legacy) {
+      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+      return legacy;
+    }
+  } catch {}
+  return "";
+}
+
+async function establishOpsSession(token) {
+  const clean = String(token || "").trim();
+  if (!clean) return { ok: false, status: 400 };
+  try {
+    const res = await fetch("../api/ops-session", {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { "X-Admin-Token": clean },
+    });
+    if (res.ok) {
+      // Keep ephemeral memory fallback only for non-HTTPS local preview where Secure cookie isn't persisted
+      ephemeralAdminToken = location.protocol === "https:" ? "" : clean;
+      return { ok: true, status: res.status };
+    }
+    return { ok: false, status: res.status };
   } catch {
-    return "";
+    return { ok: false, status: 0 };
   }
 }
 
-function setAdminToken(token) {
+function buildAdminFetchOpts(extra = {}) {
+  const headers = { ...(extra.headers || {}) };
+  if (ephemeralAdminToken) {
+    headers["X-Admin-Token"] = ephemeralAdminToken;
+  }
+  return {
+    credentials: "same-origin",
+    cache: "no-store",
+    ...extra,
+    headers,
+  };
+}
+
+function syncLockButton() {
+  if (els.lockOpsBtn) {
+    els.lockOpsBtn.hidden = !d1State.unlocked;
+  }
+}
+
+async function handleLockOps() {
+  ephemeralAdminToken = "";
   try {
-    const clean = String(token || "").trim();
-    if (clean) sessionStorage.setItem(ADMIN_TOKEN_KEY, clean);
-    else sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+    sessionStorage.removeItem(ADMIN_TOKEN_KEY);
   } catch {}
+  try {
+    await fetch("../api/ops-session", {
+      method: "DELETE",
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+  } catch {}
+  d1State.unlocked = false;
+  syncLockButton();
+  if (els.triggerSyncBtn) els.triggerSyncBtn.hidden = true;
+  if (els.triggerSyncLink) els.triggerSyncLink.hidden = true;
+  renderD1AuthGateRow(false);
+  showToast("已退出并锁定运维后台");
 }
 
 function makeActionBtn(label, ariaLabel, variant, busyKey, onClick) {
@@ -340,15 +394,25 @@ function renderD1AuthGateRow(hadToken) {
   btn.className = "btn-secondary";
   btn.textContent = "解锁队列";
 
-  form.addEventListener("submit", (e) => {
+  form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const val = input.value.trim();
     if (!val) {
       input.focus();
       return;
     }
-    setAdminToken(val);
-    loadD1OpsData();
+    btn.disabled = true;
+    btn.textContent = "解锁中…";
+    const sess = await establishOpsSession(val);
+    btn.disabled = false;
+    btn.textContent = "解锁队列";
+    if (!sess.ok) {
+      renderD1AuthGateRow(true);
+      showToast("Token 无效，请核对后重试");
+      return;
+    }
+    showToast("已解锁并自动保持 30 天免密登录");
+    await loadD1OpsData();
   });
 
   form.append(label, input, btn);
@@ -639,8 +703,7 @@ function statusPillFor(status) {
 }
 
 async function handleSubmissionAction(sub, action) {
-  const adminToken = getAdminToken();
-  if (!adminToken) {
+  if (!d1State.unlocked) {
     showToast("请先输入运维 Token 解锁后台");
     return;
   }
@@ -649,20 +712,21 @@ async function handleSubmissionAction(sub, action) {
   renderD1QueueTable();
 
   try {
-    const res = await fetch("../api/submit", {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Admin-Token": adminToken,
-      },
-      body: JSON.stringify({ target: "submission", id: sub.id, action }),
-    });
+    const res = await fetch(
+      "../api/submit",
+      buildAdminFetchOpts({
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target: "submission", id: sub.id, action }),
+      })
+    );
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 || res.status === 403) {
-      setAdminToken("");
+      ephemeralAdminToken = "";
       d1State.unlocked = false;
+      syncLockButton();
       renderD1AuthGateRow(true);
-      showToast("运维 Token 已失效，请重新解锁");
+      showToast("运维会话已失效，请重新解锁");
       return;
     }
     if (!res.ok || !data.ok) {
@@ -679,8 +743,7 @@ async function handleSubmissionAction(sub, action) {
 }
 
 async function handleReportResolve(rep) {
-  const adminToken = getAdminToken();
-  if (!adminToken) {
+  if (!d1State.unlocked) {
     showToast("请先输入运维 Token 解锁后台");
     return;
   }
@@ -689,14 +752,14 @@ async function handleReportResolve(rep) {
   renderD1QueueTable();
 
   try {
-    const res = await fetch("../api/submit", {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Admin-Token": adminToken,
-      },
-      body: JSON.stringify({ target: "report", id: rep.id, action: "resolve" }),
-    });
+    const res = await fetch(
+      "../api/submit",
+      buildAdminFetchOpts({
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target: "report", id: rep.id, action: "resolve" }),
+      })
+    );
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
     showToast(data.message || "死链反馈已归档");
@@ -710,21 +773,20 @@ async function handleReportResolve(rep) {
 }
 
 async function handleManualSync() {
-  const adminToken = getAdminToken();
-  if (!adminToken) return;
+  if (!d1State.unlocked) return;
   if (els.triggerSyncBtn.getAttribute("aria-disabled") === "true") return;
   els.triggerSyncBtn.setAttribute("aria-disabled", "true");
   const prevLabel = els.triggerSyncBtn.textContent;
   els.triggerSyncBtn.textContent = "触发中…";
   try {
-    const res = await fetch("../api/submit", {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Admin-Token": adminToken,
-      },
-      body: JSON.stringify({ target: "sync" }),
-    });
+    const res = await fetch(
+      "../api/submit",
+      buildAdminFetchOpts({
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target: "sync" }),
+      })
+    );
     const data = await res.json().catch(() => ({}));
     showToast(data.message || (res.ok ? "已触发同步上线" : "触发同步失败"));
   } catch (err) {
@@ -899,20 +961,19 @@ function renderD1QueueTable(focusRowId = "") {
 }
 
 async function handlePartnerStatus(item, status) {
-  const adminToken = getAdminToken();
-  if (!adminToken) return;
+  if (!d1State.unlocked) return;
   const busyKey = `inq:${item.id}`;
   d1State.busyKeys.add(busyKey);
   renderPartnerLeadsTable();
   try {
-    const res = await fetch("../api/partner-inquiry", {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Admin-Token": adminToken,
-      },
-      body: JSON.stringify({ id: item.id, status }),
-    });
+    const res = await fetch(
+      "../api/partner-inquiry",
+      buildAdminFetchOpts({
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: item.id, status }),
+      })
+    );
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
     showToast(data.message || "已更新合作意向状态");
@@ -1027,21 +1088,19 @@ function renderPartnerLeadsTable() {
 async function loadD1OpsData(focusRowId = "") {
   if (!els.d1SubmissionsBody) return;
   try {
-    const adminToken = getAdminToken();
-    const authOpts = {
-      cache: "no-store",
-      priority: "low",
-      ...(adminToken ? { headers: { "X-Admin-Token": adminToken } } : {}),
-    };
+    const bootstrapToken = extractOneTimeBootstrapToken();
+    let bootstrapFailed = false;
+    if (bootstrapToken) {
+      const sess = await establishOpsSession(bootstrapToken);
+      bootstrapFailed = !sess.ok;
+    }
+
+    const authOpts = buildAdminFetchOpts({ priority: "low" });
     const [subRes, trendRes, inqRes, analyticsRes] = await Promise.all([
       fetch(`../api/submit?t=${Date.now()}`, authOpts),
       fetch(`../api/trending?t=${Date.now()}`, { cache: "no-store", priority: "low" }),
-      adminToken
-        ? fetch(`../api/partner-inquiry?t=${Date.now()}`, authOpts)
-        : Promise.resolve(null),
-      adminToken
-        ? fetch(`../api/analytics?days=${d1State.analyticsDays}&t=${Date.now()}`, authOpts)
-        : Promise.resolve(null),
+      fetch(`../api/partner-inquiry?t=${Date.now()}`, authOpts),
+      fetch(`../api/analytics?days=${d1State.analyticsDays}&t=${Date.now()}`, authOpts),
     ]);
     const trendData = trendRes.ok ? await trendRes.json() : { total_clicks_7d: 0, items: [] };
     d1State.clicks7d = Number(trendData.total_clicks_7d || 0);
@@ -1049,13 +1108,14 @@ async function loadD1OpsData(focusRowId = "") {
 
     if (subRes.status === 401 || subRes.status === 403) {
       d1State.unlocked = false;
-      if (adminToken) setAdminToken("");
+      ephemeralAdminToken = "";
+      syncLockButton();
       if (els.d1SummaryDesc) {
-        els.d1SummaryDesc.textContent = `D1 审核队列已锁定（需输入运维 Token） · 近 7 日真实访客点击 ${clicks7dText} 次`;
+        els.d1SummaryDesc.textContent = `D1 审核队列已锁定（首次输入 Token 后自动免密 30 天） · 近 7 日真实访客点击 ${clicks7dText} 次`;
       }
       if (els.triggerSyncBtn) els.triggerSyncBtn.hidden = true;
       if (els.triggerSyncLink) els.triggerSyncLink.hidden = true;
-      renderD1AuthGateRow(Boolean(adminToken));
+      renderD1AuthGateRow(bootstrapFailed);
       return;
     }
 
@@ -1064,6 +1124,7 @@ async function loadD1OpsData(focusRowId = "") {
     const analyticsData = analyticsRes && analyticsRes.ok ? await analyticsRes.json() : null;
 
     d1State.unlocked = true;
+    syncLockButton();
     d1State.analytics = analyticsData;
     d1State.submissions = Array.isArray(subData.submissions) ? subData.submissions : [];
     d1State.reports = Array.isArray(subData.reports) ? subData.reports : [];
@@ -1113,6 +1174,10 @@ if (els.d1FilterBar) {
 
 if (els.triggerSyncBtn) {
   els.triggerSyncBtn.addEventListener("click", handleManualSync);
+}
+
+if (els.lockOpsBtn) {
+  els.lockOpsBtn.addEventListener("click", handleLockOps);
 }
 
 els.refreshBtn.addEventListener("click", () => loadAdminData(true));

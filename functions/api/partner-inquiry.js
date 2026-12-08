@@ -7,7 +7,7 @@
  * - GET: Strictly private — returns 401 Unauthorized unless `X-Admin-Token` matches `env.ADMIN_TOKEN`.
  */
 
-import { isValidAdminToken, sha256Short, todayCstDate } from "../../edge-lib/catalog-runtime.js";
+import { isAuthorizedAdmin, sha256Short, todayCstDate } from "../../edge-lib/catalog-runtime.js";
 
 const VALID_TYPES = new Set([
   "fast_track",
@@ -46,7 +46,7 @@ export async function onRequestOptions() {
 
 export async function onRequestGet({ request, env }) {
   // P0 Security Gate: never expose private B2B leads publicly
-  if (!isValidAdminToken(request, env)) {
+  if (!(await isAuthorizedAdmin(request, env))) {
     return Response.json(
       { ok: false, error: "Unauthorized" },
       { status: 401, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
@@ -86,7 +86,7 @@ export async function onRequestGet({ request, env }) {
 
 export async function onRequestPatch({ request, env }) {
   // P0 Security Gate: require valid X-Admin-Token before updating B2B inquiry status
-  if (!isValidAdminToken(request, env)) {
+  if (!(await isAuthorizedAdmin(request, env))) {
     return Response.json(
       { ok: false, error: "Unauthorized" },
       { status: 401, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }

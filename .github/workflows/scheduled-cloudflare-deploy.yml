@@ -162,7 +162,7 @@ jobs:
             fi
             rm -rf "web/$ADMIN_PATH"
             cp -R admin-src "web/$ADMIN_PATH"
-            printf '\n/%s\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store\n\n/%s/*\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store\n' "$ADMIN_PATH" "$ADMIN_PATH" >> web/_headers
+            printf '\n/%s\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store\n  X-Frame-Options: DENY\n  Content-Security-Policy: frame-ancestors '\''none'\''\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n\n/%s/*\n  X-Robots-Tag: noindex, nofollow\n  Cache-Control: no-store\n  X-Frame-Options: DENY\n  Content-Security-Policy: frame-ancestors '\''none'\''\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n' "$ADMIN_PATH" "$ADMIN_PATH" >> web/_headers
             echo "Private ops dashboard staged for deployment."
           else
             echo "ADMIN_PATH secret not configured; skipping private ops dashboard."
