@@ -40,6 +40,18 @@ const CHANNEL_LABELS = {
   other: "其他页面",
 };
 
+const VALID_CATEGORIES = [
+  "对话写作",
+  "编程开发",
+  "图像设计",
+  "视频音频",
+  "办公效率",
+  "Agent与自动化",
+  "学习知识库",
+  "新品速递",
+  "其他工具",
+];
+
 const els = {
   topBar: document.getElementById("topBar"),
   themeToggle: document.getElementById("themeToggle"),
@@ -702,6 +714,68 @@ function statusPillFor(status) {
   return pill;
 }
 
+async function handleSubmissionCategoryChange(sub, nextCategory, selectEl, saveBtn) {
+  if (!d1State.unlocked) {
+    showToast("请先输入运维 Token 解锁后台");
+    return;
+  }
+  const cleanCat = String(nextCategory || "").trim();
+  const prevCat = String(sub.category || "");
+  if (!cleanCat || cleanCat === prevCat) {
+    if (saveBtn) saveBtn.hidden = true;
+    return;
+  }
+  const busyKey = `sub:${sub.id}`;
+  d1State.busyKeys.add(busyKey);
+  if (selectEl) selectEl.disabled = true;
+  if (saveBtn) {
+    saveBtn.setAttribute("aria-disabled", "true");
+    saveBtn.textContent = "保存中…";
+  }
+
+  try {
+    const res = await fetch(
+      "../api/submit",
+      buildAdminFetchOpts({
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          target: "submission",
+          id: sub.id,
+          action: "update_category",
+          category: cleanCat,
+        }),
+      })
+    );
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 || res.status === 403) {
+      ephemeralAdminToken = "";
+      d1State.unlocked = false;
+      syncLockButton();
+      renderD1AuthGateRow(true);
+      showToast("运维会话已失效，请重新解锁");
+      return;
+    }
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || `HTTP ${res.status}`);
+    }
+    showToast(data.message || `已将「${sub.name}」归类调整为「${cleanCat}」`);
+    await loadD1OpsData(`ops-cat-${sub.id}`);
+  } catch (err) {
+    if (selectEl) selectEl.value = prevCat;
+    if (saveBtn) saveBtn.hidden = true;
+    showToast(`修改分类失败：${err?.message || "网络异常"}`);
+  } finally {
+    d1State.busyKeys.delete(busyKey);
+    if (selectEl) selectEl.disabled = false;
+    if (saveBtn) {
+      saveBtn.removeAttribute("aria-disabled");
+      saveBtn.textContent = "保存";
+    }
+    if (d1State.unlocked) renderD1QueueTable(`ops-cat-${sub.id}`);
+  }
+}
+
 async function handleSubmissionAction(sub, action) {
   if (!d1State.unlocked) {
     showToast("请先输入运维 Token 解锁后台");
@@ -828,12 +902,58 @@ function renderD1QueueTable(focusRowId = "") {
       th.scope = "row";
       th.textContent = s.name || "未命名工具";
 
+      const busyKey = `sub:${s.id}`;
+      const labelName = s.name || s.domain || `#${s.id}`;
+
       const tdCat = document.createElement("td");
       const catStack = document.createElement("div");
       catStack.className = "ops-cell-stack";
-      const catText = document.createElement("span");
-      catText.textContent = s.category || "—";
-      catStack.append(catText, statusPillFor(status));
+
+      const catForm = document.createElement("form");
+      catForm.className = "ops-cat-form";
+      const currentCat = String(s.category || "其他工具").trim();
+      const catSelectId = `ops-cat-${s.id}`;
+      const catLabel = document.createElement("label");
+      catLabel.className = "sr-only";
+      catLabel.htmlFor = catSelectId;
+      catLabel.textContent = `修改「${labelName}」所属分类`;
+
+      const catSelect = document.createElement("select");
+      catSelect.id = catSelectId;
+      catSelect.name = "category";
+      catSelect.className = "ops-cat-select";
+      const catOptions = VALID_CATEGORIES.includes(currentCat)
+        ? VALID_CATEGORIES
+        : [currentCat, ...VALID_CATEGORIES];
+      for (const c of catOptions) {
+        const opt = document.createElement("option");
+        opt.value = c;
+        opt.textContent = c;
+        if (c === currentCat) opt.selected = true;
+        catSelect.appendChild(opt);
+      }
+      if (d1State.busyKeys.has(busyKey)) {
+        catSelect.disabled = true;
+      }
+
+      const saveCatBtn = document.createElement("button");
+      saveCatBtn.type = "submit";
+      saveCatBtn.className = "ops-btn ops-btn--approve ops-cat-save";
+      saveCatBtn.textContent = "保存";
+      saveCatBtn.setAttribute("aria-label", `保存 ${labelName} 的分类修改`);
+      saveCatBtn.hidden = true;
+
+      catSelect.addEventListener("change", () => {
+        saveCatBtn.hidden = catSelect.value === currentCat;
+      });
+      catForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (saveCatBtn.getAttribute("aria-disabled") === "true" || d1State.busyKeys.has(busyKey)) return;
+        handleSubmissionCategoryChange(s, catSelect.value, catSelect, saveCatBtn);
+      });
+
+      catForm.append(catLabel, catSelect, saveCatBtn);
+      catStack.append(catForm, statusPillFor(status));
       tdCat.appendChild(catStack);
 
       const tdBadge = document.createElement("td");
@@ -869,8 +989,6 @@ function renderD1QueueTable(focusRowId = "") {
       const tdAct = document.createElement("td");
       const actBox = document.createElement("div");
       actBox.className = "ops-actions";
-      const busyKey = `sub:${s.id}`;
-      const labelName = s.name || s.domain || `#${s.id}`;
 
       if (status === "approved") {
         actBox.append(
@@ -954,9 +1072,15 @@ function renderD1QueueTable(focusRowId = "") {
 
   els.d1SubmissionsBody.replaceChildren(frag);
   if (focusRowId) {
-    const row = document.getElementById(focusRowId);
-    const firstBtn = row?.querySelector(".ops-btn");
-    if (firstBtn) firstBtn.focus();
+    const target = document.getElementById(focusRowId);
+    if (target) {
+      if (target.matches("select, button, input, a")) {
+        target.focus();
+      } else {
+        const firstBtn = target.querySelector(".ops-btn");
+        if (firstBtn) firstBtn.focus();
+      }
+    }
   }
 }
 

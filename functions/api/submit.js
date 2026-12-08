@@ -305,10 +305,67 @@ export async function onRequestPatch({ request, env }) {
       );
     }
 
+    if (action === "update_category") {
+      const nextCategory = String(body?.category || "").trim();
+      if (!VALID_CATEGORIES.has(nextCategory)) {
+        return Response.json(
+          { ok: false, error: "请选择有效的标准分类" },
+          { status: 400, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+        );
+      }
+
+      const existing = await env.DB.prepare("SELECT id, name, category, status FROM tool_submissions WHERE id = ?1")
+        .bind(id)
+        .first();
+      if (!existing) {
+        return Response.json(
+          { ok: false, error: "未找到该工具提交记录" },
+          { status: 404, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+        );
+      }
+
+      const prevCategory = String(existing.category || "");
+      await env.DB.prepare("UPDATE tool_submissions SET category = ?1 WHERE id = ?2")
+        .bind(nextCategory, id)
+        .run();
+
+      const isApproved = String(existing.status || "").toLowerCase() === "approved";
+      const categoryChanged = prevCategory !== nextCategory;
+      const shouldAutoTrigger = isApproved && categoryChanged && body?.trigger_sync !== false;
+      const dispatch = shouldAutoTrigger
+        ? await triggerCatalogSyncWorkflow(env)
+        : { configured: Boolean(String(env?.GH_DISPATCH_TOKEN || "").trim()), triggered: false };
+
+      let message = `已将「${existing.name}」归类调整为「${nextCategory}」`;
+      if (isApproved && categoryChanged) {
+        message += dispatch.triggered
+          ? "，并已自动触发全站同步构建（约 1 分钟上线）！"
+          : "（每日 04:00 自动同步生效，或点击「手动触发同步」立即发布）。";
+      } else {
+        message += "。";
+      }
+
+      return Response.json(
+        {
+          ok: true,
+          target: "submission",
+          id,
+          name: existing.name,
+          prev_category: prevCategory,
+          category: nextCategory,
+          status: existing.status,
+          publish_triggered: Boolean(dispatch.triggered),
+          auto_publish_enabled: Boolean(dispatch.configured),
+          message,
+        },
+        { headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+      );
+    }
+
     const nextStatus = ACTION_TO_STATUS[action];
     if (!nextStatus) {
       return Response.json(
-        { ok: false, error: "不支持的审核操作（仅允许 approve / reject / pending）" },
+        { ok: false, error: "不支持的审核操作（仅允许 approve / reject / pending / update_category）" },
         { status: 400, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
       );
     }

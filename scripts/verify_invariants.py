@@ -127,7 +127,7 @@ def main():
             polish_bad.append((nm, "unhealed double-yu", p1))
     check("I3b smart_polish_description idempotency & double-与 healing", len(polish_bad) == 0, str(polish_bad[:3]))
 
-    # 2b. D1 dynamic approved-tools sync property test (add -> idempotent -> merge -> govern -> revoke)
+    # 2b. D1 dynamic approved-tools sync property test (add -> icon -> badge -> boost -> idempotent -> merge -> govern -> revoke)
     sample_cat = copy.deepcopy(catalog)
     sample_cat["items"] = sample_cat["items"][:20]
     existing_dom = sample_cat["items"][0]["url"]
@@ -139,6 +139,15 @@ def main():
             "category": "Agent与自动化",
             "description": "Orkas 是开源、本地优先的 macOS 与 Windows 桌面 Agent 应用，自动整理经营复盘报告。",
             "has_badge": 0,
+            "status": "approved",
+        },
+        {
+            "id": 104,
+            "name": "Badged Agent Test",
+            "url": "https://badged-example-sync.ai/",
+            "category": "Agent与自动化",
+            "description": "已挂反链徽章的开源桌面 Agent 测试工具。",
+            "has_badge": 1,
             "status": "approved",
         },
         {
@@ -160,28 +169,45 @@ def main():
             "status": "approved",
         },
     ]
-    s1, rep1 = sda.apply_approved_submissions(sample_cat, approved_fixture)
-    s2, rep2 = sda.apply_approved_submissions(s1, approved_fixture)
+    fake_icon_fetcher = lambda u: f"{u.rstrip('/')}/icon.png"
+    s1, rep1 = sda.apply_approved_submissions(sample_cat, approved_fixture, icon_fetcher=fake_icon_fetcher)
+    s2, rep2 = sda.apply_approved_submissions(s1, approved_fixture, icon_fetcher=fake_icon_fetcher)
     g_s1, _ = dg.govern_catalog_dict(copy.deepcopy(s1), redir, ft, dead)
     g_s2, _ = dg.govern_catalog_dict(copy.deepcopy(g_s1), redir, ft, dead)
     g_s1.pop("generated_at", None)
     g_s2.pop("generated_at", None)
     s_revoked, rep_rev = sda.apply_approved_submissions(s2, [])
-    orkas_in_s1 = any(i.get("domain") == "orkas-example-sync.ai" for i in s1["items"])
+    orkas_g = next((i for i in g_s1["items"] if i.get("domain") == "orkas-example-sync.ai"), None)
+    badged_g = next((i for i in g_s1["items"] if i.get("domain") == "badged-example-sync.ai"), None)
     orkas_in_revoked = any(i.get("domain") == "orkas-example-sync.ai" for i in s_revoked["items"])
-    orig_kept = any(i.get("url") == existing_dom and sda.COMMUNITY_SOURCE_ID not in (i.get("sources") or []) for i in s_revoked["items"])
+    orig_kept = any(
+        i.get("url") == existing_dom
+        and sda.COMMUNITY_SOURCE_ID not in (i.get("sources") or [])
+        and not i.get("has_badge")
+        for i in s_revoked["items"]
+    )
+    boost_ok = (
+        orkas_g is not None
+        and badged_g is not None
+        and orkas_g.get("icon") == "https://orkas-example-sync.ai/icon.png"
+        and orkas_g.get("score") == 334
+        and badged_g.get("score") == 414
+        and badged_g.get("has_badge") is True
+    )
     check(
-        "I3c D1 approved-tools sync add/idempotent/merge/govern/revoke",
-        rep1["added"] == 1
+        "I3c D1 approved-tools sync add/icon/badge/boost/idempotent/merge/govern/revoke",
+        rep1["added"] == 2
         and rep1["merged"] == 1
+        and rep1["icons_fetched"] == 2
         and rep2["added"] == 0
+        and rep2["icons_fetched"] == 0
         and s1["items"] == s2["items"]
         and g_s1 == g_s2
-        and orkas_in_s1
+        and boost_ok
         and not orkas_in_revoked
-        and rep_rev["removed"] == 1
+        and rep_rev["removed"] == 2
         and orig_kept,
-        f"rep1={rep1} rep2={rep2} rep_rev={rep_rev}",
+        f"rep1={rep1} rep2={rep2} orkas_score={orkas_g.get('score') if orkas_g else None} badged_score={badged_g.get('score') if badged_g else None}",
     )
 
     # 3. I1 & I2: Region partition & access_mode biconditional
@@ -514,8 +540,8 @@ def main():
             css_bad.append("bare .prose-card a overrides .btn-primary contrast")
         if re.search(r"\.faq-item__body\s+a\s*\{", seo_css):
             css_bad.append("bare .faq-item__body a overrides .btn-primary contrast")
-        if ".ops-toolbar [hidden]" not in admin_css:
-            css_bad.append("missing .ops-toolbar [hidden] display:none guard")
+        if ".ops-toolbar [hidden]" not in admin_css or ".ops-cat-form [hidden]" not in admin_css:
+            css_bad.append("missing .ops-toolbar/.ops-cat-form [hidden] display:none guard")
         if ".meta-actions [hidden]" not in styles_css:
             css_bad.append("missing .meta-actions [hidden] display:none guard")
         if ".load-more-wrap" not in styles_css or not re.search(r"\.load-more-wrap[^}]*\[hidden\]", styles_css):

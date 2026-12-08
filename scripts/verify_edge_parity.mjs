@@ -238,6 +238,12 @@ function makeMockD1() {
           row.status = bound[0];
           return { meta: { changes: 1 } };
         }
+        if (sql.includes("UPDATE tool_submissions SET category = ?1 WHERE id = ?2")) {
+          const row = state.submissions.find((s) => s.id === bound[1]);
+          if (!row) return { meta: { changes: 0 } };
+          row.category = bound[0];
+          return { meta: { changes: 1 } };
+        }
         if (sql.includes("DELETE FROM broken_reports WHERE id = ?1")) {
           return { meta: { changes: bound[0] === 1 ? 1 : 0 } };
         }
@@ -798,6 +804,29 @@ async function run() {
     env: { DB: d1Sec.db, ADMIN_TOKEN: ADMIN_SECRET },
   });
   assert.equal(patchMissing.status, 404);
+
+  const patchCatInvalid = await submitPatch({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/submit", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "X-Admin-Token": ADMIN_SECRET },
+      body: JSON.stringify({ target: "submission", id: 1, action: "update_category", category: "非法分类" }),
+    }),
+    env: { DB: d1Sec.db, ADMIN_TOKEN: ADMIN_SECRET },
+  });
+  assert.equal(patchCatInvalid.status, 400, "Invalid category MUST be rejected with 400");
+
+  const patchCatOk = await submitPatch({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/submit", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", "X-Admin-Token": ADMIN_SECRET },
+      body: JSON.stringify({ target: "submission", id: 1, action: "update_category", category: "办公效率" }),
+    }),
+    env: { DB: d1Sec.db, ADMIN_TOKEN: ADMIN_SECRET },
+  });
+  assert.equal(patchCatOk.status, 200, "Valid update_category MUST return 200");
+  const patchCatJson = await patchCatOk.json();
+  assert.equal(patchCatJson.category, "办公效率");
+  assert.equal(d1Sec.state.submissions[0].category, "办公效率", "D1 submission category MUST persist");
 
   const inqPatchNoAuth = await inquiryPatch({
     request: new Request("https://dlzbkj-ai.pages.dev/api/partner-inquiry", {

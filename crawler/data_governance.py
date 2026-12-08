@@ -1632,10 +1632,11 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
             it["category"] = CURATED_CATEGORY_OVERRIDES[dom]
             cat_overridden = True
 
-        # Re-evaluate category if previously stuck in 其他工具 or retired category
+        # Re-evaluate category if previously stuck in 其他工具 or retired category (preserve explicit D1 admin choice)
+        is_community_item = "community-approved" in (it.get("sources") or [])
         if not cat_overridden and it.get("category") not in CATEGORIES:
             it["category"] = map_category("", it.get("name", ""), it.get("description", ""))
-        elif not cat_overridden and it.get("category") == "其他工具":
+        elif not cat_overridden and not is_community_item and it.get("category") == "其他工具":
             re_cat = map_category("", it.get("name", ""), it.get("description", ""))
             if re_cat != "其他工具":
                 it["category"] = re_cat
@@ -1657,6 +1658,8 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
                     cur["regions"].append(rg)
             if not cur.get("icon") and it.get("icon"):
                 cur["icon"] = it["icon"]
+            if it.get("has_badge"):
+                cur["has_badge"] = True
             # Prefer clean Chinese name when available
             if any("\u4e00" <= c <= "\u9fff" for c in it.get("name", "")) and not any(
                 "\u4e00" <= c <= "\u9fff" for c in cur.get("name", "")
@@ -1712,6 +1715,8 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
                     primary["sources"].append(s)
             if not primary.get("icon") and dup.get("icon"):
                 primary["icon"] = dup["icon"]
+            if dup.get("has_badge"):
+                primary["has_badge"] = True
             primary["score"] = max(primary.get("score") or 0, dup.get("score") or 0)
 
     # Stage 2b: Merge remaining wrapper-hosted items into unique exact-name official item
@@ -1736,6 +1741,8 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
                     target["sources"].append(s)
             if not target.get("icon") and cur.get("icon"):
                 target["icon"] = cur["icon"]
+            if cur.get("has_badge"):
+                target["has_badge"] = True
             merged.pop(k, None)
             stats_report["merged_duplicates"] += 1
 
@@ -1768,7 +1775,7 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
         else:
             item.pop("cn_featured", None)
 
-        # Deterministic idempotent consensus score (depends purely on sources, icon, domain, url — guarantees G(G(C)) == G(C))
+        # Deterministic idempotent consensus score (depends purely on sources, icon, domain, url, has_badge — guarantees G(G(C)) == G(C))
         item_url_key = URL_STRIP_SCHEME_RE.sub("", (item.get("url") or "").lower()).rstrip("/")
         item_path = item_url_key[len(item["domain"]):].lstrip("/") if item_url_key.startswith(item["domain"]) else ""
         is_flagship_authority = (
@@ -1779,11 +1786,16 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
             )
         )
         authority_delta = 250 if is_flagship_authority else (-180 if item["domain"] in NICHE_UTILITY_DAMPEN_DOMAINS else 0)
+        is_community_approved = "community-approved" in (item.get("sources") or [])
+        if not is_community_approved:
+            item.pop("has_badge", None)
+        community_bonus = (220 if is_community_approved else 0) + (80 if is_community_approved and item.get("has_badge") else 0)
         item["score"] = (
             len(item["sources"]) * 100
             + (8 if item.get("icon") else 0)
             + (6 if item["domain"] not in WRAPPER_HOSTS else -15)
             + authority_delta
+            + community_bonus
         )
         final_items.append(item)
 
