@@ -274,6 +274,122 @@
   --label-6: "操作";
 }
 
+.sources-table--clicks {
+  --label-2: "分类";
+  --label-3: "点击";
+  --label-4: "最近日期";
+}
+
+.sources-table--sources {
+  --label-2: "渠道";
+  --label-3: "次数";
+  --label-4: "最近日期";
+}
+
+/* SEO / GEO Analytics mini-KPIs & CSS bar trend chart */
+.analytics-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+}
+
+.analytics-stat {
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.analytics-stat__label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.analytics-stat__value {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.analytics-stat__hint {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.trend-chart {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(20px, 1fr);
+  align-items: end;
+  gap: 6px;
+  min-height: 92px;
+  padding: 12px 12px 8px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  overflow-x: auto;
+}
+
+.trend-chart:empty {
+  display: none;
+}
+
+.trend-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.trend-col__val {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.trend-col__bar-wrap {
+  width: 100%;
+  max-width: 24px;
+  height: 46px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.trend-col__bar {
+  width: 100%;
+  height: 100%;
+  border-radius: 5px 5px 2px 2px;
+  background: var(--accent);
+  opacity: 0.85;
+  transform-origin: bottom center;
+  transform: scaleY(var(--bar-h, 0.06));
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform 320ms var(--ease-out-expo);
+  }
+}
+
+.trend-col__bar--zero {
+  background: var(--border-strong);
+  opacity: 0.45;
+}
+
+.trend-col__day {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .sources-table thead {
   position: sticky;
   inset-block-start: 0;

@@ -602,10 +602,19 @@ globalThis.fetchLater ??= function fetchLater(url, init = {}) {
 const pendingClickIds = new Set();
 let lastClickSource = "/";
 let clickBeaconController = null;
+let clickBeaconResult = null;
 
 export function queueToolClickBeacon(toolId, endpoint = "/api/click", sourcePath = "") {
   const id = String(toolId || "").trim().toLowerCase();
   if (!/^[a-f0-9]{6,24}$/.test(id)) return;
+
+  // Reset the event queue once the previously scheduled beacon has activated (batch-analytics-events)
+  if (clickBeaconResult?.activated || pendingClickIds.size >= 8) {
+    pendingClickIds.clear();
+    clickBeaconController = null;
+    clickBeaconResult = null;
+  }
+
   pendingClickIds.add(id);
 
   const rawSource = String(sourcePath || (typeof location !== "undefined" ? location.pathname : "/") || "/").trim();
@@ -618,7 +627,7 @@ export function queueToolClickBeacon(toolId, endpoint = "/api/click", sourcePath
   const snapshot = [...pendingClickIds].slice(-8);
 
   try {
-    globalThis.fetchLater(endpoint, {
+    clickBeaconResult = globalThis.fetchLater(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ ids: snapshot, source: lastClickSource }),

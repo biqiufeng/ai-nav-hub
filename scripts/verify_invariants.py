@@ -259,6 +259,29 @@ def main():
     check("I6d Zero WaytoAGI stub descriptions or waytoagi.com promo domains", len(waytoagi_stubs) == 0,
           f"{len(waytoagi_stubs)} hits: {waytoagi_stubs[:6]}")
 
+    # I6e: Flagship category & top-3 ranking sanity (no Coursera in coding, no AI detectors hogging top-3 chat, clean Cursor name)
+    by_cat_rank = {}
+    by_dom_first = {}
+    for it in items:
+        by_cat_rank.setdefault(it.get("category"), []).append(it)
+        d_low = (it.get("domain") or "").lower()
+        if d_low and d_low not in by_dom_first:
+            by_dom_first[d_low] = it
+    rank_bad = []
+    chat_top3 = {(i.get("domain") or "").lower() for i in by_cat_rank.get("对话写作", [])[:3]}
+    if chat_top3 & {"gptzero.me", "originality.ai", "copyleaks.com"}:
+        rank_bad.append(f"detectors_in_chat_top3={sorted(chat_top3)}")
+    coding_top5 = {(i.get("domain") or "").lower() for i in by_cat_rank.get("编程开发", [])[:5]}
+    if "coursera.org" in coding_top5:
+        rank_bad.append("coursera_in_coding_top5")
+    if "coursera.org" in by_dom_first and by_dom_first["coursera.org"].get("category") != "学习知识库":
+        rank_bad.append(f"coursera_cat={by_dom_first['coursera.org'].get('category')}")
+    if "cursor.com" in by_dom_first and by_dom_first["cursor.com"].get("name") != "Cursor":
+        rank_bad.append(f"cursor_name={by_dom_first['cursor.com'].get('name')}")
+    if "dify.ai" in by_dom_first and by_dom_first["dify.ai"].get("category") != "Agent与自动化":
+        rank_bad.append(f"dify_cat={by_dom_first['dify.ai'].get('category')}")
+    check("I6e Flagship category placement & Top-3 ranking hygiene", len(rank_bad) == 0, str(rank_bad))
+
     # 7. Aho-Corasick exact equivalence vs naive regex oracle
     if os.path.isfile(slugs_path):
         slugs_idx = json.load(open(slugs_path, encoding="utf-8"))
@@ -364,6 +387,25 @@ def main():
     sm_vs_slugs = set(re.findall(r"/vs/([^/<]+)/</loc>", sm_core))
     check("I7d Zero orphan /vs/ directories", disk_vs_dirs == sm_vs_slugs, f"disk={len(disk_vs_dirs)} sm={len(sm_vs_slugs)}")
 
+    # I7e: Content-hash sitemap manifest exists and preserves lastmod on future date when HTML is unchanged
+    sm_manifest_path = os.path.join(web_dir, "data", "sitemap-manifest.json")
+    manifest_ok = False
+    manifest_detail = "missing"
+    if os.path.isfile(sm_manifest_path):
+        sm_manifest = json.load(open(sm_manifest_path, encoding="utf-8"))
+        sample_locs = re.findall(r"<loc>([^<]+)</loc>", sm_tools)[:5]
+        if sample_locs and all(loc in sm_manifest for loc in sample_locs):
+            base_url_guess = sample_locs[0].split("/tool/")[0]
+            probe_tuples = [(loc, "2099-01-01", "weekly", "0.75") for loc in sample_locs]
+            next_m = {}
+            resolved_probe, changed_probe = bsg._resolve_stable_lastmods(
+                web_dir, base_url_guess, probe_tuples, sm_manifest, next_m, "2099-01-01", set()
+            )
+            preserved = all(res_lm == sm_manifest[loc][1] for (loc, res_lm, _, _) in resolved_probe)
+            manifest_ok = preserved and len(changed_probe) == 0
+            manifest_detail = f"entries={len(sm_manifest)}, preserved={preserved}, changed={len(changed_probe)}"
+    check("I7e Content-hash sitemap-manifest.json preserves stable lastmod", manifest_ok, manifest_detail)
+
     # Verify Tier 1 vs Tier 2 static /tool/ HTML structure, noindex, hash stability, 1 H1, no inline dialog, no /api/icon, tracking
     sample_t1 = sorted(tier1_slugs)[:10]
     sample_t2 = sorted(tier2_slugs)[:10]
@@ -449,9 +491,9 @@ def main():
         ]:
             if os.path.isfile(jf):
                 jt = open(jf, encoding="utf-8").read()
-                if "nav.js?v=9" not in jt:
+                if "nav.js?v=10" not in jt:
                     nav_bad.append(os.path.relpath(jf, REPO_ROOT))
-        check("I10e Unified nav.js?v=9 across all JS entrypoints", len(nav_bad) == 0, str(nav_bad))
+        check("I10e Unified nav.js?v=10 across all JS entrypoints", len(nav_bad) == 0, str(nav_bad))
 
         seo_css = open(os.path.join(web_dir, "seo-geo.css"), encoding="utf-8").read()
         styles_css = open(os.path.join(web_dir, "styles.css"), encoding="utf-8").read()

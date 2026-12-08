@@ -6,7 +6,7 @@ import {
   initSubmitToolDialog,
   queueToolClickBeacon,
   safeHttpUrl,
-} from "./nav.js?v=9";
+} from "./nav.js?v=10";
 
 const topBar = document.getElementById("topBar");
 const themeToggle = document.getElementById("themeToggle");
@@ -22,7 +22,9 @@ initThemeToggle(themeToggle, themeToggleLabel, showToast);
 document.addEventListener("click", (event) => {
   const link = event.target instanceof Element ? event.target.closest("[data-track-tool]") : null;
   if (link) {
-    const sourcePath = link.getAttribute("data-track-source") || location.pathname;
+    const slot = (link.getAttribute("data-track-source") || "").trim();
+    const path = (location.pathname || "/").trim();
+    const sourcePath = slot && path && path !== "/" ? `${slot}:${path}` : slot || path || "/";
     queueToolClickBeacon(link.getAttribute("data-track-tool"), "/api/click", sourcePath);
   }
 });

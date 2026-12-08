@@ -80,35 +80,35 @@ export async function onRequestPost(context) {
       );
 
       const stmts = [];
+      if (sourcePath && !sourceTableEnsured) {
+        stmts.push(
+          env.DB.prepare(
+            "CREATE TABLE IF NOT EXISTS click_sources (source_path TEXT NOT NULL, day TEXT NOT NULL, clicks INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (source_path, day))"
+          )
+        );
+        sourceTableEnsured = true;
+      }
+
       for (let i = 0; i < validIds.length; i++) {
         const tid = validIds[i];
         const dedupKey = dedupKeys[i];
-        // Pure SQLite atomic conditional upsert + dedup insert inside ONE D1 batch transaction
+        // Pure SQLite atomic conditional upserts + dedup insert inside ONE D1 batch transaction
         stmts.push(
           env.DB.prepare(
             "INSERT INTO tool_clicks (tool_id, day, clicks) SELECT ?1, ?2, 1 WHERE NOT EXISTS (SELECT 1 FROM click_dedup WHERE dedup_key = ?3) ON CONFLICT(tool_id, day) DO UPDATE SET clicks = clicks + 1"
           ).bind(tid, day, dedupKey)
         );
+        if (sourcePath) {
+          stmts.push(
+            env.DB.prepare(
+              "INSERT INTO click_sources (source_path, day, clicks) SELECT ?1, ?2, 1 WHERE NOT EXISTS (SELECT 1 FROM click_dedup WHERE dedup_key = ?3) ON CONFLICT(source_path, day) DO UPDATE SET clicks = clicks + 1"
+            ).bind(sourcePath, day, dedupKey)
+          );
+        }
         stmts.push(
           env.DB.prepare(
             "INSERT OR IGNORE INTO click_dedup (dedup_key, day) VALUES (?1, ?2)"
           ).bind(dedupKey, day)
-        );
-      }
-
-      if (sourcePath) {
-        if (!sourceTableEnsured) {
-          stmts.push(
-            env.DB.prepare(
-              "CREATE TABLE IF NOT EXISTS click_sources (source_path TEXT NOT NULL, day TEXT NOT NULL, clicks INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (source_path, day))"
-            )
-          );
-          sourceTableEnsured = true;
-        }
-        stmts.push(
-          env.DB.prepare(
-            "INSERT INTO click_sources (source_path, day, clicks) VALUES (?1, ?2, ?3) ON CONFLICT(source_path, day) DO UPDATE SET clicks = clicks + ?3"
-          ).bind(sourcePath, day, validIds.length)
         );
       }
 

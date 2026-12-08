@@ -42,6 +42,7 @@ import { onRequestGet as goGet } from "../functions/go/[slug].js";
 import { onRequestGet as ogGet } from "../functions/api/og.js";
 import { onRequestPost as clickPost } from "../functions/api/click.js";
 import { onRequestGet as trendingGet } from "../functions/api/trending.js";
+import { onRequestGet as analyticsGet } from "../functions/api/analytics.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
@@ -268,7 +269,22 @@ function makeMockD1() {
       async all() {
         calls.all.push({ sql, bound });
         if (sql.includes("FROM tool_clicks")) {
+          if (sql.includes("GROUP BY day")) {
+            return { results: [{ day: "2026-12-08", clicks: 5, tools: 3 }] };
+          }
           return { results: state.trendingRows };
+        }
+        if (sql.includes("FROM click_sources")) {
+          return { results: [{ source: "vs-hero:/vs/chatgpt-vs-deepseek/", clicks: 3, last_day: "2026-12-08" }] };
+        }
+        if (sql.includes("FROM mcp_daily_stats")) {
+          if (sql.includes("GROUP BY tool_name")) {
+            return { results: [{ tool: "search_ai_tools", est_calls: 20, last_day: "2026-12-08" }] };
+          }
+          return { results: [{ day: "2026-12-08", est_calls: 20 }] };
+        }
+        if (sql.includes("FROM go_clicks")) {
+          return { results: [{ slug: "elevenlabs", source: "/vs/elevenlabs-vs-moyin/", clicks: 2, last_day: "2026-12-08" }] };
         }
         if (sql.includes("GROUP BY status")) {
           const map = new Map();
@@ -981,7 +997,10 @@ async function run() {
   assert.equal(clickRes.status, 202);
   assert.equal(d1Click.calls.batch.length, 1, "click.js MUST use a single env.DB.batch() call");
   assert.equal(d1Click.calls.run.length, 0, "click.js MUST NOT run sequential per-id .run() calls");
-  assert.ok(d1Click.calls.batch[0].length >= 8, "Batch must contain conditional upsert + dedup statements");
+  assert.ok(d1Click.calls.batch[0].length >= 12, "Batch must contain deduplicated tool_clicks + click_sources + click_dedup statements");
+  const srcStmts = d1Click.calls.batch[0].filter((s) => s.sql.includes("INSERT INTO click_sources"));
+  assert.equal(srcStmts.length, 4, "click.js must emit 1 dedup-guarded click_sources upsert per unique id");
+  assert.ok(srcStmts.every((s) => s.sql.includes("NOT EXISTS (SELECT 1 FROM click_dedup")), "click_sources MUST be guarded by click_dedup");
 
   const d1Trend = makeMockD1();
   const trendRes = await trendingGet({
@@ -994,7 +1013,28 @@ async function run() {
   assert.equal(d1Trend.calls.all.length, 1, "trending.js MUST run only 1 SELECT query");
   assert.equal(d1Trend.calls.first.length, 0, "trending.js MUST NOT run a 2nd redundant SUM query");
   assert.match(trendRes.headers.get("cache-control") || "", /s-maxage=1800/);
-  console.log("[PASS 7] click.js single DB.batch() & trending.js single SELECT + s-maxage=1800");
+
+  // Test GET /api/analytics P0 auth gate & telemetry payload shape
+  const d1An = makeMockD1();
+  const anNoAuth = await analyticsGet({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/analytics?days=14"),
+    env: { DB: d1An.db, ADMIN_TOKEN: ADMIN_SECRET },
+  });
+  assert.equal(anNoAuth.status, 401, "GET /api/analytics MUST return 401 without X-Admin-Token");
+  const anOk = await analyticsGet({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/analytics?days=14", {
+      headers: { "X-Admin-Token": ADMIN_SECRET },
+    }),
+    env: { DB: d1An.db, ADMIN_TOKEN: ADMIN_SECRET },
+  });
+  assert.equal(anOk.status, 200);
+  const anJson = await anOk.json();
+  assert.equal(anJson.ok, true);
+  assert.equal(anJson.daily_clicks.length, 14);
+  assert.equal(anJson.summary.mcp_est_calls_range, 20);
+  assert.equal(anJson.summary.go_clicks_range, 2);
+  assert.equal(anJson.channels[0]?.channel, "vs");
+  console.log("[PASS 7] click.js atomic dedup batch, trending.js single SELECT & /api/analytics auth + telemetry");
 
   console.log(`\nALL EDGE PARITY & SECURITY CHECKS PASSED in ${(performance.now() - tStart).toFixed(1)} ms!`);
 }

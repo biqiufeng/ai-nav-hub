@@ -283,6 +283,50 @@ CURATED_FIXES = {
         "阿里云百炼",
         "阿里云官方一站式大模型服务与企业级 AI 应用开发平台，提供通义千问全系列模型 API、RAG 知识库与 Agent 编排托管能力。",
     ),
+    "trae.ai": (
+        "Trae",
+        "字节跳动推出的新一代 AI 原生集成开发环境（IDE），深度融合代码补全、多文件智能体协作（Builder）与中文研发体验。",
+    ),
+    "liblib.art": (
+        "LiblibAI",
+        "国内领先的开源 AI 绘画模型社区与在线生图平台，汇聚海量 Stable Diffusion、Flux 与 LoRA 风格模型，支持云端 ComfyUI 工作流创作。",
+    ),
+    "hailuoai.com": (
+        "海螺AI",
+        "MiniMax 推出的国产多模态 AI 视频与对话创作平台，以高动态表现力与电影级图生视频、文生视频生成能力著称。",
+    ),
+    "dify.ai": (
+        "Dify",
+        "开源的企业级 LLM 应用开发与 AI Agent 编排平台，提供可视化工作流、RAG 知识库管道、多模型网关与私有化部署能力。",
+    ),
+    "manus.im": (
+        "Manus",
+        "通用自主 AI Agent 平台，能够在云端沙盒中自主拆解复杂任务、操作浏览器、编写执行代码并交付完整报告或网页应用。",
+    ),
+    "lovart.ai": (
+        "Lovart",
+        "面向视觉与品牌设计场景的 AI 设计智能体（Design Agent），支持从创意简报自动拆解并批量生成海报、包装、UI 与视频素材。",
+    ),
+    "codegeex.cn": (
+        "CodeGeeX",
+        "智谱 AI 推出的免费多语言 AI 编程助手，支持主流 IDE 插件实时代码补全、跨语言翻译、注释生成与仓库级代码问答。",
+    ),
+    "aippt.cn": (
+        "AiPPT",
+        "国内主流 AI 一键智能生成 PPT 办公平台，支持输入主题或导入文档自动排版美化，提供海量商务与汇报演示模板。",
+    ),
+    "v0.dev": (
+        "v0.dev",
+        "Vercel 推出的 AI 生成前端 UI 与全栈页面工具，通过自然语言或设计稿即可即时产出高质量 React / Tailwind CSS 组件代码。",
+    ),
+    "cursor.com": (
+        "Cursor",
+        "全球领先的 AI 原生代码编辑器（AI IDE），深度集成多模型代码补全、跨文件智能体重构（Agent/Composer）与代码库语义检索。",
+    ),
+    "bolt.new": (
+        "Bolt.new",
+        "StackBlitz 推出的浏览器端全栈 AI 应用生成与即时预览平台，一句话即可在 WebContainer 中编写、运行并部署完整 Web 项目。",
+    ),
 }
 
 # Compliance & ICP-safety blocklist: non-AI pirate movie/BT/magnet/game/recipe sites
@@ -379,7 +423,72 @@ CURATED_CATEGORY_OVERRIDES = {
     "n8n.io": "Agent与自动化",
     "tripo3d.ai": "图像设计",
     "copilot.tencent.com": "编程开发",
+    "coursera.org": "学习知识库",
+    "aishort.top": "学习知识库",
+    "yuanbao.tencent.com": "对话写作",
+    "hunyuan.tencent.com": "对话写作",
+    "bolt.new": "编程开发",
+    "replit.com": "编程开发",
+    "trae.ai": "编程开发",
+    "v0.dev": "编程开发",
+    "cursor.com": "编程开发",
+    "windsurf.com": "编程开发",
+    "codegeex.cn": "编程开发",
+    "marscode.com": "编程开发",
+    "ideogram.ai": "图像设计",
+    "framer.com": "图像设计",
+    "liblib.art": "图像设计",
+    "prompthero.com": "图像设计",
+    "publicprompts.art": "图像设计",
+    "app.klingai.com": "视频音频",
+    "hailuoai.com": "视频音频",
+    "vocalremover.org": "视频音频",
+    "dify.ai": "Agent与自动化",
+    "coze.cn": "Agent与自动化",
+    "coze.com": "Agent与自动化",
+    "manus.im": "Agent与自动化",
+    "lovart.ai": "Agent与自动化",
 }
+
+# Root-path-only overrides for multi-product domains
+CURATED_ROOT_CATEGORY_OVERRIDES = {
+    "gaoding.com": "办公效率",
+}
+
+# Deterministic authority boost (+250) for flagship root/product entries so genuine leaders
+# rank above generic directories & niche detectors across homepage, /category/, and llms-full.txt
+FLAGSHIP_AUTHORITY_DOMAINS = frozenset({
+    # 对话写作
+    "deepseek.com", "chatgpt.com", "claude.ai", "kimi.com", "perplexity.ai",
+    "gemini.google.com", "doubao.com", "chatglm.cn", "metaso.cn", "yuanbao.tencent.com",
+    "hunyuan.tencent.com",
+    # 编程开发
+    "cursor.com", "windsurf.com", "trae.ai", "huggingface.co", "codegeex.cn",
+    "v0.dev", "bolt.new", "replit.com", "marscode.com",
+    # 图像设计
+    "midjourney.com", "jimeng.jianying.com", "civitai.com", "liblib.art", "recraft.ai",
+    "ideogram.ai", "leonardo.ai", "designer.microsoft.com", "krea.ai",
+    # 视频音频
+    "suno.com", "elevenlabs.io", "app.klingai.com", "runwayml.com", "heygen.com",
+    "hailuoai.com", "vidu.cn", "pika.art",
+    # 办公效率
+    "gamma.app", "napkin.ai", "aippt.cn", "notion.so", "beautiful.ai",
+    "gaoding.com", "otter.ai", "fireflies.ai",
+    # Agent与自动化
+    "manus.im", "dify.ai", "coze.cn", "n8n.io", "lovart.ai", "genspark.ai",
+})
+
+FLAGSHIP_AUTHORITY_URL_KEYS = frozenset({
+    "github.com/features/copilot",
+    "tongyi.aliyun.com/wan",
+    "jimeng.jianying.com/ai-tool/home",
+    "app.klingai.com/cn",
+})
+
+# Niche AI content-detector tie-breaker dampening (-180) so detectors don't outrank ChatGPT/Claude/Kimi
+NICHE_UTILITY_DAMPEN_DOMAINS = frozenset({
+    "gptzero.me", "originality.ai", "copyleaks.com", "zerogpt.com",
+})
 
 CURATED_URL_CATEGORY_OVERRIDES = [
     ("microsoft.com/en-us/microsoft-365", "办公效率"),
@@ -392,6 +501,10 @@ CURATED_URL_CATEGORY_OVERRIDES = [
 UPSTREAM_NAME_SUFFIX_RE = re.compile(
     r"\s*(?:\||｜|—)\s*(?:AI工具集|AI智库|AIbase|鱼皮AI导航|WaytoAGI|程序员宝盒)\s*$",
     re.I,
+)
+PROMO_NAME_TAGLINE_RE = re.compile(
+    r"\s*(?:[-–—]\s+|\s+[-–—]\s*|[-–—](?=[\u4e00-\u9fff\"“”]))"
+    r"(?=.*(?:工具|平台|助手|神器|生成|智能体|推出|打造|一键|全智能|首个|浏览器|工作空间|写作|绘画|模型|插件|社区|引擎|服务|官网|视频|修图|前端|编程|开发|办公|免费|开源)).+$"
 )
 
 GITHUB_NON_REPO_SEGMENTS = {
@@ -1038,6 +1151,9 @@ def clean_tool_name(raw_name):
     s = _fast_unescape(repair_mojibake((raw_name or "").strip()))
     s = ZERO_WIDTH_RE.sub("", s)
     s = UPSTREAM_NAME_SUFFIX_RE.sub("", s).strip()
+    m = PROMO_NAME_TAGLINE_RE.search(s)
+    if m and len(s[: m.start()].strip()) >= 2:
+        s = s[: m.start()].strip()
     return MULTI_SPACE_RE.sub(" ", s).strip()
 
 
@@ -1495,7 +1611,7 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
         it["name"] = clean_tool_name(it.get("name", ""))
         it["description"] = _fast_unescape(repair_mojibake(it.get("description", "")))
 
-        if dom in CURATED_FIXES and url_path_clean in ("", "home", "zh", "en", "zh-cn", "chat"):
+        if dom in CURATED_FIXES and url_path_clean in ("", "home", "zh", "en", "zh-cn", "cn", "chat", "ai-tool/home"):
             c_name, c_desc = CURATED_FIXES[dom]
             it["name"] = c_name
             it["description"] = c_desc
@@ -1509,6 +1625,9 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
                     it["category"] = target_cat
                     cat_overridden = True
                     break
+        if not cat_overridden and dom in CURATED_ROOT_CATEGORY_OVERRIDES and url_path_clean in ("", "home", "zh", "en", "zh-cn", "cn"):
+            it["category"] = CURATED_ROOT_CATEGORY_OVERRIDES[dom]
+            cat_overridden = True
         if not cat_overridden and dom in CURATED_CATEGORY_OVERRIDES:
             it["category"] = CURATED_CATEGORY_OVERRIDES[dom]
             cat_overridden = True
@@ -1649,11 +1768,22 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
         else:
             item.pop("cn_featured", None)
 
-        # Deterministic idempotent consensus score (depends purely on sources, icon, domain — guarantees G(G(C)) == G(C))
+        # Deterministic idempotent consensus score (depends purely on sources, icon, domain, url — guarantees G(G(C)) == G(C))
+        item_url_key = URL_STRIP_SCHEME_RE.sub("", (item.get("url") or "").lower()).rstrip("/")
+        item_path = item_url_key[len(item["domain"]):].lstrip("/") if item_url_key.startswith(item["domain"]) else ""
+        is_flagship_authority = (
+            item_url_key in FLAGSHIP_AUTHORITY_URL_KEYS
+            or (
+                item["domain"] in FLAGSHIP_AUTHORITY_DOMAINS
+                and item_path in ("", "home", "zh", "en", "zh-cn", "cn", "chat", "ai-tool/home")
+            )
+        )
+        authority_delta = 250 if is_flagship_authority else (-180 if item["domain"] in NICHE_UTILITY_DAMPEN_DOMAINS else 0)
         item["score"] = (
             len(item["sources"]) * 100
             + (8 if item.get("icon") else 0)
             + (6 if item["domain"] not in WRAPPER_HOSTS else -15)
+            + authority_delta
         )
         final_items.append(item)
 

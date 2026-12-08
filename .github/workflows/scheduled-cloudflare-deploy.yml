@@ -136,6 +136,7 @@ jobs:
           curl -fsSL -m 15 "$LIVE_BASE/daily/history.json" -o web/daily/history.json 2>/dev/null || true
           curl -fsSL -m 15 "$LIVE_BASE/sitemap-core.xml" -o web/sitemap-core.xml 2>/dev/null || true
           curl -fsSL -m 15 "$LIVE_BASE/sitemap-tools.xml" -o web/sitemap-tools.xml 2>/dev/null || true
+          curl -fsSL -m 15 "$LIVE_BASE/data/sitemap-manifest.json" -o web/data/sitemap-manifest.json 2>/dev/null || true
           python3 crawler/build_seo_geo.py --web-dir web --base-url "$LIVE_BASE" --indexnow-delta-file /tmp/indexnow-delta.json
 
       - name: Set up Node.js

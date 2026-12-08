@@ -3,7 +3,7 @@ import {
   initTopBarScrollHide,
   createToast,
   setRefreshBusy,
-} from "../nav.js?v=9";
+} from "../nav.js?v=10";
 
 const SOURCE_URLS = {
   "ai-bot": "https://ai-bot.cn/",
@@ -26,6 +26,18 @@ const PARTNER_TYPE_LABELS = {
   whitelabel: "私有化部署",
   mcp_pro: "MCP Pro",
   other: "其他合作",
+};
+
+const CHANNEL_LABELS = {
+  home: "首页",
+  tool: "SEO 工具页",
+  vs: "SEO VS对比",
+  category: "SEO 分类榜",
+  scene: "SEO 场景页",
+  daily_news: "早报/资讯",
+  mcp: "GEO MCP",
+  go: "/go/ 合作",
+  other: "其他页面",
 };
 
 const els = {
@@ -52,6 +64,19 @@ const els = {
   d1SubmissionsBody: document.getElementById("d1SubmissionsBody"),
   partnerLeadsDesc: document.getElementById("partnerLeadsDesc"),
   partnerLeadsBody: document.getElementById("partnerLeadsBody"),
+  analyticsDesc: document.getElementById("analyticsDesc"),
+  analyticsDaysBar: document.getElementById("analyticsDaysBar"),
+  statTodayClicks: document.getElementById("statTodayClicks"),
+  statYesterdayHint: document.getElementById("statYesterdayHint"),
+  statRangeClicks: document.getElementById("statRangeClicks"),
+  statUniqueToolsHint: document.getElementById("statUniqueToolsHint"),
+  statMcpCalls: document.getElementById("statMcpCalls"),
+  statMcpHint: document.getElementById("statMcpHint"),
+  statGoClicks: document.getElementById("statGoClicks"),
+  statChannelHint: document.getElementById("statChannelHint"),
+  analyticsDailyBars: document.getElementById("analyticsDailyBars"),
+  analyticsTopToolsBody: document.getElementById("analyticsTopToolsBody"),
+  analyticsSourcesBody: document.getElementById("analyticsSourcesBody"),
   toast: document.getElementById("toast"),
 };
 
@@ -59,6 +84,9 @@ const showToast = createToast(els.toast);
 
 const d1State = {
   filter: "all",
+  analyticsDays: 14,
+  analytics: null,
+  catalogById: new Map(),
   submissions: [],
   reports: [],
   inquiries: [],
@@ -193,6 +221,10 @@ async function loadAdminData(showFeedback = false) {
     const res = await fetch(`../data/catalog.json?t=${Date.now()}`, { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const catalog = await res.json();
+    d1State.catalogById.clear();
+    for (const it of catalog.items || []) {
+      if (it?.id) d1State.catalogById.set(it.id, it);
+    }
     const stats = catalog.stats || {};
     const total = stats.total ?? (catalog.items?.length || 0);
     const domestic = stats.domestic ?? 0;
@@ -334,6 +366,231 @@ function renderD1AuthGateRow(hadToken) {
     ptd.textContent = "请在上方输入运维 Token 后自动加载商务合作线索。";
     ptr.append(pth, ptd);
     els.partnerLeadsBody.replaceChildren(ptr);
+  }
+  renderAnalyticsLocked();
+}
+
+function renderAnalyticsLocked() {
+  if (els.analyticsDesc) {
+    els.analyticsDesc.textContent = "请在下方 D1 队列中输入运维 Token 解锁，即可查看今日/近14日点击趋势、SEO 落地页来源与 GEO MCP 调用统计。";
+  }
+  if (els.statTodayClicks) els.statTodayClicks.textContent = "—";
+  if (els.statYesterdayHint) els.statYesterdayHint.textContent = "已锁定";
+  if (els.statRangeClicks) els.statRangeClicks.textContent = "—";
+  if (els.statUniqueToolsHint) els.statUniqueToolsHint.textContent = "需要运维 Token";
+  if (els.statMcpCalls) els.statMcpCalls.textContent = "—";
+  if (els.statMcpHint) els.statMcpHint.textContent = "1/10 采样估算";
+  if (els.statGoClicks) els.statGoClicks.textContent = "—";
+  if (els.statChannelHint) els.statChannelHint.textContent = "SEO 子页占比 —";
+  if (els.analyticsDailyBars) els.analyticsDailyBars.replaceChildren();
+  for (const tbody of [els.analyticsTopToolsBody, els.analyticsSourcesBody]) {
+    if (!tbody) continue;
+    const tr = document.createElement("tr");
+    const th = document.createElement("th");
+    th.scope = "row";
+    th.textContent = "已锁定";
+    const td = document.createElement("td");
+    td.colSpan = 3;
+    td.textContent = "解锁运维 Token 后自动加载 D1 点击与 GEO 统计。";
+    tr.append(th, td);
+    tbody.replaceChildren(tr);
+  }
+}
+
+function renderAnalyticsPanel(data) {
+  if (!data || !data.ok) return;
+  const s = data.summary || {};
+  const days = Number(data.days || d1State.analyticsDays || 14);
+  const daily = Array.isArray(data.daily_clicks) ? data.daily_clicks : [];
+  const topTools = Array.isArray(data.top_tools) ? data.top_tools : [];
+  const channels = Array.isArray(data.channels) ? data.channels : [];
+  const topSources = Array.isArray(data.top_sources) ? data.top_sources : [];
+  const mcpByTool = Array.isArray(data.mcp_by_tool) ? data.mcp_by_tool : [];
+  const goClicks = Array.isArray(data.go_clicks) ? data.go_clicks : [];
+
+  const matchedTools = topTools.filter((t) => d1State.catalogById.has(t.id)).length;
+  const orphanTools = topTools.length - matchedTools;
+  const totalSourceClicks = channels.reduce((sum, c) => sum + Number(c.clicks || 0), 0);
+  const seoSubpageClicks = channels
+    .filter((c) => ["tool", "vs", "category", "scene", "daily_news"].includes(c.channel))
+    .reduce((sum, c) => sum + Number(c.clicks || 0), 0);
+  const seoPct = totalSourceClicks > 0 ? ((seoSubpageClicks / totalSourceClicks) * 100).toFixed(0) : "0";
+
+  if (els.analyticsDesc) {
+    const orphanNote = orphanTools > 0 ? `（含 ${orphanTools} 个历史/已清洗 ID）` : "";
+    els.analyticsDesc.textContent = `统计口径：近 ${days} 日（截至 ${data.today || "今日"} CST） · 活跃点击工具 ${topTools.length} 款${orphanNote} · 来源归因已按 IP+日期原子去重。`;
+  }
+  if (els.statTodayClicks) els.statTodayClicks.textContent = Number(s.today_clicks || 0).toLocaleString("zh-CN");
+  if (els.statYesterdayHint) els.statYesterdayHint.textContent = `昨日 ${Number(s.yesterday_clicks || 0).toLocaleString("zh-CN")} 次`;
+  if (els.statRangeClicks) {
+    els.statRangeClicks.textContent = `${Number(s.clicks_7d || 0).toLocaleString("zh-CN")} / ${Number(s.clicks_range || 0).toLocaleString("zh-CN")}`;
+  }
+  if (els.statUniqueToolsHint) els.statUniqueToolsHint.textContent = `近 ${days} 日命中现库 ${matchedTools} 款`;
+  if (els.statMcpCalls) els.statMcpCalls.textContent = Number(s.mcp_est_calls_range || 0).toLocaleString("zh-CN");
+  if (els.statMcpHint) {
+    els.statMcpHint.textContent = mcpByTool.length > 0
+      ? `活跃工具 ${mcpByTool.length} 个（1/10 采样估算）`
+      : "暂无 MCP 采样命中（低频调用未触发 1/10 采样）";
+  }
+  if (els.statGoClicks) els.statGoClicks.textContent = Number(s.go_clicks_range || 0).toLocaleString("zh-CN");
+  if (els.statChannelHint) {
+    els.statChannelHint.textContent = totalSourceClicks > 0
+      ? `SEO 落地页占比 ${seoPct}% (${seoSubpageClicks}/${totalSourceClicks})`
+      : "暂无带来源标记的点击";
+  }
+
+  // Daily bar chart
+  if (els.analyticsDailyBars) {
+    const maxVal = Math.max(1, ...daily.map((d) => Number(d.clicks || 0)));
+    const frag = document.createDocumentFragment();
+    for (const row of daily) {
+      const cnt = Number(row.clicks || 0);
+      const col = document.createElement("div");
+      col.className = "trend-col";
+      col.title = `${row.day}：${cnt} 次点击（${row.tools || 0} 款工具）`;
+
+      const val = document.createElement("span");
+      val.className = "trend-col__val";
+      val.textContent = cnt > 0 ? String(cnt) : "";
+
+      const wrap = document.createElement("div");
+      wrap.className = "trend-col__bar-wrap";
+      const bar = document.createElement("div");
+      bar.className = cnt > 0 ? "trend-col__bar" : "trend-col__bar trend-col__bar--zero";
+      bar.style.setProperty("--bar-h", cnt > 0 ? String(Math.max(0.12, cnt / maxVal)) : "0.06");
+      wrap.appendChild(bar);
+
+      const dayEl = document.createElement("span");
+      dayEl.className = "trend-col__day";
+      dayEl.textContent = String(row.day || "").slice(5);
+
+      col.append(val, wrap, dayEl);
+      frag.appendChild(col);
+    }
+    els.analyticsDailyBars.replaceChildren(frag);
+  }
+
+  // Table 1: Top clicked tools
+  if (els.analyticsTopToolsBody) {
+    const frag = document.createDocumentFragment();
+    if (topTools.length === 0) {
+      const tr = document.createElement("tr");
+      const th = document.createElement("th");
+      th.scope = "row";
+      th.textContent = "暂无点击";
+      const td = document.createElement("td");
+      td.colSpan = 3;
+      td.textContent = `近 ${days} 日暂无外链点击记录。`;
+      tr.append(th, td);
+      frag.appendChild(tr);
+    } else {
+      for (const row of topTools.slice(0, 15)) {
+        const item = d1State.catalogById.get(row.id);
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.scope = "row";
+        if (item?.slug) {
+          const a = document.createElement("a");
+          a.className = "source-link";
+          a.href = `../tool/${item.slug}/`;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.textContent = item.name || item.domain;
+          th.appendChild(a);
+        } else if (item) {
+          th.textContent = item.name || item.domain;
+        } else {
+          th.textContent = `历史/已清洗 (${row.id})`;
+        }
+
+        const tdCat = document.createElement("td");
+        if (item) {
+          tdCat.textContent = item.category || "—";
+        } else {
+          const pill = document.createElement("span");
+          pill.className = "status-pill status-pill--ref";
+          pill.textContent = "历史 ID";
+          tdCat.appendChild(pill);
+        }
+
+        const tdCnt = document.createElement("td");
+        tdCnt.textContent = `${Number(row.clicks || 0).toLocaleString("zh-CN")} 次`;
+
+        const tdDay = document.createElement("td");
+        tdDay.textContent = row.last_day || "—";
+
+        tr.append(th, tdCat, tdCnt, tdDay);
+        frag.appendChild(tr);
+      }
+    }
+    els.analyticsTopToolsBody.replaceChildren(frag);
+  }
+
+  // Table 2: SEO landing sources + GEO MCP tools + /go/ clicks
+  if (els.analyticsSourcesBody) {
+    const frag = document.createDocumentFragment();
+    const combined = [];
+    for (const src of topSources.slice(0, 14)) {
+      combined.push({
+        label: src.source,
+        channel: src.channel,
+        countText: `${Number(src.clicks || 0).toLocaleString("zh-CN")} 次`,
+        lastDay: src.last_day || "—",
+      });
+    }
+    for (const m of mcpByTool) {
+      combined.push({
+        label: `MCP · ${m.tool}`,
+        channel: "mcp",
+        countText: `~${Number(m.est_calls || 0).toLocaleString("zh-CN")} 次`,
+        lastDay: m.last_day || "—",
+      });
+    }
+    for (const g of goClicks.slice(0, 6)) {
+      combined.push({
+        label: `/go/${g.slug} (${g.source})`,
+        channel: "go",
+        countText: `${Number(g.clicks || 0).toLocaleString("zh-CN")} 次`,
+        lastDay: g.last_day || "—",
+      });
+    }
+
+    if (combined.length === 0) {
+      const tr = document.createElement("tr");
+      const th = document.createElement("th");
+      th.scope = "row";
+      th.textContent = "暂无明细";
+      const td = document.createElement("td");
+      td.colSpan = 3;
+      td.textContent = "新点击产生后将自动按首页 / SEO 落地页 / GEO MCP 归因展示。";
+      tr.append(th, td);
+      frag.appendChild(tr);
+    } else {
+      for (const row of combined) {
+        const tr = document.createElement("tr");
+        const th = document.createElement("th");
+        th.scope = "row";
+        th.textContent = row.label;
+
+        const tdCh = document.createElement("td");
+        const pill = document.createElement("span");
+        pill.className = row.channel === "mcp" || row.channel === "go"
+          ? "status-pill status-pill--ok"
+          : "status-pill status-pill--ref";
+        pill.textContent = CHANNEL_LABELS[row.channel] || row.channel;
+        tdCh.appendChild(pill);
+
+        const tdCnt = document.createElement("td");
+        tdCnt.textContent = row.countText;
+
+        const tdDay = document.createElement("td");
+        tdDay.textContent = row.lastDay;
+
+        tr.append(th, tdCh, tdCnt, tdDay);
+        frag.appendChild(tr);
+      }
+    }
+    els.analyticsSourcesBody.replaceChildren(frag);
   }
 }
 
@@ -776,11 +1033,14 @@ async function loadD1OpsData(focusRowId = "") {
       priority: "low",
       ...(adminToken ? { headers: { "X-Admin-Token": adminToken } } : {}),
     };
-    const [subRes, trendRes, inqRes] = await Promise.all([
+    const [subRes, trendRes, inqRes, analyticsRes] = await Promise.all([
       fetch(`../api/submit?t=${Date.now()}`, authOpts),
       fetch(`../api/trending?t=${Date.now()}`, { cache: "no-store", priority: "low" }),
       adminToken
         ? fetch(`../api/partner-inquiry?t=${Date.now()}`, authOpts)
+        : Promise.resolve(null),
+      adminToken
+        ? fetch(`../api/analytics?days=${d1State.analyticsDays}&t=${Date.now()}`, authOpts)
         : Promise.resolve(null),
     ]);
     const trendData = trendRes.ok ? await trendRes.json() : { total_clicks_7d: 0, items: [] };
@@ -801,8 +1061,10 @@ async function loadD1OpsData(focusRowId = "") {
 
     const subData = subRes.ok ? await subRes.json() : { submissions: [], reports: [] };
     const inqData = inqRes && inqRes.ok ? await inqRes.json() : { inquiries: [] };
+    const analyticsData = analyticsRes && analyticsRes.ok ? await analyticsRes.json() : null;
 
     d1State.unlocked = true;
+    d1State.analytics = analyticsData;
     d1State.submissions = Array.isArray(subData.submissions) ? subData.submissions : [];
     d1State.reports = Array.isArray(subData.reports) ? subData.reports : [];
     d1State.inquiries = Array.isArray(inqData.inquiries) ? inqData.inquiries : [];
@@ -815,11 +1077,26 @@ async function loadD1OpsData(focusRowId = "") {
     d1State.autoPublishEnabled = Boolean(subData.auto_publish_enabled);
 
     updateSummaryHeader();
+    renderAnalyticsPanel(analyticsData);
     renderD1QueueTable(focusRowId);
     renderPartnerLeadsTable();
   } catch {
     if (els.d1SummaryDesc) els.d1SummaryDesc.textContent = "D1 实时队列暂未返回数据";
   }
+}
+
+if (els.analyticsDaysBar) {
+  els.analyticsDaysBar.addEventListener("click", (e) => {
+    const btn = e.target.closest(".ops-filter-btn[data-days]");
+    if (!btn) return;
+    const nextDays = Number.parseInt(btn.dataset.days || "14", 10);
+    if (!Number.isFinite(nextDays) || nextDays === d1State.analyticsDays) return;
+    d1State.analyticsDays = nextDays;
+    for (const b of els.analyticsDaysBar.querySelectorAll(".ops-filter-btn")) {
+      b.setAttribute("aria-pressed", String(Number(b.dataset.days) === nextDays));
+    }
+    if (d1State.unlocked) loadD1OpsData();
+  });
 }
 
 if (els.d1FilterBar) {

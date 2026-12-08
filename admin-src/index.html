@@ -15,9 +15,9 @@
   <title>数据后台 · AI 导航聚合站</title>
   <link rel="icon" type="image/png" sizes="64x64" href="../favicon.png?v=5">
   <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png?v=5">
-  <link rel="stylesheet" href="../styles.css?v=20">
-  <link rel="stylesheet" href="./admin.css?v=4">
-  <script type="module" src="./admin.js?v=7"></script>
+  <link rel="stylesheet" href="../styles.css?v=16">
+  <link rel="stylesheet" href="./admin.css?v=5">
+  <script type="module" src="./admin.js?v=8"></script>
 </head>
 <body>
   <header class="top-bar" id="topBar">
@@ -84,6 +84,93 @@
         <strong class="kpi-card__value kpi-card__value--sm" id="kpiSync">—</strong>
         <span class="kpi-card__hint" id="kpiSchedule">每日 04:00 自动爬取更新</span>
       </article>
+    </section>
+
+    <section class="admin-panel" id="analyticsPanel" aria-labelledby="analyticsHeading">
+      <div class="admin-panel__head admin-panel__head--wrap">
+        <div>
+          <h2 class="admin-panel__title" id="analyticsHeading">SEO / GEO 点击与智能体调用分析（Cloudflare D1）</h2>
+          <p class="admin-panel__desc" id="analyticsDesc">输入运维 Token 解锁后展示近 14 日外链点击趋势、热门工具、SEO 落地页来源与 GEO /api/mcp 调用估算。</p>
+        </div>
+        <div class="ops-toolbar">
+          <div class="ops-filter-bar" id="analyticsDaysBar" role="group" aria-label="切换统计周期">
+            <button type="button" class="ops-filter-btn" data-days="7" aria-pressed="false">近 7 天</button>
+            <button type="button" class="ops-filter-btn" data-days="14" aria-pressed="true">近 14 天</button>
+            <button type="button" class="ops-filter-btn" data-days="30" aria-pressed="false">近 30 天</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="analytics-kpis" id="analyticsKpis">
+        <article class="analytics-stat">
+          <span class="analytics-stat__label">今日外链点击</span>
+          <strong class="analytics-stat__value" id="statTodayClicks">—</strong>
+          <span class="analytics-stat__hint" id="statYesterdayHint">昨日 —</span>
+        </article>
+        <article class="analytics-stat">
+          <span class="analytics-stat__label">近 7 日 / 周期总点击</span>
+          <strong class="analytics-stat__value" id="statRangeClicks">—</strong>
+          <span class="analytics-stat__hint" id="statUniqueToolsHint">覆盖工具 — 款</span>
+        </article>
+        <article class="analytics-stat">
+          <span class="analytics-stat__label">GEO MCP 调用（估算）</span>
+          <strong class="analytics-stat__value" id="statMcpCalls">—</strong>
+          <span class="analytics-stat__hint" id="statMcpHint">1/10 采样估算</span>
+        </article>
+        <article class="analytics-stat">
+          <span class="analytics-stat__label">/go/ 合作跳转点击</span>
+          <strong class="analytics-stat__value" id="statGoClicks">—</strong>
+          <span class="analytics-stat__hint" id="statChannelHint">SEO 子页占比 —</span>
+        </article>
+      </div>
+
+      <div class="trend-chart" id="analyticsDailyBars" role="img" aria-label="每日外链点击趋势柱状图"></div>
+
+      <div class="admin-two-col">
+        <div tabindex="0" role="region" aria-labelledby="top-clicks-caption" class="table-wrapper">
+          <table class="sources-table sources-table--clicks">
+            <caption id="top-clicks-caption" class="sr-only">周期内热门点击工具排行</caption>
+            <thead>
+              <tr>
+                <th scope="col">热门点击工具</th>
+                <th scope="col">分类</th>
+                <th scope="col">点击</th>
+                <th scope="col">最近日期</th>
+              </tr>
+            </thead>
+            <tbody id="analyticsTopToolsBody">
+              <tr>
+                <th scope="row">等待解锁</th>
+                <td>—</td>
+                <td>—</td>
+                <td>解锁运维 Token 后加载</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="top-sources-caption" class="table-wrapper">
+          <table class="sources-table sources-table--sources">
+            <caption id="top-sources-caption" class="sr-only">SEO 落地页来源与 GEO MCP 调用明细</caption>
+            <thead>
+              <tr>
+                <th scope="col">来源 / MCP 工具</th>
+                <th scope="col">渠道</th>
+                <th scope="col">次数</th>
+                <th scope="col">最近日期</th>
+              </tr>
+            </thead>
+            <tbody id="analyticsSourcesBody">
+              <tr>
+                <th scope="row">等待解锁</th>
+                <td>—</td>
+                <td>—</td>
+                <td>解锁运维 Token 后加载</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <section class="admin-panel" aria-labelledby="sources-table-caption">

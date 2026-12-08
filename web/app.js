@@ -13,7 +13,7 @@ import {
   initSubmitToolDialog,
   queueToolClickBeacon,
   yieldToMain,
-} from "./nav.js?v=9";
+} from "./nav.js?v=10";
 import {
   formatAccessLabel,
   expandSearchQuery,
@@ -1204,7 +1204,7 @@ function openDialog(item) {
 }
 
 els.dialogVisitBtn?.addEventListener("click", () => {
-  if (state.activeTool) queueToolClickBeacon(state.activeTool.id, "./api/click", "home");
+  if (state.activeTool) queueToolClickBeacon(state.activeTool.id, "./api/click", "home-dialog");
 });
 
 els.dialogCopyBtn.addEventListener("click", () => {

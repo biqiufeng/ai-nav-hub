@@ -631,7 +631,7 @@ def build_scene_pages(
             os.path.join(pdir, "index.html"),
             page_shell_html_fn(
                 rel_root="../../",
-                title=f"{sc['title']}（精选 {len(matched)} 款对比与工作流） · {brand_name}",
+                title=f"{sc['title']}（{len(matched)} 款精选对比） · {brand_name}",
                 description=f"{sc['desc'][:95]} 涵盖 {top5_all} 等高口碑工具官网入口与免费平替。",
                 canonical_url=canon,
                 active_nav="scene",
@@ -1104,7 +1104,7 @@ def build_vs_pages(
             os.path.join(pdir, "index.html"),
             page_shell_html_fn(
                 rel_root="../../",
-                title=f"{na} vs {nb} 哪个好用？2026 功能、免费额度与国内直连对比 · {brand_name}",
+                title=f"{na} vs {nb} 哪个好用？2026 对比评测 · {brand_name}",
                 description=f"{na}（{a['domain']}）与 {nb}（{b['domain']}）全方位对比：{verdict[:95]}",
                 canonical_url=canon,
                 active_nav="vs",

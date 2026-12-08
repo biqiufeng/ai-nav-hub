@@ -510,7 +510,7 @@ def page_shell_html(
   <link rel="stylesheet" href="{rel_root}styles.css?v=16">
   <link rel="stylesheet" href="{rel_root}seo-geo.css?v=10">
   <script type="application/ld+json">{ld_json}</script>
-  <script type="module" src="{rel_root}subpage.js?v=4"></script>
+  <script type="module" src="{rel_root}subpage.js?v=5"></script>
 </head>
 <body>
   <header class="top-bar site-header" id="topBar">
@@ -1065,7 +1065,7 @@ def build_flagship_tool_pages(
         ld_obj = {"@context": "https://schema.org", "@graph": ld_graph}
 
         page_dir = os.path.join(tool_root, tslug)
-        title = f"{name} 官网入口、核心功能与 2026 国内直连平替推荐 · {brand}"
+        title = f"{name} 官网入口与国内平替推荐 (2026) · {brand}"
         meta_desc = f"{name}（{domain}）官方入口与功能解析：{desc[:82]}… 同步整理 {alt_names_top5} 等同赛道平替工具对比。"
         html_doc = page_shell_html(
             rel_root="../../",
@@ -1395,7 +1395,7 @@ def build_category_pages(web_dir, base_url, sorted_by_cat, today_str, slug_by_id
             ],
         }
 
-        title = f"{cat_tool_label(disp)}推荐排行榜（精选 {total_cnt} 款国内外直连对比） · {brand}"
+        title = f"2026 {cat_tool_label(disp)}排行榜（{total_cnt} 款直连） · {brand}"
         desc = f"2026 最新 {total_cnt} 款{cat_tool_label(disp)}大全与对比表：{cfg['short_desc']}。涵盖 {top5_all} 等热门工具官网直达与国内平替推荐。"
         write_if_changed(
             os.path.join(page_dir, "index.html"),
@@ -2162,6 +2162,61 @@ def _render_urlset_xml(url_tuples):
     return xml, unique_locs
 
 
+DATE_STAMP_RE = re.compile(r"20\d{2}-\d{2}-\d{2}")
+
+
+def _load_sitemap_manifest(web_dir):
+    path = os.path.join(web_dir, "data", "sitemap-manifest.json")
+    if not os.path.isfile(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _resolve_stable_lastmods(web_dir, base_url, url_tuples, prev_manifest, next_manifest, today_str, volatile_locs):
+    """Preserve previous <lastmod> whenever a static page's substantive HTML hash is unchanged."""
+    base_prefix = base_url.rstrip("/")
+    resolved = []
+    changed_locs = []
+    for loc, default_lastmod, freq, prio in url_tuples:
+        if loc in volatile_locs or not loc.startswith(base_prefix + "/"):
+            resolved.append((loc, default_lastmod, freq, prio))
+            continue
+        rel_path = loc[len(base_prefix) + 1 :].strip("/")
+        html_path = os.path.join(web_dir, rel_path, "index.html") if rel_path else os.path.join(web_dir, "index.html")
+        if not os.path.isfile(html_path):
+            resolved.append((loc, default_lastmod, freq, prio))
+            continue
+        try:
+            with open(html_path, "r", encoding="utf-8") as f:
+                raw_html = f.read()
+            norm_html = DATE_STAMP_RE.sub("", raw_html)
+            content_hash = hashlib.sha256(norm_html.encode("utf-8")).hexdigest()[:12]
+        except Exception:
+            resolved.append((loc, default_lastmod, freq, prio))
+            continue
+
+        prev_entry = prev_manifest.get(loc)
+        if (
+            isinstance(prev_entry, list)
+            and len(prev_entry) == 2
+            and prev_entry[0] == content_hash
+            and isinstance(prev_entry[1], str)
+            and len(prev_entry[1]) == 10
+        ):
+            stable_lastmod = prev_entry[1]
+        else:
+            stable_lastmod = default_lastmod or today_str
+            changed_locs.append(loc)
+        next_manifest[loc] = [content_hash, stable_lastmod]
+        resolved.append((loc, stable_lastmod, freq, prio))
+    return resolved, changed_locs
+
+
 def write_robots_and_sitemap(web_dir, base_url, core_extra_urls, longtail_tool_urls, today_str):
     ai_bots = [
         "OAI-SearchBot",
@@ -2188,18 +2243,38 @@ Sitemap: {base_url}/sitemap.xml
 """
     write_if_changed(os.path.join(web_dir, "robots.txt"), robots)
 
-    core_urls = [
+    volatile_locs = {
+        f"{base_url}/",
+        f"{base_url}/news/",
+        f"{base_url}/moyu/",
+        f"{base_url}/daily/",
+        f"{base_url}/daily/{today_str}/",
+    }
+    prev_manifest = _load_sitemap_manifest(web_dir)
+    next_manifest = {}
+
+    raw_core_urls = [
         (f"{base_url}/", today_str, "daily", "1.0"),
         (f"{base_url}/news/", today_str, "hourly", "0.9"),
         (f"{base_url}/moyu/", today_str, "hourly", "0.9"),
     ] + core_extra_urls
 
+    core_urls, _ = _resolve_stable_lastmods(
+        web_dir, base_url, raw_core_urls, prev_manifest, next_manifest, today_str, volatile_locs
+    )
+    tool_urls, _ = _resolve_stable_lastmods(
+        web_dir, base_url, longtail_tool_urls, prev_manifest, next_manifest, today_str, volatile_locs
+    )
+
+    write_json_if_changed(os.path.join(web_dir, "data", "sitemap-manifest.json"), next_manifest)
+
     core_xml, core_locs = _render_urlset_xml(core_urls)
     write_if_changed(os.path.join(web_dir, "sitemap-core.xml"), core_xml)
 
-    lt_xml, lt_locs = _render_urlset_xml(longtail_tool_urls)
+    lt_xml, lt_locs = _render_urlset_xml(tool_urls)
     write_if_changed(os.path.join(web_dir, "sitemap-tools.xml"), lt_xml)
 
+    tools_index_lastmod = max((u[1] for u in tool_urls if u[1]), default=today_str)
     sitemap_index = f"""<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <sitemap>
@@ -2208,7 +2283,7 @@ Sitemap: {base_url}/sitemap.xml
   </sitemap>
   <sitemap>
     <loc>{esc(base_url)}/sitemap-tools.xml</loc>
-    <lastmod>{esc(today_str)}</lastmod>
+    <lastmod>{esc(tools_index_lastmod)}</lastmod>
   </sitemap>
 </sitemapindex>
 """
