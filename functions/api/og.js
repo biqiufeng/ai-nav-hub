@@ -167,10 +167,12 @@ export async function onRequestGet(context) {
   const { request, env } = context;
   const reqUrl = new URL(request.url);
   const originBase = `${reqUrl.protocol}//${reqUrl.host}`;
-  const cache = caches.default;
+  const cache = globalThis.caches?.default;
   const cacheKey = new Request(reqUrl.toString(), { method: "GET" });
-  const cached = await cache.match(cacheKey);
-  if (cached) return cached;
+  if (cache) {
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached;
+  }
 
   const type = (reqUrl.searchParams.get("type") || "tool").trim().toLowerCase();
   let svg = "";
@@ -199,7 +201,22 @@ export async function onRequestGet(context) {
             `${SITE_CONFIG.tagline}，提供 AI 工具、每日一手早报与 14 平台热榜。`,
         };
       const peers = (index.byCategory.get(item.category) || []).filter((p) => p.id !== item.id);
-      const alts = [...peers.filter((p) => isDomestic(p)).slice(0, 3), ...peers.slice(0, 2)].slice(0, 4);
+      const seenAltIds = new Set();
+      const alts = [];
+      for (const p of peers) {
+        if (isDomestic(p) && !seenAltIds.has(p.id)) {
+          seenAltIds.add(p.id);
+          alts.push(p);
+          if (alts.length >= 3) break;
+        }
+      }
+      for (const p of peers) {
+        if (!seenAltIds.has(p.id)) {
+          seenAltIds.add(p.id);
+          alts.push(p);
+          if (alts.length >= 4) break;
+        }
+      }
       svg = buildToolCardSvg(item, alts, index.items.length, originBase);
     }
   } catch {
@@ -214,6 +231,12 @@ export async function onRequestGet(context) {
       "Cache-Control": "public, max-age=86400, s-maxage=2592000, stale-while-revalidate=86400",
     },
   });
-  context.waitUntil(cache.put(cacheKey, out.clone()));
+  if (cache) {
+    if (typeof context.waitUntil === "function") {
+      context.waitUntil(cache.put(cacheKey, out.clone()));
+    } else {
+      await cache.put(cacheKey, out.clone());
+    }
+  }
   return out;
 }

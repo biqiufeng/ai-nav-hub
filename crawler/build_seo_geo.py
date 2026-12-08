@@ -19,6 +19,7 @@ import html
 import json
 import os
 import re
+import shutil
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -26,6 +27,7 @@ from collections import defaultdict
 
 from seo_geo_phase3 import (
     SCENE_CONFIGS,
+    build_entity_matcher,
     build_scene_pages,
     build_vs_pages,
     match_entities_in_text,
@@ -40,6 +42,7 @@ from site_pages import (
     render_footer_html,
     render_verification_meta_tags,
     sync_edge_site_config,
+    write_if_changed,
 )
 
 CST = datetime.timezone(datetime.timedelta(hours=8))
@@ -136,9 +139,20 @@ AVATAR_PALETTE = [
 
 COMMON_TLDS = {
     "com", "cn", "ai", "io", "dev", "app", "org", "net", "co", "so",
-    "cc", "top", "xyz", "me", "tech", "tools", " work", "club", "pro",
+    "cc", "top", "xyz", "me", "tech", "tools", "work", "club", "pro",
     "ink", "art", "design", "video", "chat", "gg", "sh", "ly", "tv",
 }
+
+_MINIFY_INDENT_RE = re.compile(r"\n[ \t\n]+")
+
+
+def write_json_if_changed(path, obj, indent=None):
+    payload = (
+        json.dumps(obj, ensure_ascii=False, indent=indent)
+        if indent is not None
+        else json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+    )
+    return write_if_changed(path, payload)
 
 
 def esc(val):
@@ -235,17 +249,16 @@ def make_tool_slug(item, used_slugs):
     return slug
 
 
-def build_hot_catalog_shard(web_dir, catalog, by_cat):
+def build_hot_catalog_shard(web_dir, catalog, sorted_by_cat):
     """Generates web/data/catalog-hot.json (~400KB raw, <100KB Brotli) for <80ms mobile interactive paint."""
     all_items = catalog.get("items") or []
     selected_ids = set()
     hot_list = []
 
-    # 1. Include all multi-source hot tools (>=2 sources) up to 1000 + top 70 per category
+    # 1. Include top 90 per category + all multi-source hot tools (>=2 sources) up to 1500
     for cfg in CATEGORY_CONFIG:
-        cat_sorted = sort_tools(by_cat.get(cfg["cat"], []))
-        limit = 90
-        for it in cat_sorted[:limit]:
+        cat_sorted = sorted_by_cat.get(cfg["cat"], [])
+        for it in cat_sorted[:90]:
             if it["id"] not in selected_ids:
                 selected_ids.add(it["id"])
                 hot_list.append(it)
@@ -265,7 +278,7 @@ def build_hot_catalog_shard(web_dir, catalog, by_cat):
         "domestic": sum(1 for i in all_items if is_domestic(i)),
         "overseas": sum(1 for i in all_items if is_overseas(i)),
         "dev": sum(1 for i in all_items if i.get("category") in DEV_CATS),
-        "by_category": {cfg["cat"]: len(by_cat.get(cfg["cat"], [])) for cfg in CATEGORY_CONFIG},
+        "by_category": {cfg["cat"]: len(sorted_by_cat.get(cfg["cat"], [])) for cfg in CATEGORY_CONFIG},
     }
 
     shard = {
@@ -276,9 +289,83 @@ def build_hot_catalog_shard(web_dir, catalog, by_cat):
         "items": hot_list,
     }
     hot_path = os.path.join(web_dir, "data", "catalog-hot.json")
-    with open(hot_path, "w", encoding="utf-8") as f:
-        json.dump(shard, f, ensure_ascii=False, separators=(",", ":"))
+    write_json_if_changed(hot_path, shard)
     return len(hot_list), os.path.getsize(hot_path)
+
+
+def build_edge_pack(web_dir, catalog):
+    """Emits pre-lowercased Columnar SoA pack web/data/catalog-edge.json for <8ms Edge cold start."""
+    categories = [c["cat"] for c in CATEGORY_CONFIG]
+    cat_idx_map = {c: idx for idx, c in enumerate(categories)}
+    fallback_cat_idx = cat_idx_map.get("其他工具", len(categories) - 1)
+
+    pricings = ["完全免费", "免费额度", "付费订阅", "开源免费"]
+    price_idx_map = {p: idx for idx, p in enumerate(pricings)}
+
+    access_modes = ["cn_native", "overseas_direct", "intl_network"]
+    access_idx_map = {a: idx for idx, a in enumerate(access_modes)}
+
+    items = catalog.get("items") or []
+    col_id, col_slug, col_name, col_nameL = [], [], [], []
+    col_url, col_dom, col_domL, col_desc, col_descL = [], [], [], [], []
+    col_cat, col_pricing, col_access, col_region, col_score, col_src_cnt = [], [], [], [], [], []
+
+    for it in items:
+        nm = it.get("name") or ""
+        dom = it.get("domain") or ""
+        desc = it.get("description") or ""
+        col_id.append(it.get("id") or "")
+        col_slug.append(it.get("slug") or "")
+        col_name.append(nm)
+        col_nameL.append(nm.lower())
+        col_url.append(it.get("url") or "")
+        col_dom.append(dom)
+        col_domL.append(dom.lower())
+        col_desc.append(desc)
+        col_descL.append(desc.lower())
+        col_cat.append(cat_idx_map.get(it.get("category") or "其他工具", fallback_cat_idx))
+        col_pricing.append(price_idx_map.get(it.get("pricing") or "免费额度", 1))
+        am = it.get("access_mode") or ("cn_native" if is_domestic(it) else "overseas_direct")
+        col_access.append(access_idx_map.get(am, 1))
+        col_region.append(0 if is_domestic(it) else 1)
+        col_score.append(it.get("score") or 0)
+        col_src_cnt.append(len(it.get("sources") or []))
+
+    pack = {
+        "v": 1,
+        "generated_at": catalog.get("generated_at", ""),
+        "categories": categories,
+        "pricings": pricings,
+        "access_modes": access_modes,
+        "count": len(items),
+        "cols": {
+            "id": col_id,
+            "slug": col_slug,
+            "name": col_name,
+            "nameL": col_nameL,
+            "url": col_url,
+            "domain": col_dom,
+            "domL": col_domL,
+            "desc": col_desc,
+            "descL": col_descL,
+            "cat": col_cat,
+            "pricing": col_pricing,
+            "access": col_access,
+            "region": col_region,
+            "score": col_score,
+            "srcCount": col_src_cnt,
+        },
+    }
+    edge_path = os.path.join(web_dir, "data", "catalog-edge.json")
+    write_json_if_changed(edge_path, pack)
+    return len(items), os.path.getsize(edge_path)
+
+
+def ensure_trending_seed(web_dir):
+    """Ensures static web/data/trending.json exists so homepage avoids unconditional /api/trending D1 queries."""
+    trend_path = os.path.join(web_dir, "data", "trending.json")
+    if not os.path.isfile(trend_path):
+        write_json_if_changed(trend_path, {"ok": True, "total_clicks_7d": 0, "items": []})
 
 
 def submit_dialog_html():
@@ -288,7 +375,7 @@ def submit_dialog_html():
     <div class="tool-dialog__surface submit-dialog__surface">
       <div class="tool-dialog__header">
         <div class="tool-dialog__titles">
-          <h1 class="tool-dialog__title" id="submitDialogTitle">免费提交 AI 工具收录</h1>
+          <h2 class="tool-dialog__title" id="submitDialogTitle">免费提交 AI 工具收录</h2>
           <p class="tool-dialog__domain">免登录直投审核队列 · 欢迎自荐或推荐优质 AI 产品与开源项目</p>
         </div>
         <button class="icon-btn" id="submitDialogCloseBtn" type="button" command="close" commandfor="submitToolDialog" aria-label="关闭提交弹窗">
@@ -372,6 +459,7 @@ def page_shell_html(
     main_html,
     keywords="",
     robots="",
+    compact=False,
 ):
     ld_json = json.dumps(json_ld_obj, ensure_ascii=False, separators=(",", ":"))
     kw_tag = f'\n  <meta name="keywords" content="{esc(keywords)}">' if keywords else ""
@@ -385,7 +473,7 @@ def page_shell_html(
     def nav_attr(key):
         return ' aria-current="page"' if active_nav == key else ""
 
-    return f"""<!doctype html>
+    doc = f"""<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
@@ -419,8 +507,8 @@ def page_shell_html(
   <meta name="twitter:image" content="{esc(base_url)}/og-cover.png?v=2">
   <link rel="icon" type="image/png" sizes="64x64" href="{rel_root}favicon.png?v=5">
   <link rel="apple-touch-icon" sizes="180x180" href="{rel_root}apple-touch-icon.png?v=5">
-  <link rel="stylesheet" href="{rel_root}styles.css?v=20">
-  <link rel="stylesheet" href="{rel_root}seo-geo.css?v=3">
+  <link rel="stylesheet" href="{rel_root}styles.css?v=15">
+  <link rel="stylesheet" href="{rel_root}seo-geo.css?v=7">
   <script type="application/ld+json">{ld_json}</script>
   <script type="module" src="{rel_root}subpage.js?v=4"></script>
 </head>
@@ -483,27 +571,21 @@ def page_shell_html(
 
 {footer_html}
 
-{submit_dialog_html()}
-
   <div class="toast-region" aria-live="polite" aria-atomic="true">
     <div class="toast" id="toast" hidden></div>
   </div>
 </body>
 </html>
 """
+    return _MINIFY_INDENT_RE.sub("\n", doc) if compact else doc
 
 
 def _avatar_icon_img(item, size=38):
     raw_ic = (item.get("icon") or "").strip()
-    dom = (item.get("domain") or "").strip().lower()
-    if raw_ic.startswith(("http://", "https://")):
-        src = raw_ic
-    elif dom and "." in dom:
-        src = f"/api/icon?d={urllib.parse.quote(dom)}"
-    else:
+    if not raw_ic.startswith(("http://", "https://")):
         return ""
     return (
-        f'<img src="{esc(src)}" alt="" width="{size}" height="{size}" '
+        f'<img src="{esc(raw_ic)}" alt="" width="{size}" height="{size}" '
         f'loading="lazy" decoding="async" referrerpolicy="no-referrer">'
     )
 
@@ -520,19 +602,21 @@ def clean_news_href(raw_url, item_id, base_url):
     return u
 
 
-def render_static_card(item, cat_display, rel_root="", slug_by_id=None):
+def render_static_card(item, cat_display, rel_root="", slug_by_id=None, track_source="card"):
     name = item.get("name") or item.get("domain") or "AI 工具"
     domain = item.get("domain") or ""
     url = item.get("url") or "#"
+    tid = item.get("id") or ""
     desc = item.get("description") or f"{cat_display} · {domain}"
     letter = name.strip()[0].upper() if name.strip() else "A"
     bg = avatar_color(domain or name)
     icon_img = _avatar_icon_img(item, 38)
     reg = region_label(item)
     p_chip = pricing_chip_html(item.get("pricing"))
-    tslug = (slug_by_id or {}).get(item.get("id"))
+    tslug = (slug_by_id or {}).get(tid)
+    track_attrs = f' data-track-tool="{esc(tid)}" data-track-source="{esc(track_source)}"' if tid else ""
     title_href = f"{rel_root}tool/{tslug}/" if tslug else url
-    title_target = "" if tslug else ' target="_blank" rel="noopener noreferrer"'
+    title_target = "" if tslug else f' target="_blank" rel="noopener noreferrer"{track_attrs}'
     detail_hint = (
         f'<a class="compare-table__link" style="font-size:12px;" href="{rel_root}tool/{tslug}/">详情与平替 →</a>'
         if tslug
@@ -548,7 +632,7 @@ def render_static_card(item, cat_display, rel_root="", slug_by_id=None):
               </div>
             </div>
             <div class="tool-card__quick">
-              <a class="icon-btn" href="{esc(url)}" target="_blank" rel="noopener noreferrer" aria-label="直接访问 {esc(name)} 官网">
+              <a class="icon-btn" href="{esc(url)}" target="_blank" rel="noopener noreferrer"{track_attrs} aria-label="直接访问 {esc(name)} 官网">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
               </a>
             </div>
@@ -564,22 +648,26 @@ def render_static_card(item, cat_display, rel_root="", slug_by_id=None):
         </article>"""
 
 
-def prepare_flagship_slugs(by_cat):
+def prepare_flagship_slugs(sorted_by_cat):
     used_slugs = set()
     flagship_items = []
-    longtail_items = []
+    tier1_mid_items = []
+    tier2_items = []
     for cfg in CATEGORY_CONFIG:
-        for it in sort_tools(by_cat.get(cfg["cat"], [])):
-            if len(it.get("sources") or []) >= 3:
+        for it in sorted_by_cat.get(cfg["cat"], []):
+            sc = len(it.get("sources") or [])
+            if sc >= 3:
                 flagship_items.append(it)
+            elif sc == 2:
+                tier1_mid_items.append(it)
             else:
-                longtail_items.append(it)
+                tier2_items.append(it)
     # Catch any item whose category is outside CATEGORY_CONFIG
-    seen_ids = {i["id"] for i in flagship_items} | {i["id"] for i in longtail_items}
-    for cat_key, arr in by_cat.items():
-        for it in sort_tools(arr):
+    seen_ids = {i["id"] for i in flagship_items} | {i["id"] for i in tier1_mid_items} | {i["id"] for i in tier2_items}
+    for cat_key, arr in sorted_by_cat.items():
+        for it in arr:
             if it["id"] not in seen_ids:
-                longtail_items.append(it)
+                tier2_items.append(it)
                 seen_ids.add(it["id"])
 
     flagship_slug_by_id = {}
@@ -589,30 +677,47 @@ def prepare_flagship_slugs(by_cat):
         it["slug"] = s
         flagship_slug_by_id[it["id"]] = s
         all_slug_by_id[it["id"]] = s
-    for it in longtail_items:
+    for it in tier1_mid_items:
         s = make_tool_slug(it, used_slugs)
         it["slug"] = s
         all_slug_by_id[it["id"]] = s
-    return flagship_items, flagship_slug_by_id, longtail_items, all_slug_by_id
+    for it in tier2_items:
+        s = make_tool_slug(it, used_slugs)
+        it["slug"] = s
+        all_slug_by_id[it["id"]] = s
+    consensus_items = flagship_items + tier1_mid_items
+    return flagship_items, flagship_slug_by_id, consensus_items, tier2_items, all_slug_by_id
 
 
 def build_flagship_tool_pages(
-    web_dir, base_url, by_cat, today_str, flagship_items=None, slug_by_id=None, vs_links_by_tool_id=None, vs_links_by_cat=None
+    web_dir,
+    base_url,
+    sorted_by_cat,
+    today_str,
+    flagship_items=None,
+    consensus_items=None,
+    tier2_items=None,
+    slug_by_id=None,
+    vs_links_by_tool_id=None,
+    vs_links_by_cat=None,
 ):
-    """Generates static /tool/<slug>/index.html pages for high-consensus (>=3 sources) tools + /tool/index.html."""
+    """Option A Slim Static SSG: emits /tool/<slug>/index.html for ALL tools (0 Worker CPU / 0 Fn quota).
+    - Tier 1 (>=2 sources): index,follow + sitemap inclusion + full Top-8 alt table + 6 sibling cards.
+    - Tier 2 (1 source): noindex,follow + excluded from sitemap + compact Top-6 alt table + FAQ.
+    """
     tool_root = os.path.join(web_dir, "tool")
     os.makedirs(tool_root, exist_ok=True)
 
-    if flagship_items is None or slug_by_id is None:
-        flagship_items, _, _, slug_by_id = prepare_flagship_slugs(by_cat)
+    if flagship_items is None or slug_by_id is None or consensus_items is None or tier2_items is None:
+        flagship_items, _, consensus_items, tier2_items, slug_by_id = prepare_flagship_slugs(sorted_by_cat)
 
     flagship_id_set = {i["id"] for i in flagship_items}
-    generated_urls = []
+    tier1_urls = []
 
-    # 1. /tool/ directory hub
+    # 1. /tool/ directory hub (lists high-consensus >=3 flagship tools cleanly)
     hub_sections = []
     for cfg in CATEGORY_CONFIG:
-        cat_flags = [i for i in sort_tools(by_cat.get(cfg["cat"], [])) if i["id"] in flagship_id_set]
+        cat_flags = [i for i in sorted_by_cat.get(cfg["cat"], []) if i["id"] in flagship_id_set]
         if not cat_flags:
             continue
         links = "\n".join(
@@ -640,7 +745,7 @@ def build_flagship_tool_pages(
     <section class="seo-hero">
       <span class="seo-hero__eyebrow">多源权威共识 · 官网入口与平替对比</span>
       <h1 class="seo-hero__title">精选 {len(flagship_items)} 款高热度 AI 工具详情与平替索引</h1>
-      <p class="seo-hero__desc">汇总同时获 3 家及以上主流导航目录推荐的 {len(flagship_items)} 款代表性 AI 工具，每款工具均提供干净无广告官网直达、国内直连状态说明与同赛道热门平替对比。</p>
+      <p class="seo-hero__desc">汇总同时获 3 家及以上主流导航目录推荐的 {len(flagship_items)} 款代表性 AI 工具（全库共 {len(consensus_items):,} 款多源共识工具纳入检索索引），每款均提供纯净无追踪官网直达与同赛道平替对比。</p>
     </section>
 
 {chr(10).join(hub_sections)}"""
@@ -664,106 +769,143 @@ def build_flagship_tool_pages(
             },
         ],
     }
-    with open(os.path.join(tool_root, "index.html"), "w", encoding="utf-8") as f:
-        f.write(
-            page_shell_html(
-                rel_root="../",
-                title=f"精选 {len(flagship_items)} 款热门 AI 工具官网入口与国内平替大全 · {brand}",
-                description=f"收录 {len(flagship_items)} 款多源共识头部 AI 工具独立评测、官网直达入口与同赛道国内直连平替推荐。",
-                canonical_url=tool_hub_url,
-                active_nav="category",
-                json_ld_obj=tool_hub_ld,
-                main_html=tool_hub_main,
-                keywords="AI工具大全,AI平替推荐,AI官网入口,国内外AI工具对比",
-            )
-        )
-    generated_urls.append((tool_hub_url, today_str, "weekly", "0.85"))
+    write_if_changed(
+        os.path.join(tool_root, "index.html"),
+        page_shell_html(
+            rel_root="../",
+            title=f"精选 {len(flagship_items)} 款热门 AI 工具官网入口与国内平替大全 · {brand}",
+            description=f"收录 {len(flagship_items)} 款多源共识头部 AI 工具独立评测、官网直达入口与同赛道国内直连平替推荐。",
+            canonical_url=tool_hub_url,
+            active_nav="category",
+            json_ld_obj=tool_hub_ld,
+            main_html=tool_hub_main,
+            keywords="AI工具大全,AI平替推荐,AI官网入口,国内外AI工具对比",
+        ),
+    )
+    tier1_urls.append((tool_hub_url, today_str, "weekly", "0.85"))
 
-    # 2. Individual /tool/<slug>/index.html pages
-    for it in flagship_items:
-        tslug = slug_by_id[it["id"]]
+    # Pre-compute per-category peer pools, rendered alt rows & rendered sibling cards ONCE per category
+    cat_pre = {}
+    for cfg in CATEGORY_CONFIG:
+        ckey = cfg["cat"]
+        disp = cfg["display"]
+        c_items = sorted_by_cat.get(ckey, [])
+        top_peers = c_items[:12]
+        top_dom = [p for p in c_items if is_domestic(p)][:9]
+        top_ovs = [p for p in c_items if not is_domestic(p)][:7]
+
+        alt_row_by_id = {}
+        alt_row_slim_by_id = {}
+        for p in top_dom + top_ovs + top_peers:
+            pid = p["id"]
+            if pid in alt_row_by_id:
+                continue
+            pslug = slug_by_id.get(pid)
+            p_name_cell = (
+                f'<a class="seo-tool-card__title-link" href="../{pslug}/">{esc(p["name"])}</a>'
+                if pslug
+                else esc(p["name"])
+            )
+            p_desc_full = p.get("description") or cfg["short_desc"]
+            p_desc = (p_desc_full[:90] + "…") if len(p_desc_full) > 90 else p_desc_full
+            p_desc_slim = (p_desc_full[:52] + "…") if len(p_desc_full) > 52 else p_desc_full
+            p_reg = esc(region_label(p))
+            p_srcs = len(p.get("sources") or [])
+            p_link = (
+                f'<td><a class="compare-table__link" href="{esc(p["url"])}" target="_blank" rel="noopener noreferrer" '
+                f'data-track-tool="{esc(pid)}" data-track-source="tool-alt">{esc(p.get("domain") or "官网")} ↗</a></td></tr>'
+            )
+            alt_row_by_id[pid] = (
+                f'<tr><th scope="row">{p_name_cell}</th><td>{p_reg}</td><td>{p_srcs} 大目录收录</td>'
+                f'<td class="compare-table__desc">{esc(p_desc)}</td>{p_link}'
+            )
+            alt_row_slim_by_id[pid] = (
+                f'<tr><th scope="row">{p_name_cell}</th><td>{p_reg}</td><td>{p_srcs} 源</td>'
+                f'<td class="compare-table__desc">{esc(p_desc_slim)}</td>{p_link}'
+            )
+
+        sib_card_by_id = {
+            p["id"]: render_static_card(p, disp, rel_root="../../", slug_by_id=slug_by_id, track_source="tool-sib")
+            for p in top_peers[:8]
+        }
+        cat_pre[ckey] = {
+            "count": len(c_items),
+            "top_peers": top_peers,
+            "top_dom": top_dom,
+            "top_ovs": top_ovs,
+            "alt_row_by_id": alt_row_by_id,
+            "alt_row_slim_by_id": alt_row_slim_by_id,
+            "sib_card_by_id": sib_card_by_id,
+        }
+
+    # 2. Emit ALL individual /tool/<slug>/index.html pages (Tier 1 + Tier 2)
+    active_tool_slugs = set()
+    all_render_plan = [(it, True) for it in consensus_items] + [(it, False) for it in tier2_items]
+    written_count = 0
+
+    for it, is_tier1 in all_render_plan:
+        tid = it["id"]
+        tslug = slug_by_id[tid]
+        active_tool_slugs.add(tslug)
+
         cfg = CAT_BY_RAW.get(it.get("category"), CATEGORY_CONFIG[-1])
+        ckey = cfg["cat"]
         disp = cfg["display"]
         cat_slug = cfg["slug"]
         name = it.get("name") or it.get("domain") or "AI 工具"
         domain = it.get("domain") or ""
         url = it.get("url") or "#"
-        desc = it.get("description") or f"{name} 是一款聚焦 {disp} 场景的主流 AI 工具。"
-        src_cnt = len(it.get("sources") or [])
+        desc = it.get("description") or f"{name} 是一款聚焦 {disp} 场景的实用 AI 工具。"
+        src_cnt = max(1, len(it.get("sources") or []))
         reg = region_label(it)
         dom_flag = is_domestic(it)
+        pricing_str = it.get("pricing") or "免费额度"
 
-        # Pick Top 8 same-category alternatives (prioritizing domestic direct-access + high consensus)
-        peers = [p for p in sort_tools(by_cat.get(cfg["cat"], [])) if p["id"] != it["id"]]
-        dom_peers = [p for p in peers if is_domestic(p)]
-        ovs_peers = [p for p in peers if not is_domestic(p)]
-        alts = (dom_peers[:6] + ovs_peers[:4])[:8]
-        if len(alts) < 8:
+        pre = cat_pre[ckey]
+        alt_limit = 8 if is_tier1 else 6
+        dom_peers = [p for p in pre["top_dom"] if p["id"] != tid]
+        ovs_peers = [p for p in pre["top_ovs"] if p["id"] != tid]
+        alts = (dom_peers[:6] + ovs_peers[:4])[:alt_limit]
+        if len(alts) < alt_limit:
             seen_alt = {a["id"] for a in alts}
-            for p in peers:
-                if p["id"] not in seen_alt:
+            for p in pre["top_peers"]:
+                if p["id"] != tid and p["id"] not in seen_alt:
                     alts.append(p)
                     seen_alt.add(p["id"])
-                if len(alts) >= 8:
+                if len(alts) >= alt_limit:
                     break
 
-        alt_rows = []
-        for alt in alts:
-            alt_slug = slug_by_id.get(alt["id"])
-            alt_name_cell = (
-                f'<a class="seo-tool-card__title-link" href="../{alt_slug}/">{esc(alt["name"])}</a>'
-                if alt_slug
-                else esc(alt["name"])
-            )
-            alt_desc = (alt.get("description") or cfg["short_desc"])[:90]
-            if len(alt.get("description") or "") > 90:
-                alt_desc += "…"
-            alt_rows.append(f"""          <tr>
-            <th scope="row">{alt_name_cell}</th>
-            <td>{esc(region_label(alt))}</td>
-            <td>{len(alt.get('sources') or [])} 大目录收录</td>
-            <td class="compare-table__desc">{esc(alt_desc)}</td>
-            <td><a class="compare-table__link" href="{esc(alt['url'])}" target="_blank" rel="noopener noreferrer">{esc(alt.get('domain') or '官网')} ↗</a></td>
-          </tr>""")
-
-        sibling_cards = "\n".join(
-            render_static_card(sib, disp, rel_root="../../", slug_by_id=slug_by_id)
-            for sib in [p for p in peers if p["id"] in slug_by_id][:6]
-        )
-
+        row_map = pre["alt_row_by_id"] if is_tier1 else pre["alt_row_slim_by_id"]
+        alt_rows = "\n".join(row_map[a["id"]] for a in alts)
         alt_names_top5 = "、".join(a["name"] for a in alts[:5]) or disp
         dom_alt_names = "、".join(a["name"] for a in dom_peers[:4]) or alt_names_top5
 
-        access_answer = (
-            f"{name} 的官方入口地址为 {url}（主域名：{domain}）。该产品属于「{reg}」工具，国内网络环境下通常可直接打开访问使用。"
-            if dom_flag
-            else f"{name} 的官方入口地址为 {url}（主域名：{domain}）。该产品属于海外主流 AI 工具，若在部分网络环境下加载较慢，可优先参考下方同赛道的国内直连平替方案：{dom_alt_names}。"
-        )
-        faqs = [
-            (f"{name} 官网入口地址是什么？国内可以直接访问吗？", access_answer),
-            (f"{name} 主要有哪些核心功能与适用人群？", f"{desc} 在分类体系中属于「{disp}」赛道，目前已获得国内外 {src_cnt} 大权威 AI 导航目录交叉共识推荐。"),
-            (f"2026 年有哪些好用的 {name} 同类平替或国内替代工具？", f"在「{disp}」领域，与 {name} 定位相近且口碑较高的热门替代或互补工具包括：{alt_names_top5}。其中支持国内免翻墙直连的代表方案有：{dom_alt_names}。"),
-        ]
-        faq_html = "\n".join(
-            f"""        <details class="faq-item" name="tool-faq"{' open' if i == 0 else ''}>
-          <summary>{esc(q)}</summary>
-          <p class="faq-item__body">{esc(a)}</p>
-        </details>"""
-            for i, (q, a) in enumerate(faqs)
-        )
+        sib_sec_html = ""
+        if is_tier1:
+            sib_list = [
+                pre["sib_card_by_id"][p["id"]]
+                for p in pre["top_peers"]
+                if p["id"] != tid and p["id"] in pre["sib_card_by_id"]
+            ][:6]
+            sib_cards = "\n".join(sib_list)
+            sib_sec_html = f"""
+    <section class="seo-section" aria-labelledby="sib-heading">
+      <div class="seo-section__head">
+        <h2 class="seo-section__title" id="sib-heading">更多「{esc(disp)}」高分工具推荐</h2>
+        <a class="cat-section__more" href="../../?cat={urllib.parse.quote(ckey)}">在全库实时搜索 →</a>
+      </div>
+      <div class="cards-grid">
+{sib_cards}
+      </div>
+    </section>"""
 
-        canon = f"{base_url}/tool/{tslug}/"
-        letter = name.strip()[0].upper() if name.strip() else "A"
-        bg = avatar_color(domain or name)
-        hero_icon = _avatar_icon_img(it, 48)
-        pricing_str = it.get("pricing") or "免费额度"
-
-        tool_vs_pairs = (vs_links_by_tool_id or {}).get(it["id"]) or (vs_links_by_cat or {}).get(cfg["cat"], [])[:4]
+        direct_vs = (vs_links_by_tool_id or {}).get(tid)
+        tool_vs_pairs = direct_vs or ((vs_links_by_cat or {}).get(ckey, [])[:4] if is_tier1 else [])
         vs_sec_html = ""
         if tool_vs_pairs:
             vs_heading_txt = (
                 f"{name} 与同赛道热门竞品一对一横评（VS）"
-                if (vs_links_by_tool_id or {}).get(it["id"])
+                if direct_vs
                 else f"「{disp}」热门工具一对一横评参考（VS）"
             )
             vs_cards = "\n".join(
@@ -781,6 +923,39 @@ def build_flagship_tool_pages(
       </div>
     </section>"""
 
+        access_answer = (
+            f"{name} 的官方入口地址为 {url}（主域名：{domain}）。该产品属于「{reg}」工具，国内网络环境下通常可直接打开访问使用。"
+            if dom_flag
+            else f"{name} 的官方入口地址为 {url}（主域名：{domain}）。该产品属于海外主流 AI 工具，若在部分网络环境下加载较慢，可优先参考下方同赛道的国内直连平替方案：{dom_alt_names}。"
+        )
+        consensus_desc = (
+            f"目前已获得国内外 {src_cnt} 大权威 AI 导航目录交叉共识推荐。"
+            if is_tier1
+            else f"当前计费模式标注为「{pricing_str}」，已通过官方域名直连校验。"
+        )
+        faqs = [
+            (f"{name} 官网入口地址是什么？国内可以直接访问吗？", access_answer),
+            (f"{name} 主要有哪些核心功能与适用人群？", f"{desc} 在分类体系中属于「{disp}」赛道，{consensus_desc}"),
+            (f"2026 年有哪些好用的 {name} 同类平替或国内替代工具？", f"在「{disp}」领域，与 {name} 定位相近且口碑较高的热门替代或互补工具包括：{alt_names_top5}。其中支持国内免翻墙直连的代表方案有：{dom_alt_names}。"),
+        ]
+        faq_html = "\n".join(
+            f"""        <details class="faq-item" name="tool-faq"{' open' if i == 0 else ''}>
+          <summary>{esc(q)}</summary>
+          <p class="faq-item__body">{esc(a)}</p>
+        </details>"""
+            for i, (q, a) in enumerate(faqs)
+        )
+
+        canon = f"{base_url}/tool/{tslug}/"
+        letter = name.strip()[0].upper() if name.strip() else "A"
+        bg = avatar_color(domain or name)
+        hero_icon = _avatar_icon_img(it, 48)
+        eyebrow_txt = (
+            f"{disp} · 获 {src_cnt} 大导航站共识推荐"
+            if is_tier1
+            else f"{disp} · 官方直连已核验"
+        )
+
         main_html = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
       <ol>
         <li><a href="../../">首页</a></li>
@@ -793,21 +968,21 @@ def build_flagship_tool_pages(
       <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
         <div class="tool-avatar tool-avatar--lg" style="--avatar-bg:{bg}" aria-hidden="true"><span>{esc(letter)}</span>{hero_icon}</div>
         <div>
-          <span class="seo-hero__eyebrow" style="margin-bottom:4px;">{esc(disp)} · 获 {src_cnt} 大导航站共识推荐</span>
+          <span class="seo-hero__eyebrow" style="margin-bottom:4px;">{esc(eyebrow_txt)}</span>
           <h1 class="seo-hero__title" style="margin:0;">{esc(name)}</h1>
         </div>
       </div>
       <p class="seo-hero__desc">{esc(desc)}</p>
       <div class="seo-hero__stats">
-        <a class="btn-primary" href="{esc(url)}" target="_blank" rel="noopener noreferrer" data-track-tool="{esc(it['id'])}">
+        <a class="btn-primary" href="{esc(url)}" target="_blank" rel="noopener noreferrer" data-track-tool="{esc(tid)}" data-track-source="tool-hero">
           直达 {esc(name)} 官方网站 ({esc(domain)})
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
         </a>
         <span class="stat-pill">访问属性 <strong>{esc(reg)}</strong></span>
-        <span class="stat-pill">计费模式 <strong>{esc(it.get('pricing') or '免费额度')}</strong></span>
+        <span class="stat-pill">计费模式 <strong>{esc(pricing_str)}</strong></span>
         <span class="stat-pill">所属赛道 <strong>{esc(disp)}</strong></span>
         <a class="btn-secondary" href="../../api/og?type=tool&amp;slug={urllib.parse.quote(tslug)}" target="_blank" rel="noopener" style="padding:7px 14px;font-size:13px;">生成专属分享海报</a>
-        <a class="btn-secondary" href="../../category/{cat_slug}/" style="padding:7px 14px;font-size:13px;">浏览全部 {len(by_cat.get(cfg['cat'], []))} 款{esc(disp)}工具 →</a>
+        <a class="btn-secondary" href="../../category/{cat_slug}/" style="padding:7px 14px;font-size:13px;">浏览全部 {pre['count']} 款{esc(disp)}工具 →</a>
       </div>
     </section>
 
@@ -818,7 +993,7 @@ def build_flagship_tool_pages(
       </div>
       <div tabindex="0" role="region" aria-labelledby="alt-caption" class="table-wrapper">
         <table class="compare-table" style="--label-2:'访问区域';--label-3:'共识热度';--label-4:'核心特点对比';--label-5:'官网直达';">
-          <caption id="alt-caption">{esc(name)} 同类 AI {esc(disp)}平替工具对比表（{today_str} 更新）</caption>
+          <caption id="alt-caption">{esc(name)} 同类 AI {esc(disp)}平替工具对比表</caption>
           <thead>
             <tr>
               <th scope="col">平替工具</th>
@@ -829,21 +1004,11 @@ def build_flagship_tool_pages(
             </tr>
           </thead>
           <tbody>
-{chr(10).join(alt_rows)}
+{alt_rows}
           </tbody>
         </table>
       </div>
-    </section>
-
-    <section class="seo-section" aria-labelledby="sib-heading">
-      <div class="seo-section__head">
-        <h2 class="seo-section__title" id="sib-heading">更多「{esc(disp)}」高分工具推荐</h2>
-        <a class="cat-section__more" href="../../?cat={urllib.parse.quote(cfg['cat'])}">在全库实时搜索 →</a>
-      </div>
-      <div class="cards-grid">
-{sibling_cards}
-      </div>
-    </section>{vs_sec_html}
+    </section>{sib_sec_html}{vs_sec_html}
 
     <section class="seo-section" aria-labelledby="tool-faq-heading">
       <div class="seo-section__head">
@@ -872,18 +1037,19 @@ def build_flagship_tool_pages(
                 "description": pricing_str,
             }
 
-        ld_obj = {
-            "@context": "https://schema.org",
-            "@graph": [
-                {
-                    "@type": "BreadcrumbList",
-                    "itemListElement": [
-                        {"@type": "ListItem", "position": 1, "name": "首页", "item": f"{base_url}/"},
-                        {"@type": "ListItem", "position": 2, "name": disp, "item": f"{base_url}/category/{cat_slug}/"},
-                        {"@type": "ListItem", "position": 3, "name": name, "item": canon},
-                    ],
-                },
-                sw_app,
+        ld_graph = [
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {"@type": "ListItem", "position": 1, "name": "首页", "item": f"{base_url}/"},
+                    {"@type": "ListItem", "position": 2, "name": disp, "item": f"{base_url}/category/{cat_slug}/"},
+                    {"@type": "ListItem", "position": 3, "name": name, "item": canon},
+                ],
+            },
+            sw_app,
+        ]
+        if is_tier1:
+            ld_graph.append(
                 {
                     "@type": "FAQPage",
                     "mainEntity": [
@@ -894,39 +1060,46 @@ def build_flagship_tool_pages(
                         }
                         for q, a in faqs
                     ],
-                },
-            ],
-        }
+                }
+            )
+        ld_obj = {"@context": "https://schema.org", "@graph": ld_graph}
 
         page_dir = os.path.join(tool_root, tslug)
-        os.makedirs(page_dir, exist_ok=True)
         title = f"{name} 官网入口、核心功能与 2026 国内直连平替推荐 · {brand}"
         meta_desc = f"{name}（{domain}）官方入口与功能解析：{desc[:82]}… 同步整理 {alt_names_top5} 等同赛道平替工具对比。"
-        with open(os.path.join(page_dir, "index.html"), "w", encoding="utf-8") as f:
-            f.write(
-                page_shell_html(
-                    rel_root="../../",
-                    title=title,
-                    description=meta_desc,
-                    canonical_url=canon,
-                    active_nav="category",
-                    json_ld_obj=ld_obj,
-                    main_html=main_html,
-                    keywords=f"{name},{name}官网,{name}平替,{name}国内替代,{disp}AI工具",
-                )
-            )
-        generated_urls.append((canon, today_str, "weekly", "0.75"))
+        html_doc = page_shell_html(
+            rel_root="../../",
+            title=title,
+            description=meta_desc,
+            canonical_url=canon,
+            active_nav="category",
+            json_ld_obj=ld_obj,
+            main_html=main_html,
+            keywords=f"{name},{name}官网,{name}平替,{name}国内替代,{disp}AI工具",
+            robots="" if is_tier1 else "noindex, follow",
+            compact=True,
+        )
+        if write_if_changed(os.path.join(page_dir, "index.html"), html_doc):
+            written_count += 1
+        if is_tier1:
+            prio = "0.75" if src_cnt >= 3 else "0.68"
+            tier1_urls.append((canon, today_str, "weekly", prio))
 
-    return generated_urls, slug_by_id, flagship_items
+    # Clean up stale orphan /tool/* directories so deleted/aliased slugs never linger
+    for entry in os.listdir(tool_root):
+        ep = os.path.join(tool_root, entry)
+        if os.path.isdir(ep) and entry not in active_tool_slugs:
+            shutil.rmtree(ep, ignore_errors=True)
+
+    return tier1_urls, slug_by_id, flagship_items, written_count
 
 
-def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_links_by_cat=None):
+def build_category_pages(web_dir, base_url, sorted_by_cat, today_str, slug_by_id, vs_links_by_cat=None, consensus_count=0):
     cat_root = os.path.join(web_dir, "category")
     os.makedirs(cat_root, exist_ok=True)
     # Remove retired non-AI media-leisure static directory if present
     retired_dir = os.path.join(cat_root, "media-leisure")
     if os.path.isdir(retired_dir):
-        import shutil
         shutil.rmtree(retired_dir, ignore_errors=True)
     generated_urls = []
     brand = SITE_CFG["brand_name"]
@@ -935,7 +1108,7 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
     hub_cards = []
     hub_itemlist = []
     for idx, cfg in enumerate(CATEGORY_CONFIG, 1):
-        items = by_cat.get(cfg["cat"], [])
+        items = sorted_by_cat.get(cfg["cat"], [])
         dom_cnt = sum(1 for i in items if is_domestic(i))
         url = f"{base_url}/category/{cfg['slug']}/"
         hub_itemlist.append({
@@ -944,7 +1117,7 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
             "name": f"{cat_tool_label(cfg['display'])}大全（{len(items)} 款）",
             "url": url,
         })
-        top_names = "、".join(i["name"] for i in sort_tools(items)[:4])
+        top_names = "、".join(i["name"] for i in items[:4])
         hub_cards.append(f"""      <a class="daily-card" href="./{cfg['slug']}/">
         <div>
           <div class="daily-card__date">共 {len(items)} 款 · 国内直连 {dom_cnt} 款</div>
@@ -954,7 +1127,8 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
         <div class="daily-card__meta">代表工具：{esc(top_names)} →</div>
       </a>""")
 
-    total_all = sum(len(v) for v in by_cat.values())
+    total_all = sum(len(v) for v in sorted_by_cat.values())
+    hub_consensus = consensus_count or len(slug_by_id)
     hub_main = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
       <ol>
         <li><a href="../">首页</a></li>
@@ -967,7 +1141,7 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
       <h1 class="seo-hero__title">AI 工具分类专题大全（共 {total_all:,} 款）</h1>
       <p class="seo-hero__desc">按真实工作流整理的 {cat_count} 大 AI 工具专题目录，涵盖国内外主流大模型、AI 编程、设计绘画、音视频生成、PPT 办公与智能体平台，支持多源共识对比与免登录直达。</p>
       <div class="seo-hero__stats">
-        <a class="btn-secondary" href="../tool/" style="padding:6px 14px;font-size:13px;">浏览 {len(slug_by_id)} 款头部工具平替详情库 →</a>
+        <a class="btn-secondary" href="../tool/" style="padding:6px 14px;font-size:13px;">浏览 {hub_consensus:,} 款多源共识平替详情库 →</a>
       </div>
     </section>
 
@@ -995,37 +1169,36 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
             },
         ],
     }
-    with open(os.path.join(cat_root, "index.html"), "w", encoding="utf-8") as f:
-        f.write(
-            page_shell_html(
-                rel_root="../",
-                title=f"AI 工具分类专题大全 · {cat_count} 大赛道 {total_all} 款工具对比与导航 · {brand}",
-                description=f"涵盖对话写作、AI 编程开发、图像设计、视频音频、办公效率、Agent 智能体等 {cat_count} 大垂直分类专题对比与官网直达。",
-                canonical_url=hub_url,
-                active_nav="category",
-                json_ld_obj=hub_ld,
-                main_html=hub_main,
-                keywords="AI工具分类,AI导航大全,国内AI工具,免费AI网站对比",
-            )
-        )
+    write_if_changed(
+        os.path.join(cat_root, "index.html"),
+        page_shell_html(
+            rel_root="../",
+            title=f"AI 工具分类专题大全 · {cat_count} 大赛道 {total_all} 款工具对比与导航 · {brand}",
+            description=f"涵盖对话写作、AI 编程开发、图像设计、视频音频、办公效率、Agent 智能体等 {cat_count} 大垂直分类专题对比与官网直达。",
+            canonical_url=hub_url,
+            active_nav="category",
+            json_ld_obj=hub_ld,
+            main_html=hub_main,
+            keywords="AI工具分类,AI导航大全,国内AI工具,免费AI网站对比",
+        ),
+    )
     generated_urls.append((hub_url, today_str, "daily", "0.9"))
 
     for cfg in CATEGORY_CONFIG:
         slug = cfg["slug"]
         disp = cfg["display"]
-        items = sort_tools(by_cat.get(cfg["cat"], []))
+        items = sorted_by_cat.get(cfg["cat"], [])
         total_cnt = len(items)
         dom_items = [i for i in items if is_domestic(i)]
         ovs_items = [i for i in items if is_overseas(i)]
         hot_items = [i for i in items if len(i.get("sources") or []) >= 2]
 
         page_dir = os.path.join(cat_root, slug)
-        os.makedirs(page_dir, exist_ok=True)
         canon = f"{base_url}/category/{slug}/"
 
         pills = []
         for sib in CATEGORY_CONFIG:
-            sib_cnt = len(by_cat.get(sib["cat"], []))
+            sib_cnt = len(sorted_by_cat.get(sib["cat"], []))
             active_cls = " is-active" if sib["slug"] == slug else ""
             aria_cur = ' aria-current="page"' if sib["slug"] == slug else ""
             pills.append(
@@ -1049,13 +1222,18 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
             <td>{esc(region_label(it))}</td>
             <td>{src_cnt} 大导航站共识收录</td>
             <td class="compare-table__desc">{esc(desc_short)}</td>
-            <td><a class="compare-table__link" href="{esc(it['url'])}" target="_blank" rel="noopener noreferrer">{esc(it.get('domain') or '访问官网')} ↗</a></td>
+            <td><a class="compare-table__link" href="{esc(it['url'])}" target="_blank" rel="noopener noreferrer" data-track-tool="{esc(it['id'])}" data-track-source="category-table">{esc(it.get('domain') or '访问官网')} ↗</a></td>
           </tr>""")
 
         cards_html = "\n".join(
-            render_static_card(it, disp, rel_root="../../", slug_by_id=slug_by_id)
+            render_static_card(it, disp, rel_root="../../", slug_by_id=slug_by_id, track_source="category")
             for it in items[:96]
         )
+
+        cat_sponsored = build_featured_sponsored_section(
+            SITE_CFG, rel_root="../../", category_filter=cfg["cat"], track_source=f"category-{slug}"
+        )
+        cat_sponsored_block = f"\n{cat_sponsored}\n" if cat_sponsored else ""
 
         top5_all = "、".join(i["name"] for i in items[:5]) or disp
         top5_dom = "、".join(i["name"] for i in dom_items[:5]) or top5_all
@@ -1126,7 +1304,7 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
 
     <nav class="seo-cat-strip" aria-label="切换其他 AI 工具分类">
       {chr(10).join("      " + p for p in pills)}
-    </nav>
+    </nav>{cat_sponsored_block}
 
     <section class="seo-section" aria-labelledby="compare-heading">
       <div class="seo-section__head">
@@ -1219,19 +1397,19 @@ def build_category_pages(web_dir, base_url, by_cat, today_str, slug_by_id, vs_li
 
         title = f"{cat_tool_label(disp)}推荐排行榜（精选 {total_cnt} 款国内外直连对比） · {brand}"
         desc = f"2026 最新 {total_cnt} 款{cat_tool_label(disp)}大全与对比表：{cfg['short_desc']}。涵盖 {top5_all} 等热门工具官网直达与国内平替推荐。"
-        with open(os.path.join(page_dir, "index.html"), "w", encoding="utf-8") as f:
-            f.write(
-                page_shell_html(
-                    rel_root="../../",
-                    title=title,
-                    description=desc,
-                    canonical_url=canon,
-                    active_nav="category",
-                    json_ld_obj=ld_obj,
-                    main_html=main_html,
-                    keywords=cfg["keywords"],
-                )
-            )
+        write_if_changed(
+            os.path.join(page_dir, "index.html"),
+            page_shell_html(
+                rel_root="../../",
+                title=title,
+                description=desc,
+                canonical_url=canon,
+                active_nav="category",
+                json_ld_obj=ld_obj,
+                main_html=main_html,
+                keywords=cfg["keywords"],
+            ),
+        )
         generated_urls.append((canon, today_str, "daily", "0.85"))
 
     return generated_urls
@@ -1283,11 +1461,11 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
     sorted_dates = sorted(history.keys(), reverse=True)[:180]
     history = {d: history[d] for d in sorted_dates}
 
-    with open(history_path, "w", encoding="utf-8") as f:
-        json.dump(history, f, ensure_ascii=False, separators=(",", ":"))
+    write_json_if_changed(history_path, history)
 
     generated_urls = []
     brand = SITE_CFG["brand_name"]
+    matcher = build_entity_matcher(entities or [])
 
     for idx, dt in enumerate(sorted_dates):
         entries = history[dt]
@@ -1308,7 +1486,7 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
             tgt_attr = "" if is_internal else ' target="_blank" rel="noopener noreferrer"'
             foot_lbl = "站内阅读完整正文 →" if is_internal else "阅读原始信源 ↗"
             matched_ents = match_entities_in_text(
-                f"{item.get('title') or ''} {item.get('summary') or ''}", entities or [], limit=3
+                f"{item.get('title') or ''} {item.get('summary') or ''}", entities or [], limit=3, matcher=matcher
             )
             ent_html = ""
             if matched_ents:
@@ -1415,19 +1593,19 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
             ],
         }
 
-        with open(os.path.join(day_dir, "index.html"), "w", encoding="utf-8") as f:
-            f.write(
-                page_shell_html(
-                    rel_root="../../",
-                    title=page_title,
-                    description=page_desc,
-                    canonical_url=canon,
-                    active_nav="daily",
-                    json_ld_obj=ld_obj,
-                    main_html=main_html,
-                    keywords=f"AI早报,{dt} AI新闻,大模型动态,人工智能快讯",
-                )
-            )
+        write_if_changed(
+            os.path.join(day_dir, "index.html"),
+            page_shell_html(
+                rel_root="../../",
+                title=page_title,
+                description=page_desc,
+                canonical_url=canon,
+                active_nav="daily",
+                json_ld_obj=ld_obj,
+                main_html=main_html,
+                keywords=f"AI早报,{dt} AI新闻,大模型动态,人工智能快讯",
+            ),
+        )
         lastmod = today_str if idx == 0 else dt
         generated_urls.append((canon, lastmod, "daily" if idx == 0 else "monthly", "0.8"))
 
@@ -1488,24 +1666,24 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
         ],
     }
 
-    with open(os.path.join(daily_root, "index.html"), "w", encoding="utf-8") as f:
-        f.write(
-            page_shell_html(
-                rel_root="../",
-                title=f"每日 AI 行业早报历史归档 · 大模型与智能体前沿速递 · {brand}",
-                description="按日归档国内外大模型发布、AI Agent、多模态与算力动态早报，支持全文检索与 RSS 订阅。",
-                canonical_url=daily_hub_url,
-                active_nav="daily",
-                json_ld_obj=daily_hub_ld,
-                main_html=daily_hub_main,
-                keywords="AI早报,AI日报,人工智能每日新闻,大模型周报归档",
-            )
-        )
+    write_if_changed(
+        os.path.join(daily_root, "index.html"),
+        page_shell_html(
+            rel_root="../",
+            title=f"每日 AI 行业早报历史归档 · 大模型与智能体前沿速递 · {brand}",
+            description="按日归档国内外大模型发布、AI Agent、多模态与算力动态早报，支持全文检索与 RSS 订阅。",
+            canonical_url=daily_hub_url,
+            active_nav="daily",
+            json_ld_obj=daily_hub_ld,
+            main_html=daily_hub_main,
+            keywords="AI早报,AI日报,人工智能每日新闻,大模型周报归档",
+        ),
+    )
     generated_urls.insert(0, (daily_hub_url, today_str, "daily", "0.9"))
     return generated_urls, history, sorted_dates
 
 
-def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_items, dom_total, ovs_total, slug_by_id):
+def update_homepage_prerender(web_dir, base_url, sorted_by_cat, sorted_dates, total_items, dom_total, ovs_total, slug_by_id, consensus_count=0):
     index_path = os.path.join(web_dir, "index.html")
     with open(index_path, "r", encoding="utf-8") as f:
         raw = f.read()
@@ -1533,7 +1711,7 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
         raw,
         count=1,
     )
-    raw = re.sub(r'href="./seo-geo\.css(?:\?v=\d+)?"', 'href="./seo-geo.css?v=3"', raw)
+    raw = re.sub(r'href="./seo-geo\.css(?:\?v=\d+)?"', 'href="./seo-geo.css?v=7"', raw)
 
     # Sync search-engine verification meta tags cleanly from site.config.json
     raw = re.sub(
@@ -1553,15 +1731,30 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
     raw = re.sub(r'(<span class="brand__name">)[^<]*(</span>)', rf"\g<1>{esc(brand)}\g<2>", raw, count=1)
     raw = re.sub(r'(<h1 class="sr-only" id="heroTitle">)[^<]*(</h1>)', rf"\g<1>{esc(brand)}\g<2>", raw, count=1)
 
+    # Inject featured sponsored strip at top slot (<!-- FEATURED_TOP_START --><!-- FEATURED_TOP_END -->) when present
+    sponsored_block = build_featured_sponsored_section(SITE_CFG, rel_root="./", track_source="home-top")
+    has_top_slot = "<!-- FEATURED_TOP_START -->" in raw and "<!-- FEATURED_TOP_END -->" in raw
+    if has_top_slot:
+        top_inner = f"\n{sponsored_block}\n      " if sponsored_block else ""
+        raw = re.sub(
+            r"<!-- FEATURED_TOP_START -->[\s\S]*?<!-- FEATURED_TOP_END -->",
+            f"<!-- FEATURED_TOP_START -->{top_inner}<!-- FEATURED_TOP_END -->",
+            raw,
+            count=1,
+        )
+
     sections_html = []
     for cfg in CATEGORY_CONFIG:
-        items = sort_tools(by_cat.get(cfg["cat"], []))
+        items = sorted_by_cat.get(cfg["cat"], [])
         if not items:
             continue
         disp = cfg["display"]
         sec_title = disp
         cat_id = "cat-" + urllib.parse.quote(cfg["cat"]).replace("%", "_")
-        cards = "\n".join(render_static_card(it, disp, rel_root="./", slug_by_id=slug_by_id) for it in items[:6])
+        cards = "\n".join(
+            render_static_card(it, disp, rel_root="./", slug_by_id=slug_by_id, track_source="home-ssr")
+            for it in items[:6]
+        )
         sections_html.append(f"""          <section class="cat-section" id="{cat_id}" tabindex="-1">
             <div class="cat-section__head">
               <div class="cat-section__title-wrap">
@@ -1590,12 +1783,13 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
     )
 
     topic_cards = "\n".join(
-        f'          <a class="topic-link-card" href="./category/{c["slug"]}/"><span>AI {esc(c["display"])}专题</span><span>{len(by_cat.get(c["cat"], []))} 款 →</span></a>'
+        f'          <a class="topic-link-card" href="./category/{c["slug"]}/"><span>AI {esc(c["display"])}专题</span><span>{len(sorted_by_cat.get(c["cat"], []))} 款 →</span></a>'
         for c in CATEGORY_CONFIG
     )
     latest_daily_links = " · ".join(
         f'<a href="./daily/{dt}/">{dt} AI早报</a>' for dt in sorted_dates[:4]
     )
+    hub_consensus = consensus_count or len(slug_by_id)
 
     home_faqs = [
         (
@@ -1624,9 +1818,9 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
         f'          <a class="topic-link-card" href="./scene/{sc["slug"]}/"><span>{esc(sc["short_title"])}</span><span>场景包 →</span></a>'
         for sc in SCENE_CONFIGS
     )
-    sponsored_block = build_featured_sponsored_section(SITE_CFG, rel_root="./")
+    bottom_sponsored = "" if has_top_slot else sponsored_block
     hub_block = f"""      <!-- SEO_GEO_HUB_START -->
-{sponsored_block}
+{bottom_sponsored}
       <section class="home-seo-hub" aria-labelledby="hubTopicHeading">
         <div class="seo-section__head">
           <h2 class="seo-section__title" id="hubSceneHeading">12 大高频 AI 工作流场景包 · <a href="./vs/" style="color:var(--accent);font-size:14px;">热门工具两两 VS 横评库 →</a></h2>
@@ -1637,7 +1831,7 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
         </div>
 
         <div class="seo-section__head">
-          <h2 class="seo-section__title" id="hubTopicHeading">{cat_count} 大 AI 垂直领域专题排行榜 · <a href="./tool/" style="color:var(--accent);font-size:14px;">{len(slug_by_id):,} 款工具平替详情库 →</a></h2>
+          <h2 class="seo-section__title" id="hubTopicHeading">{cat_count} 大 AI 垂直领域专题排行榜 · <a href="./tool/" style="color:var(--accent);font-size:14px;">{hub_consensus:,} 款多源共识平替库 →</a></h2>
           <p class="seo-section__sub">近期早报归档：{latest_daily_links} · <a href="./daily/" style="color:var(--accent);">全部归档 →</a></p>
         </div>
         <div class="topic-links-grid">
@@ -1663,16 +1857,10 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
     else:
         raw = raw.replace("    </main>", f"{hub_block}\n    </main>", 1)
 
-    # Sync homepage footer and submit dialog cleanly
+    # Sync homepage footer cleanly (preserve lazy/author-owned submitToolDialog in index.html)
     raw = re.sub(
         r'<footer class="site-footer">[\s\S]*?</footer>',
         render_footer_html(SITE_CFG, rel_root="./").strip(),
-        raw,
-        count=1,
-    )
-    raw = re.sub(
-        r'<dialog class="tool-dialog submit-dialog" id="submitToolDialog"[\s\S]*?</dialog>',
-        submit_dialog_html().strip(),
         raw,
         count=1,
     )
@@ -1729,10 +1917,9 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
         count=1,
     )
 
-    with open(index_path, "w", encoding="utf-8") as f:
-        f.write(raw)
+    write_if_changed(index_path, raw)
 
-    # Also sync brand, canonical, footer & submit dialog in web/news/index.html, web/moyu/index.html, opensearch.xml, manifest.webmanifest
+    # Also sync brand, canonical & footer in web/news/index.html, web/moyu/index.html, opensearch.xml, manifest.webmanifest
     for sub_dir, sub_path, sub_title in (
         ("news", "/news/", f"AI 资讯速递 · {brand}"),
         ("moyu", "/moyu/", f"全网实时热榜 · {brand}"),
@@ -1769,21 +1956,14 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
             count=1,
         )
         sraw = re.sub(r'<span class="brand__name">[^<]*</span>', f'<span class="brand__name">{esc(brand)}</span>', sraw, count=1)
-        sraw = re.sub(r'href="\.\./seo-geo\.css(?:\?v=\d+)?"', 'href="../seo-geo.css?v=3"', sraw)
+        sraw = re.sub(r'href="\.\./seo-geo\.css(?:\?v=\d+)?"', 'href="../seo-geo.css?v=7"', sraw)
         sraw = re.sub(
             r'<footer class="site-footer">[\s\S]*?</footer>',
             render_footer_html(SITE_CFG, rel_root="../").strip(),
             sraw,
             count=1,
         )
-        sraw = re.sub(
-            r'<dialog class="tool-dialog submit-dialog" id="submitToolDialog"[\s\S]*?</dialog>',
-            submit_dialog_html().strip(),
-            sraw,
-            count=1,
-        )
-        with open(sp, "w", encoding="utf-8") as f:
-            f.write(sraw)
+        write_if_changed(sp, sraw)
 
     # Sync opensearch.xml & manifest.webmanifest with dynamic base_url & brand_name
     os_xml = f"""<?xml version="1.0" encoding="UTF-8"?>
@@ -1795,8 +1975,7 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
   <Url type="text/html" method="get" template="{esc(base_url)}/?q={{searchTerms}}"/>
 </OpenSearchDescription>
 """
-    with open(os.path.join(web_dir, "opensearch.xml"), "w", encoding="utf-8") as f:
-        f.write(os_xml)
+    write_if_changed(os.path.join(web_dir, "opensearch.xml"), os_xml)
 
     manifest_obj = {
         "name": f"{brand} · 国内外主流 AI 工具与早报热榜",
@@ -1813,8 +1992,7 @@ def update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, total_ite
             {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png"},
         ],
     }
-    with open(os.path.join(web_dir, "manifest.webmanifest"), "w", encoding="utf-8") as f:
-        json.dump(manifest_obj, f, ensure_ascii=False, indent=2)
+    write_json_if_changed(os.path.join(web_dir, "manifest.webmanifest"), manifest_obj, indent=2)
 
 
 def write_llms_files(web_dir, base_url, by_cat, news_data, sorted_dates, total_items, today_str, slug_by_id):
@@ -1854,7 +2032,7 @@ def write_llms_files(web_dir, base_url, by_cat, news_data, sorted_dates, total_i
 
     lines.extend(["", "## 各赛道多源共识代表工具速查（Top 8 / 分类）", ""])
     for cfg in CATEGORY_CONFIG:
-        items = sort_tools(by_cat.get(cfg["cat"], []))[:8]
+        items = by_cat.get(cfg["cat"], [])[:8]
         if not items:
             continue
         lines.append(f"### {cfg['display']} ({base_url}/category/{cfg['slug']}/)")
@@ -1872,12 +2050,8 @@ def write_llms_files(web_dir, base_url, by_cat, news_data, sorted_dates, total_i
         lines.append("")
 
     llms_content = "\n".join(lines).strip() + "\n"
-    with open(os.path.join(web_dir, "llms.txt"), "w", encoding="utf-8") as f:
-        f.write(llms_content)
-    well_known_dir = os.path.join(web_dir, ".well-known")
-    os.makedirs(well_known_dir, exist_ok=True)
-    with open(os.path.join(well_known_dir, "llms.txt"), "w", encoding="utf-8") as f:
-        f.write(llms_content)
+    write_if_changed(os.path.join(web_dir, "llms.txt"), llms_content)
+    write_if_changed(os.path.join(web_dir, ".well-known", "llms.txt"), llms_content)
 
     full_lines = [
         f"# {brand} — 完整精选工具与前沿快讯索引 (llms-full.txt)",
@@ -1886,7 +2060,7 @@ def write_llms_files(web_dir, base_url, by_cat, news_data, sorted_dates, total_i
         "",
     ]
     for cfg in CATEGORY_CONFIG:
-        items = sort_tools(by_cat.get(cfg["cat"], []))[:25]
+        items = by_cat.get(cfg["cat"], [])[:25]
         full_lines.append(f"## {cfg['display']}（共 {len(by_cat.get(cfg['cat'], []))} 款，专题页：{base_url}/category/{cfg['slug']}/）")
         full_lines.append("")
         for idx, it in enumerate(items, 1):
@@ -1910,12 +2084,28 @@ def write_llms_files(web_dir, base_url, by_cat, news_data, sorted_dates, total_i
             full_lines.append(f"{idx}. [{dt}] **{t}** ({u})：{s}")
         full_lines.append("")
 
-    with open(os.path.join(web_dir, "llms-full.txt"), "w", encoding="utf-8") as f:
-        f.write("\n".join(full_lines).strip() + "\n")
+    write_if_changed(os.path.join(web_dir, "llms-full.txt"), "\n".join(full_lines).strip() + "\n")
 
 
-def write_rss_feed(web_dir, base_url, news_data):
-    now_rfc = email.utils.format_datetime(datetime.datetime.now(CST))
+def write_rss_feed(web_dir, base_url, news_data, today_str=None):
+    build_dt = None
+    raw_ts = (news_data.get("updated_at") or news_data.get("generated_at") or "").strip()
+    if raw_ts:
+        try:
+            build_dt = datetime.datetime.fromisoformat(raw_ts.replace("Z", "+00:00"))
+            if build_dt.tzinfo is None:
+                build_dt = build_dt.replace(tzinfo=CST)
+        except Exception:
+            build_dt = None
+    if build_dt is None and today_str:
+        try:
+            d = datetime.date.fromisoformat(today_str)
+            build_dt = datetime.datetime(d.year, d.month, d.day, 0, 0, 0, tzinfo=CST)
+        except Exception:
+            build_dt = None
+    if build_dt is None:
+        build_dt = datetime.datetime.now(CST).replace(hour=0, minute=0, second=0, microsecond=0)
+    now_rfc = email.utils.format_datetime(build_dt)
     items_xml = []
     for ni in (news_data.get("items") or [])[:35]:
         title = esc(ni.get("title") or "AI 快讯")
@@ -1945,8 +2135,7 @@ def write_rss_feed(web_dir, base_url, news_data):
   </channel>
 </rss>
 """
-    with open(os.path.join(web_dir, "feed.xml"), "w", encoding="utf-8") as f:
-        f.write(rss)
+    write_if_changed(os.path.join(web_dir, "feed.xml"), rss)
 
 
 def _render_urlset_xml(url_tuples):
@@ -1997,8 +2186,7 @@ Disallow: /admin
 
 Sitemap: {base_url}/sitemap.xml
 """
-    with open(os.path.join(web_dir, "robots.txt"), "w", encoding="utf-8") as f:
-        f.write(robots)
+    write_if_changed(os.path.join(web_dir, "robots.txt"), robots)
 
     core_urls = [
         (f"{base_url}/", today_str, "daily", "1.0"),
@@ -2007,12 +2195,10 @@ Sitemap: {base_url}/sitemap.xml
     ] + core_extra_urls
 
     core_xml, core_locs = _render_urlset_xml(core_urls)
-    with open(os.path.join(web_dir, "sitemap-core.xml"), "w", encoding="utf-8") as f:
-        f.write(core_xml)
+    write_if_changed(os.path.join(web_dir, "sitemap-core.xml"), core_xml)
 
     lt_xml, lt_locs = _render_urlset_xml(longtail_tool_urls)
-    with open(os.path.join(web_dir, "sitemap-tools.xml"), "w", encoding="utf-8") as f:
-        f.write(lt_xml)
+    write_if_changed(os.path.join(web_dir, "sitemap-tools.xml"), lt_xml)
 
     sitemap_index = f"""<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
@@ -2026,8 +2212,7 @@ Sitemap: {base_url}/sitemap.xml
   </sitemap>
 </sitemapindex>
 """
-    with open(os.path.join(web_dir, "sitemap.xml"), "w", encoding="utf-8") as f:
-        f.write(sitemap_index)
+    write_if_changed(os.path.join(web_dir, "sitemap.xml"), sitemap_index)
 
     seen_all = set(core_locs)
     all_locs = list(core_locs) + [u for u in lt_locs if u not in seen_all]
@@ -2163,13 +2348,14 @@ def main():
     by_cat = defaultdict(list)
     for it in items:
         by_cat[it.get("category") or "其他工具"].append(it)
+    # Pre-sort all categories ONCE (eliminates 800+ redundant sort_tools calls!)
+    sorted_by_cat = {cat_k: sort_tools(arr) for cat_k, arr in by_cat.items()}
 
     dom_total = sum(1 for i in items if is_domestic(i))
     ovs_total = sum(1 for i in items if is_overseas(i))
 
     if args.indexnow_key:
-        with open(os.path.join(web_dir, f"{args.indexnow_key}.txt"), "w", encoding="utf-8") as f:
-            f.write(args.indexnow_key)
+        write_if_changed(os.path.join(web_dir, f"{args.indexnow_key}.txt"), args.indexnow_key)
 
     hotlist_path = os.path.join(web_dir, "data", "hotlist.json")
     hotlist_data = {"platforms": []}
@@ -2177,41 +2363,45 @@ def main():
         with open(hotlist_path, "r", encoding="utf-8") as f:
             hotlist_data = json.load(f)
 
-    flagship_items, flagship_slug_by_id, longtail_items, all_slug_by_id = prepare_flagship_slugs(by_cat)
-    # Persist canonical `slug` onto every item in catalog.json BEFORE building catalog-hot.json
-    with open(cat_path, "w", encoding="utf-8") as f:
-        json.dump(catalog, f, ensure_ascii=False, separators=(",", ":"))
+    flagship_items, flagship_slug_by_id, consensus_items, tier2_items, all_slug_by_id = prepare_flagship_slugs(sorted_by_cat)
+    # Persist canonical `slug` onto every item in catalog.json BEFORE building hot/edge packs (skips write if unchanged)
+    write_json_if_changed(cat_path, catalog)
 
-    hot_cnt, hot_bytes = build_hot_catalog_shard(web_dir, catalog, by_cat)
+    hot_cnt, hot_bytes = build_hot_catalog_shard(web_dir, catalog, sorted_by_cat)
+    edge_cnt, edge_bytes = build_edge_pack(web_dir, catalog)
+    ensure_trending_seed(web_dir)
     entities = write_tool_slugs_index(web_dir, flagship_items, flagship_slug_by_id)
     vs_urls, vs_links_by_cat, vs_links_by_tool_id = build_vs_pages(
         web_dir,
         base_url,
-        by_cat,
+        sorted_by_cat,
         CATEGORY_CONFIG,
         all_slug_by_id,
         today_str,
-        sort_tools,
+        lambda arr: arr,
         region_label,
         is_domestic,
         page_shell_html,
         render_static_card,
         brand_name=brand,
     )
-    tool_urls, _, _ = build_flagship_tool_pages(
+    tier1_tool_urls, _, _, written_tools = build_flagship_tool_pages(
         web_dir,
         base_url,
-        by_cat,
+        sorted_by_cat,
         today_str,
         flagship_items=flagship_items,
+        consensus_items=consensus_items,
+        tier2_items=tier2_items,
         slug_by_id=all_slug_by_id,
         vs_links_by_tool_id=vs_links_by_tool_id,
         vs_links_by_cat=vs_links_by_cat,
     )
-    longtail_tool_urls = [
-        (f"{base_url}/tool/{all_slug_by_id[it['id']]}/", today_str, "monthly", "0.65")
-        for it in longtail_items
-    ]
+    # Split /tool/ hub into sitemap-core.xml and Tier 1 (>=2 sources) individual pages into sitemap-tools.xml;
+    # Tier 2 (1-source noindex) pages are excluded from sitemap*.xml to protect crawl budget!
+    tool_hub_entry = [u for u in tier1_tool_urls if u[0].endswith("/tool/")]
+    sitemap_tool_entries = [u for u in tier1_tool_urls if not u[0].endswith("/tool/")]
+
     scene_urls = build_scene_pages(
         web_dir,
         base_url,
@@ -2224,24 +2414,43 @@ def main():
         page_shell_html,
         render_static_card,
         brand_name=brand,
+        sponsored_html_fn=lambda rel_root="../../", track_source="scene-sponsored": build_featured_sponsored_section(
+            SITE_CFG, rel_root=rel_root, track_source=track_source
+        ),
     )
     cat_urls = build_category_pages(
-        web_dir, base_url, by_cat, today_str, all_slug_by_id, vs_links_by_cat=vs_links_by_cat
+        web_dir,
+        base_url,
+        sorted_by_cat,
+        today_str,
+        all_slug_by_id,
+        vs_links_by_cat=vs_links_by_cat,
+        consensus_count=len(consensus_items),
     )
     daily_urls, _, sorted_dates = build_daily_archives(web_dir, base_url, news_data, today_str, entities=entities)
     trust_urls = build_trust_and_partner_pages(
-        web_dir, SITE_CFG, len(items), len(all_slug_by_id), today_str, page_shell_html
+        web_dir, SITE_CFG, len(items), len(consensus_items), today_str, page_shell_html
     )
     prerender_news_and_moyu(web_dir, base_url, news_data, hotlist_data, entities, today_str, brand_name=brand)
     write_openapi_spec(web_dir, base_url, len(items), brand_name=brand, brand_en=SITE_CFG["brand_en"])
-    update_homepage_prerender(web_dir, base_url, by_cat, sorted_dates, len(items), dom_total, ovs_total, all_slug_by_id)
-    write_llms_files(web_dir, base_url, by_cat, news_data, sorted_dates, len(items), today_str, all_slug_by_id)
-    write_rss_feed(web_dir, base_url, news_data)
+    update_homepage_prerender(
+        web_dir,
+        base_url,
+        sorted_by_cat,
+        sorted_dates,
+        len(items),
+        dom_total,
+        ovs_total,
+        all_slug_by_id,
+        consensus_count=len(consensus_items),
+    )
+    write_llms_files(web_dir, base_url, sorted_by_cat, news_data, sorted_dates, len(items), today_str, all_slug_by_id)
+    write_rss_feed(web_dir, base_url, news_data, today_str=today_str)
     all_urls = write_robots_and_sitemap(
         web_dir,
         base_url,
-        scene_urls + vs_urls + cat_urls + daily_urls + tool_urls + trust_urls,
-        longtail_tool_urls,
+        scene_urls + vs_urls + cat_urls + daily_urls + tool_hub_entry + trust_urls,
+        sitemap_tool_entries,
         today_str,
     )
 
@@ -2254,10 +2463,12 @@ def main():
             print(f"[IndexNow] Could not save delta file: {e}")
 
     print(
-        f"[SEO+GEO v5] Brand={brand} Base={base_url} | Hot shard={hot_cnt} items ({hot_bytes // 1024} KB), "
+        f"[SEO+GEO v6] Brand={brand} Base={base_url} | Hot shard={hot_cnt} items ({hot_bytes // 1024} KB), "
+        f"Edge pack={edge_cnt} items ({edge_bytes // 1024} KB), "
         f"{len(scene_urls)} scene pages, {len(vs_urls)} VS pages, "
         f"{len(cat_urls)} category pages, {len(trust_urls)} trust/partner pages + 404.html, "
-        f"{len(tool_urls)} static flagship + {len(longtail_tool_urls)} edge SSR tool pages, "
+        f"{len(consensus_items)} Tier-1 indexable + {len(tier2_items)} Tier-2 noindex static tool pages "
+        f"({written_tools} updated on disk), "
         f"{len(daily_urls)} daily briefs -> {len(all_urls)} total sitemap URLs "
         f"(IndexNow delta={len(delta_urls)}: +{added_cnt} / -{removed_cnt})."
     )

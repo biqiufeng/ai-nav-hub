@@ -707,11 +707,58 @@
   margin-block-start: 26px;
 }
 
-/* 8. Homepage SEO/GEO Topic Hub & FAQ Block */
+/* 8. Homepage SEO/GEO Topic Hub & FAQ Block (below-the-fold rendering optimization) */
 .home-seo-hub {
   margin-block-start: 44px;
   padding-block-start: 30px;
   border-block-start: 1px solid var(--border);
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 900px;
+}
+
+.seo-section .cards-grid > .tool-card:nth-child(n + 13) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 164px;
+}
+
+@supports not (content-visibility: auto) {
+  .home-seo-hub,
+  .seo-section .cards-grid > .tool-card:nth-child(n + 13) {
+    contain: layout style paint;
+  }
+}
+
+/* 9. Partner inquiry form & sponsored slot strip */
+.sponsored-strip {
+  margin-block: 16px 24px;
+}
+
+.partner-inquiry-form {
+  margin-block: 16px 8px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--border);
+  max-width: 640px;
+}
+
+.partner-form__status {
+  margin: 0 0 8px;
+  min-height: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.partner-form__status:empty {
+  margin-bottom: 2px;
+  min-height: 0;
+}
+
+.partner-inquiry-form .partner-form__status--ok {
+  color: var(--success);
+}
+
+.partner-inquiry-form .partner-form__status--err {
+  color: var(--danger);
 }
 
 .topic-links-grid {

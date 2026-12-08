@@ -1,6 +1,7 @@
 /**
  * Cloudflare Pages Function: GET /api/trending
- * Returns 7-day real visitor click counts from Cloudflare D1, cached at Edge (s-maxage=120).
+ * Returns 7-day real visitor click counts from Cloudflare D1 in a SINGLE indexed scan,
+ * cached at Edge for 30 minutes (s-maxage=1800, stale-while-revalidate=3600).
  */
 
 const CORS_HEADERS = {
@@ -9,6 +10,8 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "Content-Type",
 };
 
+let indexEnsured = false;
+
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
@@ -16,15 +19,17 @@ export async function onRequestOptions() {
 export async function onRequestGet(context) {
   const { request, env } = context;
   const reqUrl = new URL(request.url);
-  const cache = caches.default;
+  const cache = globalThis.caches?.default;
   const cacheKey = new Request(`${reqUrl.origin}/api/trending`, { method: "GET" });
-  const cached = await cache.match(cacheKey);
-  if (cached) return cached;
+  if (cache) {
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached;
+  }
 
   if (!env?.DB) {
     return Response.json(
       { updated_at: new Date().toISOString(), total_clicks_7d: 0, items: [] },
-      { headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=60" } }
+      { headers: { ...CORS_HEADERS, "Cache-Control": "public, max-age=300, s-maxage=1800" } }
     );
   }
 
@@ -33,27 +38,40 @@ export async function onRequestGet(context) {
     .slice(0, 10);
 
   try {
-    const [topRes, sumRes] = await Promise.all([
-      env.DB.prepare(
-        "SELECT tool_id AS id, SUM(clicks) AS clicks FROM tool_clicks WHERE day >= ?1 GROUP BY tool_id ORDER BY clicks DESC LIMIT 60"
-      )
-        .bind(sinceDate)
-        .all(),
-      env.DB.prepare("SELECT COALESCE(SUM(clicks), 0) AS total FROM tool_clicks WHERE day >= ?1")
-        .bind(sinceDate)
-        .first(),
-    ]);
+    if (!indexEnsured) {
+      try {
+        await env.DB.prepare(
+          "CREATE INDEX IF NOT EXISTS idx_tool_clicks_day ON tool_clicks(day, tool_id)"
+        ).run();
+      } catch {
+        // Ignore if index creation is unavailable on read replica / mock
+      }
+      indexEnsured = true;
+    }
 
-    const items = (topRes?.results || []).map((r) => ({
-      id: r.id,
-      clicks: Number(r.clicks || 0),
-    }));
+    // Single query scan: compute total_clicks_7d in JS and return top 60
+    const res = await env.DB.prepare(
+      "SELECT tool_id AS id, SUM(clicks) AS clicks FROM tool_clicks WHERE day >= ?1 GROUP BY tool_id ORDER BY clicks DESC"
+    )
+      .bind(sinceDate)
+      .all();
+
+    const rows = res?.results || [];
+    let totalClicks = 0;
+    const items = [];
+    for (let i = 0; i < rows.length; i++) {
+      const clicks = Number(rows[i].clicks || 0);
+      totalClicks += clicks;
+      if (items.length < 60) {
+        items.push({ id: rows[i].id, clicks });
+      }
+    }
 
     const out = new Response(
       JSON.stringify({
         updated_at: new Date().toISOString(),
         since: sinceDate,
-        total_clicks_7d: Number(sumRes?.total || 0),
+        total_clicks_7d: totalClicks,
         items,
       }),
       {
@@ -61,15 +79,26 @@ export async function onRequestGet(context) {
         headers: {
           ...CORS_HEADERS,
           "Content-Type": "application/json; charset=utf-8",
-          "Cache-Control": "public, max-age=60, s-maxage=120, stale-while-revalidate=300",
+          "Cache-Control": "public, max-age=300, s-maxage=1800, stale-while-revalidate=3600",
         },
       }
     );
-    context.waitUntil(cache.put(cacheKey, out.clone()));
+    if (cache) {
+      if (typeof context.waitUntil === "function") {
+        context.waitUntil(cache.put(cacheKey, out.clone()));
+      } else {
+        await cache.put(cacheKey, out.clone());
+      }
+    }
     return out;
   } catch (err) {
     return Response.json(
-      { updated_at: new Date().toISOString(), total_clicks_7d: 0, items: [], warning: String(err?.message || err) },
+      {
+        updated_at: new Date().toISOString(),
+        total_clicks_7d: 0,
+        items: [],
+        warning: String(err?.message || err),
+      },
       { status: 200, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
     );
   }

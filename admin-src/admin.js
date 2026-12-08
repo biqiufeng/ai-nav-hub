@@ -3,7 +3,7 @@ import {
   initTopBarScrollHide,
   createToast,
   setRefreshBusy,
-} from "../nav.js?v=7";
+} from "../nav.js?v=9";
 
 const SOURCE_URLS = {
   "ai-bot": "https://ai-bot.cn/",
@@ -198,18 +198,118 @@ async function loadAdminData(showFeedback = false) {
   }
 }
 
+const ADMIN_TOKEN_KEY = "admin_token";
+
+function getAdminToken() {
+  try {
+    if (location.hash && location.hash.includes("token=")) {
+      const hashParams = new URLSearchParams(location.hash.replace(/^#/, ""));
+      const hashToken = (hashParams.get("token") || "").trim();
+      if (hashToken) {
+        sessionStorage.setItem(ADMIN_TOKEN_KEY, hashToken);
+        history.replaceState(null, "", location.pathname + location.search);
+        return hashToken;
+      }
+    }
+    return (sessionStorage.getItem(ADMIN_TOKEN_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+function setAdminToken(token) {
+  try {
+    const clean = String(token || "").trim();
+    if (clean) sessionStorage.setItem(ADMIN_TOKEN_KEY, clean);
+    else sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+  } catch {}
+}
+
+function renderD1AuthGateRow(hadToken) {
+  const tr = document.createElement("tr");
+  const th = document.createElement("th");
+  th.scope = "row";
+  th.textContent = "需要鉴权";
+
+  const td = document.createElement("td");
+  td.colSpan = 5;
+
+  const form = document.createElement("form");
+  form.style.display = "flex";
+  form.style.flexWrap = "wrap";
+  form.style.alignItems = "center";
+  form.style.gap = "8px";
+
+  const label = document.createElement("label");
+  label.htmlFor = "d1AdminTokenInput";
+  label.textContent = hadToken
+    ? "Token 无效或已过期，请重新输入运维 Token 解锁 D1 审核队列："
+    : "输入运维 Token 解锁 D1 审核队列：";
+
+  const input = document.createElement("input");
+  input.id = "d1AdminTokenInput";
+  input.type = "password";
+  input.autocomplete = "off";
+  input.placeholder = "输入 X-Admin-Token";
+  input.style.padding = "6px 10px";
+  input.style.borderRadius = "8px";
+  input.style.border = "1px solid var(--border-strong)";
+  input.style.background = "var(--bg)";
+  input.style.color = "var(--text-primary)";
+  input.style.font = "inherit";
+  input.style.minWidth = "200px";
+
+  const btn = document.createElement("button");
+  btn.type = "submit";
+  btn.className = "btn-secondary";
+  btn.textContent = "解锁队列";
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = input.value.trim();
+    if (!val) {
+      input.focus();
+      return;
+    }
+    setAdminToken(val);
+    loadD1OpsData();
+  });
+
+  form.append(label, input, btn);
+  td.appendChild(form);
+  tr.append(th, td);
+  els.d1SubmissionsBody.replaceChildren(tr);
+}
+
 async function loadD1OpsData() {
   if (!els.d1SubmissionsBody) return;
   try {
+    const adminToken = getAdminToken();
+    const subOpts = {
+      cache: "no-store",
+      priority: "low",
+      ...(adminToken ? { headers: { "X-Admin-Token": adminToken } } : {}),
+    };
     const [subRes, trendRes] = await Promise.all([
-      fetch(`../api/submit?t=${Date.now()}`, { cache: "no-store", priority: "low" }),
+      fetch(`../api/submit?t=${Date.now()}`, subOpts),
       fetch(`../api/trending?t=${Date.now()}`, { cache: "no-store", priority: "low" }),
     ]);
-    const subData = subRes.ok ? await subRes.json() : { submissions: [], reports: [] };
     const trendData = trendRes.ok ? await trendRes.json() : { total_clicks_7d: 0, items: [] };
+    const clicks7dText = Number(trendData.total_clicks_7d || 0).toLocaleString("zh-CN");
+
+    if (subRes.status === 401 || subRes.status === 403) {
+      if (adminToken) setAdminToken("");
+      if (els.d1SummaryDesc) {
+        els.d1SummaryDesc.textContent = `D1 审核队列已锁定（需输入运维 Token） · 近 7 日真实访客点击 ${clicks7dText} 次`;
+      }
+      renderD1AuthGateRow(Boolean(adminToken));
+      return;
+    }
+
+    const subData = subRes.ok ? await subRes.json() : { submissions: [], reports: [] };
 
     if (els.d1SummaryDesc) {
-      els.d1SummaryDesc.textContent = `待审新工具 ${subData.pending_count || 0} 款 · 死链反馈 ${subData.broken_count || 0} 条 · 近 7 日真实访客点击 ${Number(trendData.total_clicks_7d || 0).toLocaleString("zh-CN")} 次`;
+      els.d1SummaryDesc.textContent = `待审新工具 ${subData.pending_count || 0} 款 · 死链反馈 ${subData.broken_count || 0} 条 · 近 7 日真实访客点击 ${clicks7dText} 次`;
     }
 
     const frag = document.createDocumentFragment();

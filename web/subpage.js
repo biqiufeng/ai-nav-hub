@@ -5,7 +5,8 @@ import {
   createToast,
   initSubmitToolDialog,
   queueToolClickBeacon,
-} from "./nav.js?v=7";
+  safeHttpUrl,
+} from "./nav.js?v=9";
 
 const topBar = document.getElementById("topBar");
 const themeToggle = document.getElementById("themeToggle");
@@ -21,7 +22,8 @@ initThemeToggle(themeToggle, themeToggleLabel, showToast);
 document.addEventListener("click", (event) => {
   const link = event.target instanceof Element ? event.target.closest("[data-track-tool]") : null;
   if (link) {
-    queueToolClickBeacon(link.getAttribute("data-track-tool"), "/api/click");
+    const sourcePath = link.getAttribute("data-track-source") || location.pathname;
+    queueToolClickBeacon(link.getAttribute("data-track-tool"), "/api/click", sourcePath);
   }
 });
 
@@ -35,3 +37,108 @@ document.addEventListener(
   },
   true
 );
+
+/* ---------- Private Partner Inquiry Form (/partner/) ---------- */
+function initPartnerInquiryForm() {
+  const form = document.getElementById("partnerInquiryForm");
+  if (!(form instanceof HTMLFormElement) || form.dataset.wired === "true") return;
+  form.dataset.wired = "true";
+
+  const nameInput = form.querySelector('[name="name"]');
+  const contactInput = form.querySelector('[name="contact"]');
+  const typeSelect = form.querySelector('[name="type"]');
+  const urlInput = form.querySelector('[name="url"]');
+  const msgInput = form.querySelector('[name="message"]');
+  const hpInput = form.querySelector('[name="website_hp"]');
+  const submitBtn = form.querySelector('button[type="submit"]');
+
+  let statusEl = form.querySelector("#partnerFormStatus, #partnerFormError, [data-partner-status]");
+  if (!statusEl) {
+    statusEl = document.createElement("p");
+    statusEl.className = "partner-form__status";
+    statusEl.setAttribute("role", "status");
+    statusEl.setAttribute("aria-live", "polite");
+    form.appendChild(statusEl);
+  }
+
+  const setStatus = (text, kind = "") => {
+    statusEl.textContent = text;
+    statusEl.classList.remove("partner-form__status--ok", "partner-form__status--err");
+    if (kind === "ok") statusEl.classList.add("partner-form__status--ok");
+    if (kind === "err") statusEl.classList.add("partner-form__status--err");
+  };
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = String(nameInput?.value || "").trim().slice(0, 80);
+    const contact = String(contactInput?.value || "").trim().slice(0, 100);
+    const type = String(typeSelect?.value || "featured_slot").trim().slice(0, 40);
+    const rawUrl = String(urlInput?.value || "").trim().slice(0, 300);
+    const message = String(msgInput?.value || "").trim().slice(0, 600);
+
+    if (name.length < 2) {
+      setStatus("请填写公司或产品名称（至少 2 个字）。", "err");
+      nameInput?.focus();
+      return;
+    }
+    if (contact.length < 3) {
+      setStatus("请填写有效的联系邮箱或微信号。", "err");
+      contactInput?.focus();
+      return;
+    }
+    let cleanUrl = "";
+    if (rawUrl) {
+      cleanUrl = safeHttpUrl(rawUrl);
+      if (!cleanUrl) {
+        setStatus("官网链接格式不正确，请输入以 https:// 开头的完整地址。", "err");
+        urlInput?.focus();
+        return;
+      }
+    }
+    if (message.length < 6) {
+      setStatus("请简要说明合作需求或推广目标（至少 6 个字）。", "err");
+      msgInput?.focus();
+      return;
+    }
+
+    const origText = submitBtn?.textContent || "提交商务合作意向";
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = "正在提交…";
+    }
+    setStatus("");
+
+    try {
+      const endpoint = form.getAttribute("action") || "../api/partner-inquiry";
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          name,
+          contact,
+          type,
+          url: cleanUrl,
+          message,
+          website_hp: String(hpInput?.value || ""),
+        }),
+      });
+      const out = await res.json().catch(() => null);
+      if (!res.ok || !out?.ok) {
+        throw new Error(out?.error || `提交失败 (HTTP ${res.status})`);
+      }
+      form.reset();
+      const okMsg = out.message || "已收到您的合作意向，我们将在 24 小时内通过您留下的联系方式回复！";
+      setStatus(okMsg, "ok");
+      showToast(okMsg, { force: true });
+    } catch (err) {
+      setStatus(String(err?.message || "提交暂未成功，请稍后重试或通过页面下方方式联系我们。"), "err");
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = origText;
+      }
+    }
+  });
+}
+
+initPartnerInquiryForm();

@@ -18,7 +18,8 @@
   "contact": {
     "email": "",
     "wechat": "",
-    "github": "https://github.com/biqiufeng/ai-nav-hub"
+    "github": "https://github.com/biqiufeng/ai-nav-hub",
+    "inquiryEndpoint": "/api/partner-inquiry"
   },
   "verification": {
     "bing": "B2F44D3D0A74F583564CE90A92216ACF",

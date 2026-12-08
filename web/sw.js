@@ -1,9 +1,9 @@
 /* Service Worker for AI Nav Hub PWA
    Follows modern-web-guidance: performance (NetworkFirst for HTML, CacheFirst for versioned same-origin assets, StaleWhileRevalidate for JSON data; never caches opaque cross-origin responses) */
 
-const STATIC_CACHE = "ai-nav-static-v2";
-const PAGES_CACHE = "ai-nav-pages-v2";
-const DATA_CACHE = "ai-nav-data-v2";
+const STATIC_CACHE = "ai-nav-static-v3";
+const PAGES_CACHE = "ai-nav-pages-v3";
+const DATA_CACHE = "ai-nav-data-v3";
 const VALID_CACHES = new Set([STATIC_CACHE, PAGES_CACHE, DATA_CACHE]);
 
 self.addEventListener("install", (event) => {

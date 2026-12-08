@@ -11,10 +11,13 @@ import concurrent.futures
 import datetime
 import hashlib
 import html
+import http.client
 import json
 import os
 import re
 import shutil
+import ssl
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -42,22 +45,27 @@ CATEGORIES = [
 TRACKING_PARAMS = {
     "utm", "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
     "utm_id", "utm_from", "utm_type", "utm_page", "utm_plan", "utm_unit", "utm_keyword",
-    "ref", "ref_id", "ref_code", "referral", "referrer", "referrer_s",
+    "ref", "ref_id", "ref_code", "refcode", "rfc", "refc", "referral", "referrer", "referrer_s",
     "from", "fromid", "regfrom", "spm", "sqm",
-    "source", "via", "share", "invite", "invite_code", "invitecode",
+    "source", "src", "via", "share", "share_token", "share_code", "shareruserid",
+    "invite", "invite_code", "invitecode", "invitation_code", "signup_code",
     "invitationcode", "invitationtype", "inviterid", "huiwainvitecode", "usercode",
     "code", "sourcepage", "ch", "channel", "channelcode", "_channel_track_key",
     "hmmd", "hmsr", "hmpl", "hmkw", "hmci", "track_id", "adtag", "fpr",
     "_bhlid", "_f", "cgv", "rmd", "bd_vid", "gclid", "fbclid", "msclkid",
-    "aff", "aff_id", "promo", "sid", "r", "partner", "tap_a", "irclickid", "uuid",
+    "aff", "aff_id", "aid", "pc", "_get", "atp", "rl", "gr_uid", "gr_pk",
+    "promo", "sid", "r", "partner", "tap_a", "irclickid", "uuid",
     "fr", "cwpvia", "partner_uuid", "cps_code", "ref_aff", "fp_ref", "lmref",
-    "sc_ref", "invite_ref", "icode", "track", "sub_track", "dutoken",
+    "sc_ref", "invite_ref", "icode", "ic", "vd", "rel", "rui", "friend",
+    "wpam_id", "bsource", "ytag", "deal", "campaign", "ci", "ly", "hd", "unit",
+    "coupon", "ocid", "nc1", "track", "sub_track", "dutoken",
     "invitesource", "dist_source", "searchfr", "third_id", "tid1",
 }
 
 INVITE_PATH_RE = re.compile(
     r"/(?:invite(?:code)?(?:/[^/?#]+)?|console/register-invite(?:/[^/?#]+)?|"
-    r"invitation-affiliate|events/invite|hy_api/activity/invite|utms/[0-9a-f]{16,})$",
+    r"invitation-affiliate|events/invite|hy_api/activity/invite|utms/[0-9a-f]{16,}|"
+    r"ref/\d+|refc(?:/[^/?#]+)?)$",
     re.I,
 )
 MALFORMED_PATH_TRACKING_RE = re.compile(
@@ -66,8 +74,9 @@ MALFORMED_PATH_TRACKING_RE = re.compile(
 )
 
 PROMO_VALUE_PREFIXES = (
-    "aibot", "aigjj", "botrm", "dlz_aibot", "futuretools", "futurepedia",
-    "xftj932", "g5dp", "lksadjknxzc812ad",
+    "aibot", "ai-bot", "aigj", "aigjj", "botrm", "dlz_aibot", "futuretools", "futurepedia",
+    "matt", "xftj932", "g5dp", "lksadjknxzc812ad", "sdwvmytium", "aizhiku", "ai-zhiku",
+    "codefather", "waytoagi", "baoboxs",
 )
 
 
@@ -76,7 +85,7 @@ def is_tracking_param(key, val):
     vl = (val or "").strip().lower()
     if kl in TRACKING_PARAMS or kl.startswith(("utm_", "hmsr", "hmmd")):
         return True
-    if kl in ("s", "f", "id", "pic", "c") and any(vl.startswith(p) for p in PROMO_VALUE_PREFIXES):
+    if kl in ("s", "f", "id", "pic", "c", "mode", "q") and any(vl.startswith(p) for p in PROMO_VALUE_PREFIXES):
         return True
     if kl == "register" and vl == "invite":
         return True
@@ -170,7 +179,9 @@ def next_f_join(raw_html):
 
 
 def normalize_url(raw_url):
-    u = html.unescape((raw_url or "").strip())
+    u = (raw_url or "").strip()
+    if "&" in u:
+        u = html.unescape(u)
     if not u or not u.startswith(("http://", "https://")):
         return ""
     try:
@@ -180,17 +191,26 @@ def normalize_url(raw_url):
     host = p.netloc.lower()
     if not host or "." not in host:
         return ""
-    query_pairs = []
-    for k, v in urllib.parse.parse_qsl(p.query, keep_blank_values=False):
-        if is_tracking_param(k, v):
-            continue
-        clean_v = re.sub(r"\?(?:ref|utm_[a-z_]+|via)=.*$", "", v, flags=re.I)
-        query_pairs.append((k, clean_v))
-    path = MALFORMED_PATH_TRACKING_RE.sub("", p.path).rstrip("/")
-    path = INVITE_PATH_RE.sub("", path).rstrip("/")
+    if p.query:
+        query_pairs = []
+        for k, v in urllib.parse.parse_qsl(p.query, keep_blank_values=False):
+            if is_tracking_param(k, v):
+                continue
+            clean_v = re.sub(r"\?(?:ref|utm_[a-z_]+|via)=.*$", "", v, flags=re.I) if "?" in v else v
+            query_pairs.append((k, clean_v))
+        new_query = urllib.parse.urlencode(query_pairs)
+    else:
+        new_query = ""
+    path = p.path
+    if path:
+        if "/&" in path:
+            path = MALFORMED_PATH_TRACKING_RE.sub("", path)
+        if path.endswith("/"):
+            path = path.rstrip("/")
+        if path and ("invit" in path.lower() or "/ref" in path.lower() or "/utms/" in path.lower()):
+            path = INVITE_PATH_RE.sub("", path).rstrip("/")
     if path == "/":
         path = ""
-    new_query = urllib.parse.urlencode(query_pairs)
     return urllib.parse.urlunsplit((p.scheme.lower(), host, path, new_query, ""))
 
 
@@ -230,13 +250,20 @@ def domain_of(norm_url):
     return re.sub(r"^www\.", "", host)
 
 
+_WORD_RE_CACHE = {}
+
+
 def has_word(text, words):
     for w in words:
-        if any("\u4e00" <= c <= "\u9fff" for c in w):
+        if not w.isascii():
             if w in text:
                 return True
         else:
-            if re.search(rf"\b{re.escape(w)}\b", text):
+            rx = _WORD_RE_CACHE.get(w)
+            if rx is None:
+                rx = re.compile(rf"\b{re.escape(w)}\b")
+                _WORD_RE_CACHE[w] = rx
+            if rx.search(text):
                 return True
     return False
 
@@ -689,19 +716,63 @@ def parse_waytoagi():
     seen = set()
     rank = 0
 
-    for page in range(1, 51):
-        time.sleep(0.15)
-        try:
-            raw_html = fetch_text(f"https://www.waytoagi.com/zh/sites?page={page}", timeout=14, retries=1)
-        except Exception:
-            if page == 1:
+    tls = threading.local()
+    ssl_ctx = ssl.create_default_context()
+    req_headers = {
+        "User-Agent": UA,
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        "Connection": "keep-alive",
+    }
+
+    def _fetch_waytoagi_page(page):
+        path = f"/zh/sites?page={page}"
+        for attempt in range(2):
+            conn = getattr(tls, "conn", None)
+            if conn is None:
+                conn = http.client.HTTPSConnection("www.waytoagi.com", timeout=14, context=ssl_ctx)
+                tls.conn = conn
+            try:
+                conn.request("GET", path, headers=req_headers)
+                resp = conn.getresponse()
+                raw_bytes = resp.read(6 * 1024 * 1024)
+                status = resp.status
+                if status != 200:
+                    if status in (403, 404):
+                        return page, ""
+                    raise RuntimeError(f"HTTP {status}")
+                return page, raw_bytes.decode("utf-8", "ignore")
+            except Exception:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+                tls.conn = None
+                if attempt == 0:
+                    time.sleep(0.4)
+        return page, ""
+
+    wave_size = 12
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+        for start in range(1, 51, wave_size):
+            pages = list(range(start, min(start + wave_size, 51)))
+            page_htmls = dict(ex.map(_fetch_waytoagi_page, pages))
+            wave_new = 0
+            hit_empty = False
+            for p in pages:
+                raw_html = page_htmls.get(p) or ""
+                if not raw_html:
+                    hit_empty = True
+                    break
+                joined = next_f_join(raw_html)
+                page_items, rank = _parse_waytoagi_next_f(joined, seen, rank)
+                if not page_items:
+                    hit_empty = True
+                    break
+                items.extend(page_items)
+                wave_new += len(page_items)
+            if hit_empty or wave_new == 0:
                 break
-            break
-        joined = next_f_join(raw_html)
-        page_items, rank = _parse_waytoagi_next_f(joined, seen, rank)
-        if not page_items:
-            break
-        items.extend(page_items)
 
     if not items:
         for page_url in ("https://www.waytoagi.com/zh", "https://www.waytoagi.com/zh/sites"):
@@ -950,6 +1021,13 @@ def parse_futurepedia():
     return items
 
 
+BAOBOXS_SKIP_DOMAINS = {
+    "10000txt.com", "77ebooks.com", "52pojie.cn", "189.ly93.cc", "12321.cn",
+    "plugins.jetbrains.com", "jiumodiary.com", "magazinelib.com", "fmhy.net",
+}
+BAOBOXS_SKIP_CAT_RE = re.compile(r"(政务门户|划水摸鱼|影视|小游戏|电子书|破解|磁力|网盘解析)", re.I)
+
+
 def parse_baoboxs():
     raw_html = fetch_text("https://www.baoboxs.com/", timeout=18)
     joined = next_f_join(raw_html)
@@ -971,12 +1049,24 @@ def parse_baoboxs():
                 continue
             gname = strip_tags(grp.get("groupName") or "")
             raw_cat = f"{cname} {gname}".strip()
+            if BAOBOXS_SKIP_CAT_RE.search(raw_cat):
+                continue
             for tool in grp.get("tools") or []:
                 if not isinstance(tool, dict):
                     continue
                 url = normalize_url(tool.get("url") or "")
                 name = strip_tags(tool.get("title") or "")
-                if not url or not name or domain_of(url) in SKIP_DOMAINS or url in seen:
+                dom = domain_of(url) if url else ""
+                if (
+                    not url
+                    or not name
+                    or not dom
+                    or dom in SKIP_DOMAINS
+                    or dom in BAOBOXS_SKIP_DOMAINS
+                    or dom == "gov.cn"
+                    or dom.endswith(".gov.cn")
+                    or url in seen
+                ):
                     continue
                 seen.add(url)
                 rank += 1
@@ -1719,25 +1809,26 @@ def main():
     raw_items = []
     source_stats = []
 
-    for src_id, src_name, region, fn in SOURCES:
+    def _run_source(entry):
+        src_id, src_name, region, fn = entry
         t0 = time.time()
         try:
             res = fn()
             elapsed = round(time.time() - t0, 2)
-            raw_items.extend(res)
             status = "ok" if len(res) > 0 else "empty"
-            source_stats.append({
+            stat = {
                 "id": src_id,
                 "name": src_name,
                 "region": region,
                 "status": status,
                 "count": len(res),
                 "elapsed_s": elapsed,
-            })
+            }
             print(f"[OK] {src_id:12} ({region:8}) -> {len(res):4} items in {elapsed}s")
+            return res, stat
         except Exception as e:
             elapsed = round(time.time() - t0, 2)
-            source_stats.append({
+            stat = {
                 "id": src_id,
                 "name": src_name,
                 "region": region,
@@ -1745,8 +1836,16 @@ def main():
                 "count": 0,
                 "note": str(e)[:80],
                 "elapsed_s": elapsed,
-            })
+            }
             print(f"[WARN] {src_id:12} failed: {e}")
+            return [], stat
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(SOURCES)) as ex:
+        results = list(ex.map(_run_source, SOURCES))
+
+    for res, stat in results:
+        raw_items.extend(res)
+        source_stats.append(stat)
 
     catalog = merge_and_build(raw_items, source_stats)
     total = catalog["stats"]["total"]

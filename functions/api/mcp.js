@@ -5,18 +5,26 @@
  *   1. search_ai_tools — Search curated domestic & global AI tools by keyword, category, region, pricing
  *   2. get_tool_alternatives — Find direct domestic & free/open-source alternatives for any AI tool
  *   3. get_latest_ai_news — Read multi-source authoritative AI news (OpenAI, HF Daily Papers, HN, CN tech)
+ *
+ * Compliance & Performance invariants:
+ * - Spec: GET with `Accept: text/event-stream` returns 405 Method Not Allowed (stateless server).
+ * - Spec: POST empty batch `[]` returns HTTP 400 JSON-RPC `-32600`; unknown/missing tool returns `isError: true`.
+ * - Affiliate TOS Guardrail: NEVER emit `/go/*` redirect links in MCP responses — always emit pure canonical URLs
+ *   plus human-readable `detail_page` (`/tool/<slug>/`).
+ * - Lightweight 1-in-10 sampled daily-bucketed D1 call telemetry (graceful no-op when `env.DB` unset).
  */
 
 import {
   ensureRuntimeIndex,
-  expandTermGroup,
   isDomestic,
   regionLabel,
-  scoreTool,
+  searchEdgeCatalog,
+  todayCstDate,
 } from "../../edge-lib/catalog-runtime.js";
 import { SITE_CONFIG } from "../../edge-lib/site-config.js";
 
 const SUPPORTED_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
+const MCP_STATS_SAMPLE_RATE = 10;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -109,6 +117,41 @@ const MCP_TOOLS = [
   },
 ];
 
+let mcpStatsTableEnsured = false;
+
+function canonicalToolUrl(it) {
+  const u = String(it?.url || "").trim();
+  // Affiliate TOS guardrail: never emit /go/ redirect URLs in MCP responses
+  if (!u || /\/go\/[a-z0-9-]+/i.test(u)) {
+    return it?.domain ? `https://${it.domain}` : "";
+  }
+  return u;
+}
+
+async function recordMcpCallSampled(db, toolName) {
+  if (!db || !toolName) return;
+  if (Math.random() >= 1 / MCP_STATS_SAMPLE_RATE) return;
+  const day = todayCstDate();
+  try {
+    if (!mcpStatsTableEnsured) {
+      await db
+        .prepare(
+          "CREATE TABLE IF NOT EXISTS mcp_daily_stats (day TEXT NOT NULL, tool_name TEXT NOT NULL, est_calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, tool_name))"
+        )
+        .run();
+      mcpStatsTableEnsured = true;
+    }
+    await db
+      .prepare(
+        "INSERT INTO mcp_daily_stats (day, tool_name, est_calls) VALUES (?1, ?2, ?3) ON CONFLICT(day, tool_name) DO UPDATE SET est_calls = est_calls + ?3"
+      )
+      .bind(day, toolName, MCP_STATS_SAMPLE_RATE)
+      .run();
+  } catch {
+    // Non-blocking telemetry
+  }
+}
+
 async function executeMcpTool(name, args, request, env) {
   const reqUrl = new URL(request.url);
   const originBase = `${reqUrl.protocol}//${reqUrl.host}`;
@@ -118,36 +161,25 @@ async function executeMcpTool(name, args, request, env) {
     const rawQ = String(args?.query || "").trim().slice(0, 80);
     const category = String(args?.category || "").trim();
     const region = String(args?.region || "all").trim().toLowerCase();
-    const pricing = String(args?.pricing || "all").trim().toLowerCase();
+    const pricing = String(args?.pricing || "all").trim();
     const limit = Math.max(1, Math.min(30, Number(args?.limit) || 10));
 
-    const terms = rawQ ? rawQ.split(/\s+/).filter(Boolean).slice(0, 6) : [];
-    const groups = terms.map(expandTermGroup);
-    const scored = [];
+    const { totalMatches, items } = searchEdgeCatalog(index, {
+      q: rawQ,
+      category,
+      region,
+      pricing,
+      limit,
+    });
 
-    for (const it of index.items) {
-      if (category && it.category !== category) continue;
-      if (region === "domestic" && !isDomestic(it)) continue;
-      if (region === "overseas" && isDomestic(it)) continue;
-      if (pricing && pricing !== "all") {
-        const p = String(it.pricing || "").toLowerCase();
-        if (pricing === "free") {
-          if (p !== "完全免费" && p !== "开源免费") continue;
-        } else if (!p.includes(pricing)) continue;
-      }
-      const sc = scoreTool(it, groups);
-      if (sc < 0) continue;
-      scored.push({ sc, it });
-    }
-    scored.sort((a, b) => b.sc - a.sc || a.it.name.localeCompare(b.it.name));
-    const results = scored.slice(0, limit).map(({ it }) => ({
-      name: it.name,
-      url: it.url,
-      domain: it.domain,
+    const results = items.map((it) => ({
+      name: it.name || "",
+      url: canonicalToolUrl(it),
+      domain: it.domain || "",
       category: it.category || "其他工具",
       access: regionLabel(it),
       pricing: it.pricing || "免费额度",
-      description: it.description,
+      description: it.description || "",
       detail_page: `${originBase}/tool/${it.slug}/`,
     }));
 
@@ -156,7 +188,7 @@ async function executeMcpTool(name, args, request, env) {
         {
           type: "text",
           text: JSON.stringify(
-            { total_matches: scored.length, returned: results.length, items: results },
+            { total_matches: totalMatches, returned: results.length, items: results },
             null,
             2
           ),
@@ -166,11 +198,11 @@ async function executeMcpTool(name, args, request, env) {
   }
 
   if (name === "get_tool_alternatives") {
-    const index = await ensureRuntimeIndex(request, env);
     const q = String(args?.tool || "").trim().toLowerCase();
     if (!q) {
       return { isError: true, content: [{ type: "text", text: "Missing required parameter: tool" }] };
     }
+    const index = await ensureRuntimeIndex(request, env);
     const preferDomestic = args?.prefer_domestic !== false;
     const limit = Math.max(1, Math.min(20, Number(args?.limit) || 8));
 
@@ -181,6 +213,7 @@ async function executeMcpTool(name, args, request, env) {
 
     if (!target) {
       return {
+        isError: true,
         content: [
           {
             type: "text",
@@ -195,11 +228,11 @@ async function executeMcpTool(name, args, request, env) {
       ? [...peers.filter((p) => isDomestic(p)), ...peers.filter((p) => !isDomestic(p))]
       : peers;
     const alternatives = ordered.slice(0, limit).map((alt) => ({
-      name: alt.name,
-      url: alt.url,
+      name: alt.name || "",
+      url: canonicalToolUrl(alt),
       access: regionLabel(alt),
       pricing: alt.pricing || "免费额度",
-      description: alt.description,
+      description: alt.description || "",
       detail_page: `${originBase}/tool/${alt.slug}/`,
     }));
 
@@ -210,13 +243,13 @@ async function executeMcpTool(name, args, request, env) {
           text: JSON.stringify(
             {
               target: {
-                name: target.name,
-                url: target.url,
-                domain: target.domain,
-                category: target.category,
+                name: target.name || "",
+                url: canonicalToolUrl(target),
+                domain: target.domain || "",
+                category: target.category || "其他工具",
                 access: regionLabel(target),
                 pricing: target.pricing || "免费额度",
-                description: target.description,
+                description: target.description || "",
                 detail_page: `${originBase}/tool/${target.slug}/`,
               },
               alternatives,
@@ -241,12 +274,12 @@ async function executeMcpTool(name, args, request, env) {
       list = list.filter((n) => `${n.title || ""} ${n.summary || ""} ${n.source_name || ""}`.toLowerCase().includes(kw));
     }
     const items = list.slice(0, limit).map((n) => ({
-      title: n.title,
-      published_at: n.published_at || n.date,
+      title: n.title || "",
+      published_at: n.published_at || n.date || "",
       source: n.source_name || "AI快讯",
       topic: n.topic || "行业速递",
-      summary: n.summary,
-      url: String(n.url || "").startsWith("/") ? `${originBase}${n.url}` : n.url,
+      summary: n.summary || "",
+      url: String(n.url || "").startsWith("/") ? `${originBase}${n.url}` : n.url || "",
     }));
     return {
       content: [{ type: "text", text: JSON.stringify({ returned: items.length, items }, null, 2) }],
@@ -256,8 +289,8 @@ async function executeMcpTool(name, args, request, env) {
   return { isError: true, content: [{ type: "text", text: `Unknown tool: ${name}` }] };
 }
 
-async function handleRpcMessage(msg, request, env) {
-  if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0") {
+async function handleRpcMessage(msg, request, env, waitUntilFn) {
+  if (!msg || typeof msg !== "object" || Array.isArray(msg) || msg.jsonrpc !== "2.0") {
     return { jsonrpc: "2.0", id: msg?.id ?? null, error: { code: -32600, message: "Invalid JSON-RPC 2.0 request" } };
   }
 
@@ -286,7 +319,7 @@ async function handleRpcMessage(msg, request, env) {
         serverInfo: {
           name: "ai-nav-hub-mcp",
           title: SITE_CONFIG.brandName,
-          version: "1.1.0",
+          version: "1.2.0",
         },
         instructions:
           `${SITE_CONFIG.brandName}（${originBase}/）官方远程 MCP 服务：可按关键词/场景/计费/国内直连检索已清洗的国内外 AI 工具库、查询任意海外工具的国内免翻墙平替，以及获取最新 OpenAI / Hugging Face / Hacker News 一手 AI 动态。`,
@@ -316,9 +349,13 @@ async function handleRpcMessage(msg, request, env) {
 
   if (method === "tools/call") {
     try {
-      const toolName = String(params?.name || "");
-      const toolArgs = params?.arguments || {};
+      const toolName = String(params?.name || "").trim();
+      const toolArgs = params?.arguments && typeof params.arguments === "object" ? params.arguments : {};
       const out = await executeMcpTool(toolName, toolArgs, request, env);
+      if (!out?.isError && env?.DB && toolName) {
+        const logTask = recordMcpCallSampled(env.DB, toolName);
+        if (typeof waitUntilFn === "function") waitUntilFn(logTask);
+      }
       return { jsonrpc: "2.0", id, result: out };
     } catch (err) {
       return {
@@ -332,11 +369,41 @@ async function handleRpcMessage(msg, request, env) {
   return { jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } };
 }
 
+function buildMcpResponseHeaders(request, negotiatedVersion = "") {
+  const reqVer = (request.headers.get("mcp-protocol-version") || "").trim();
+  const protoVer = negotiatedVersion || (SUPPORTED_VERSIONS.includes(reqVer) ? reqVer : "2025-03-26");
+  const headers = {
+    ...CORS_HEADERS,
+    "MCP-Protocol-Version": protoVer,
+  };
+  const sid = (request.headers.get("mcp-session-id") || "").trim();
+  if (sid) headers["Mcp-Session-Id"] = sid;
+  return headers;
+}
+
 export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
 export async function onRequestGet({ request }) {
+  // MCP Streamable HTTP spec: stateless server that does not offer an SSE stream MUST return 405
+  const accept = (request.headers.get("accept") || "").toLowerCase();
+  if (accept.includes("text/event-stream")) {
+    return new Response(
+      JSON.stringify({
+        error: "Method Not Allowed: stateless Streamable HTTP MCP server does not open GET SSE streams; send JSON-RPC 2.0 via POST.",
+      }),
+      {
+        status: 405,
+        headers: {
+          ...buildMcpResponseHeaders(request),
+          Allow: "POST, OPTIONS",
+          "Content-Type": "application/json; charset=utf-8",
+        },
+      }
+    );
+  }
+
   const reqUrl = new URL(request.url);
   const endpoint = `${reqUrl.protocol}//${reqUrl.host}/api/mcp`;
   return new Response(
@@ -371,19 +438,10 @@ export async function onRequestGet({ request }) {
   );
 }
 
-function buildMcpResponseHeaders(request, negotiatedVersion = "") {
-  const reqVer = (request.headers.get("mcp-protocol-version") || "").trim();
-  const protoVer = negotiatedVersion || (SUPPORTED_VERSIONS.includes(reqVer) ? reqVer : "2025-03-26");
-  const headers = {
-    ...CORS_HEADERS,
-    "MCP-Protocol-Version": protoVer,
-  };
-  const sid = (request.headers.get("mcp-session-id") || "").trim();
-  if (sid) headers["Mcp-Session-Id"] = sid;
-  return headers;
-}
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  const waitUntilFn = typeof context.waitUntil === "function" ? context.waitUntil.bind(context) : null;
 
-export async function onRequestPost({ request, env }) {
   const len = Number(request.headers.get("content-length") || 0);
   if (len > 65536) {
     return Response.json(
@@ -403,7 +461,16 @@ export async function onRequestPost({ request, env }) {
   }
 
   if (Array.isArray(body)) {
-    const responses = (await Promise.all(body.slice(0, 10).map((m) => handleRpcMessage(m, request, env)))).filter(Boolean);
+    // JSON-RPC 2.0 spec: empty batch MUST return Invalid Request (-32600)
+    if (body.length === 0) {
+      return Response.json(
+        { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request: empty batch" } },
+        { status: 400, headers: buildMcpResponseHeaders(request) }
+      );
+    }
+    const responses = (
+      await Promise.all(body.slice(0, 10).map((m) => handleRpcMessage(m, request, env, waitUntilFn)))
+    ).filter(Boolean);
     const negotiated = responses.find((r) => r?.result?.protocolVersion)?.result?.protocolVersion || "";
     const headers = buildMcpResponseHeaders(request, negotiated);
     if (responses.length === 0) {
@@ -412,7 +479,7 @@ export async function onRequestPost({ request, env }) {
     return Response.json(responses, { status: 200, headers });
   }
 
-  const reply = await handleRpcMessage(body, request, env);
+  const reply = await handleRpcMessage(body, request, env, waitUntilFn);
   const negotiated = reply?.result?.protocolVersion || "";
   const headers = buildMcpResponseHeaders(request, negotiated);
   if (!reply) {

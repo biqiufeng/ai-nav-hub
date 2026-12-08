@@ -19,7 +19,8 @@ export const SITE_CONFIG = {
   "contact": {
     "email": "",
     "wechat": "",
-    "github": "https://github.com/biqiufeng/ai-nav-hub"
+    "github": "https://github.com/biqiufeng/ai-nav-hub",
+    "inquiryEndpoint": "/api/partner-inquiry"
   },
   "showPartnerNav": true
 };

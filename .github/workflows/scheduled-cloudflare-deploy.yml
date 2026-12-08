@@ -2,10 +2,8 @@ name: Scheduled Crawl & Cloudflare Pages Deploy
 
 on:
   schedule:
-    # 每日 04:00 CST (UTC+8) = UTC 20:00 全量抓取工具索引 + 热榜 + AI资讯
+    # 每日 04:00 CST (UTC+8) = UTC 20:00 全量抓取工具索引 + 热榜 + AI资讯（30 次/月，热榜与资讯已由 Edge API 实时缓存）
     - cron: "0 20 * * *"
-    # 每 2 小时第 15 分钟增量刷新全网摸鱼热榜与 AI资讯（控制月部署次数 < 500 免费额度）
-    - cron: "15 */2 * * *"
   workflow_dispatch:
     inputs:
       mode:
@@ -42,8 +40,6 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "run_mode=${{ inputs.mode }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" = "15 */2 * * *" ]; then
-            echo "run_mode=hotlist" >> "$GITHUB_OUTPUT"
           else
             echo "run_mode=full" >> "$GITHUB_OUTPUT"
           fi
@@ -134,6 +130,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Verify data invariants & Edge parity (CI quality gate)
+        shell: bash
+        run: |
+          python3 scripts/verify_invariants.py --web-dir web
+          node scripts/verify_edge_parity.mjs
 
       - name: Stage private ops dashboard (if configured)
         env:

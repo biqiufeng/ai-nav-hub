@@ -86,6 +86,21 @@ def load_site_config(repo_root, base_url_override=""):
     return cfg
 
 
+def write_if_changed(path, text):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    raw = text.encode("utf-8")
+    if os.path.isfile(path):
+        try:
+            with open(path, "rb") as f:
+                if f.read() == raw:
+                    return False
+        except Exception:
+            pass
+    with open(path, "wb") as f:
+        f.write(raw)
+    return True
+
+
 def sync_edge_site_config(repo_root, cfg):
     """Writes edge-lib/site-config.js from site.config.json so Pages Functions never drift."""
     edge_dir = os.path.join(repo_root, "edge-lib")
@@ -107,8 +122,7 @@ def sync_edge_site_config(repo_root, cfg):
         "// Auto-synced from site.config.json by crawler/build_seo_geo.py — do not drift manually.\n"
         f"export const SITE_CONFIG = {json.dumps(js_obj, ensure_ascii=False, indent=2)};\n"
     )
-    with open(out_path, "w", encoding="utf-8") as f:
-        f.write(content)
+    write_if_changed(out_path, content)
 
 
 def render_verification_meta_tags(cfg):
@@ -190,12 +204,19 @@ def render_footer_html(cfg, rel_root="./"):
   </footer>"""
 
 
-def build_featured_sponsored_section(cfg, rel_root="./"):
+def build_featured_sponsored_section(cfg, rel_root="./", category_filter="", track_source="sponsored"):
     """Renders non-intrusive sponsored featured tools ONLY when explicitly configured in site.config.json."""
     comm = cfg.get("commercial") or {}
     featured = comm.get("featured_tools") or []
     if not comm.get("enabled") or not featured:
         return ""
+
+    if category_filter:
+        matched = [
+            item for item in featured
+            if not item.get("category") or item.get("category") == category_filter
+        ]
+        featured = matched or featured
 
     cards = []
     for item in featured[:6]:
@@ -204,16 +225,22 @@ def build_featured_sponsored_section(cfg, rel_root="./"):
         desc = (item.get("description") or "").strip()
         tag = (item.get("badge") or item.get("tag") or "精选赞助").strip()
         cat_label = (item.get("category") or "").strip()
+        tid = (item.get("id") or "").strip()
         if not name or not url:
             continue
         dom = urllib.parse.urlsplit(url).netloc.replace("www.", "")
         cat_chip = f'<span class="tag-chip">{esc(cat_label)}</span>' if cat_label else ""
+        track_attrs = (
+            f' data-track-tool="{esc(tid)}" data-track-source="{esc(track_source)}"'
+            if tid
+            else f' data-track-source="{esc(track_source)}"'
+        )
         cards.append(f"""        <article class="plan-card plan-card--sponsored">
           <header class="plan-card__head">
             <div class="plan-card__chips">
               <span class="tag-chip tag-chip--sponsored">{esc(tag)}</span>{cat_chip}
             </div>
-            <h3 class="plan-card__title"><a class="card-link" href="{esc(url)}" target="_blank" rel="sponsored noopener noreferrer">{esc(name)}</a></h3>
+            <h3 class="plan-card__title"><a class="card-link" href="{esc(url)}" target="_blank" rel="sponsored noopener noreferrer"{track_attrs}>{esc(name)}</a></h3>
           </header>
           <p class="plan-card__desc">{esc(desc)}</p>
           <footer class="plan-card__foot">
@@ -272,10 +299,10 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
     <section class="seo-hero">
       <span class="seo-hero__eyebrow">纯净 AI 检索底座 · 开源透明治理</span>
       <h1 class="seo-hero__title">关于 {esc(brand)}（{esc(brand_en)}）</h1>
-      <p class="seo-hero__desc">{esc(brand)}是一个面向中文开发者、创作者与企业团队的纯净 AI 工具聚合与 Agent 开放检索平台。我们每日自动同步并清洗全网 9 大公开 AI 目录，去除死链、跟踪参数与非 AI 噪声，当前收录 {total_items:,} 款已校验 AI 工具，并为 {flagship_count:,} 款高共识产品生成独立平替对比页。</p>
+      <p class="seo-hero__desc">{esc(brand)}是一个面向中文开发者、创作者与企业团队的纯净 AI 工具聚合与 Agent 开放检索平台。我们每日自动同步并清洗全网 9 大公开 AI 目录，去除死链、跟踪参数与非 AI 噪声，当前收录 {total_items:,} 款已校验 AI 工具（含 {flagship_count:,} 款多源共识精选工具，并为全库提供独立平替对比页）。</p>
       <div class="seo-hero__stats">
         <span class="stat-pill">已清洗 AI 工具 <strong>{total_items:,} 款</strong></span>
-        <span class="stat-pill">独立平替页 <strong>{flagship_count:,} 页</strong></span>
+        <span class="stat-pill">多源共识精选 <strong>{flagship_count:,} 款</strong></span>
         <span class="stat-pill">开放协议 <strong>MCP / OpenAPI 3.1</strong></span>
         <a class="btn-primary btn-compact" href="../api/mcp">接入远程 MCP 服务 →</a>
       </div>
@@ -347,20 +374,19 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
         ],
     }
     about_dir = os.path.join(web_dir, "about")
-    os.makedirs(about_dir, exist_ok=True)
-    with open(os.path.join(about_dir, "index.html"), "w", encoding="utf-8") as f:
-        f.write(
-            page_shell_html_fn(
-                rel_root="../",
-                title=f"关于我们 · 收录标准与开放生态 · {brand}",
-                description=f"了解 {brand}（{brand_en}）的产品定位、多源共识清洗机制、MCP/OpenAPI 开放接口与联系方式。",
-                canonical_url=about_url,
-                active_nav="",
-                json_ld_obj=about_ld,
-                main_html=about_main,
-                keywords=f"关于{brand},AI导航收录标准,MCP服务,开放AI目录",
-            )
-        )
+    write_if_changed(
+        os.path.join(about_dir, "index.html"),
+        page_shell_html_fn(
+            rel_root="../",
+            title=f"关于我们 · 收录标准与开放生态 · {brand}",
+            description=f"了解 {brand}（{brand_en}）的产品定位、多源共识清洗机制、MCP/OpenAPI 开放接口与联系方式。",
+            canonical_url=about_url,
+            active_nav="",
+            json_ld_obj=about_ld,
+            main_html=about_main,
+            keywords=f"关于{brand},AI导航收录标准,MCP服务,开放AI目录",
+        ),
+    )
     generated_urls.append((about_url, today_str, "monthly", "0.7"))
 
     # 2. /privacy/
@@ -409,19 +435,18 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
         "inLanguage": "zh-CN",
     }
     privacy_dir = os.path.join(web_dir, "privacy")
-    os.makedirs(privacy_dir, exist_ok=True)
-    with open(os.path.join(privacy_dir, "index.html"), "w", encoding="utf-8") as f:
-        f.write(
-            page_shell_html_fn(
-                rel_root="../",
-                title=f"隐私政策 · {brand}",
-                description=f"{brand} 隐私政策：免登录架构、本地收藏存储、匿名统计与第三方外链说明。",
-                canonical_url=privacy_url,
-                active_nav="",
-                json_ld_obj=privacy_ld,
-                main_html=privacy_main,
-            )
-        )
+    write_if_changed(
+        os.path.join(privacy_dir, "index.html"),
+        page_shell_html_fn(
+            rel_root="../",
+            title=f"隐私政策 · {brand}",
+            description=f"{brand} 隐私政策：免登录架构、本地收藏存储、匿名统计与第三方外链说明。",
+            canonical_url=privacy_url,
+            active_nav="",
+            json_ld_obj=privacy_ld,
+            main_html=privacy_main,
+        ),
+    )
     generated_urls.append((privacy_url, today_str, "yearly", "0.4"))
 
     # 3. /disclaimer/
@@ -467,19 +492,18 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
         "inLanguage": "zh-CN",
     }
     disc_dir = os.path.join(web_dir, "disclaimer")
-    os.makedirs(disc_dir, exist_ok=True)
-    with open(os.path.join(disc_dir, "index.html"), "w", encoding="utf-8") as f:
-        f.write(
-            page_shell_html_fn(
-                rel_root="../",
-                title=f"免责声明与收录规范 · {brand}",
-                description=f"{brand} 免责声明、AI 工具收录合规红线与官方版权更正下架通道。",
-                canonical_url=disc_url,
-                active_nav="",
-                json_ld_obj=disc_ld,
-                main_html=disc_main,
-            )
-        )
+    write_if_changed(
+        os.path.join(disc_dir, "index.html"),
+        page_shell_html_fn(
+            rel_root="../",
+            title=f"免责声明与收录规范 · {brand}",
+            description=f"{brand} 免责声明、AI 工具收录合规红线与官方版权更正下架通道。",
+            canonical_url=disc_url,
+            active_nav="",
+            json_ld_obj=disc_ld,
+            main_html=disc_main,
+        ),
+    )
     generated_urls.append((disc_url, today_str, "yearly", "0.4"))
 
     # 4. /partner/ (Lightweight, restrained commercialization landing page)
@@ -499,7 +523,7 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
       <p class="seo-hero__desc">{esc(disclosure)}</p>
       <div class="seo-hero__stats">
         <span class="stat-pill">收录规模 <strong>{total_items:,} 款纯 AI 工具</strong></span>
-        <span class="stat-pill">独立详情页 <strong>{flagship_count:,} 页</strong></span>
+        <span class="stat-pill">多源共识精选 <strong>{flagship_count:,} 款</strong></span>
         <span class="stat-pill">开放分发 <strong>Web + MCP + OpenAPI + llms.txt</strong></span>
         <button class="btn-primary btn-compact" type="button" command="show-modal" commandfor="submitToolDialog">先免费提交产品收录 →</button>
       </div>
@@ -572,11 +596,44 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
 
     <section class="seo-section" id="partnerContact" aria-labelledby="partnerRulesHeading">
       <div class="seo-section__head">
-        <h2 class="seo-section__title" id="partnerRulesHeading">合作审核红线与对接方式</h2>
+        <h2 class="seo-section__title" id="partnerRulesHeading">合作审核红线与私密意向提交</h2>
       </div>
       <div class="prose-card">
         <p><strong>合规红线</strong>：仅接受合法合规、真实可用的 AI 产品、大模型服务、开发工具与云基础设施合作；明确拒绝博彩、医疗夸大宣传、金融欺诈、盗版资源及强制诱导下载类产品。</p>
-        <p><strong>合作对接</strong>（请附公司/产品名称、官网 URL 与意向合作方向）：</p>
+        <form class="submit-form partner-inquiry-form" id="partnerInquiryForm" action="../api/partner-inquiry" method="POST" novalidate>
+          <input type="text" name="website_hp" tabindex="-1" aria-hidden="true" autocomplete="off" class="sr-only">
+          <div class="form-field">
+            <label for="piName">公司或产品名称 <span class="req-mark" aria-hidden="true">*</span></label>
+            <input id="piName" name="name" type="text" maxlength="80" required placeholder="例如：某 AI 开发工具 / 团队名">
+          </div>
+          <div class="form-field">
+            <label for="piContact">联系邮箱或微信号（仅内部审核可见，绝不公开） <span class="req-mark" aria-hidden="true">*</span></label>
+            <input id="piContact" name="contact" type="text" maxlength="80" required placeholder="name@company.com 或微信号">
+          </div>
+          <div class="form-field">
+            <label for="piType">意向合作类型</label>
+            <select id="piType" name="type">
+              <option value="featured_slot">垂直分类 / 场景专题精选赞助位</option>
+              <option value="fast_track">新品极速审核与官方校准</option>
+              <option value="review_mcp">深度评测专栏 &amp; MCP 生态联名</option>
+              <option value="white_label">私有化 AI 导航站定制部署</option>
+              <option value="other">其他合作咨询</option>
+            </select>
+          </div>
+          <div class="form-field">
+            <label for="piUrl">产品官网链接</label>
+            <input id="piUrl" name="url" type="url" inputmode="url" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="300" placeholder="https://example.com">
+          </div>
+          <div class="form-field">
+            <label for="piMessage">合作需求与周期说明 <span class="req-mark" aria-hidden="true">*</span></label>
+            <textarea id="piMessage" name="message" rows="3" maxlength="500" required placeholder="简述期望投放位置、合作周期或定制需求"></textarea>
+          </div>
+          <p class="submit-form__error" id="partnerFormStatus" role="status" aria-live="polite"></p>
+          <div class="tool-dialog__actions submit-form__actions">
+            <button class="btn-primary" id="partnerSubmitBtn" type="submit">私密提交合作意向</button>
+          </div>
+        </form>
+        <p style="margin-top:16px;"><strong>其他公开对接渠道</strong>：</p>
         <ul>
 {contact_list_html}
         </ul>
@@ -591,20 +648,19 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
             "inLanguage": "zh-CN",
         }
         partner_dir = os.path.join(web_dir, "partner")
-        os.makedirs(partner_dir, exist_ok=True)
-        with open(os.path.join(partner_dir, "index.html"), "w", encoding="utf-8") as f:
-            f.write(
-                page_shell_html_fn(
-                    rel_root="../",
-                    title=f"商务合作与精选赞助 · {brand}",
-                    description=f"{brand} 轻量商务合作方案：官方免费收录与徽章互换、垂直分类精选赞助位、深度实测与 MCP 开发者生态合作。",
-                    canonical_url=partner_url,
-                    active_nav="",
-                    json_ld_obj=partner_ld,
-                    main_html=partner_main,
-                    keywords=f"{brand}合作,AI工具推广,AI导航赞助,MCP生态合作",
-                )
-            )
+        write_if_changed(
+            os.path.join(partner_dir, "index.html"),
+            page_shell_html_fn(
+                rel_root="../",
+                title=f"商务合作与精选赞助 · {brand}",
+                description=f"{brand} 轻量商务合作方案：官方免费收录与徽章互换、垂直分类精选赞助位、深度实测与 MCP 开发者生态合作。",
+                canonical_url=partner_url,
+                active_nav="",
+                json_ld_obj=partner_ld,
+                main_html=partner_main,
+                keywords=f"{brand}合作,AI工具推广,AI导航赞助,MCP生态合作",
+            ),
+        )
         if cfg.get("commercial", {}).get("show_partner_nav", True):
             generated_urls.append((partner_url, today_str, "monthly", "0.5"))
 
@@ -627,18 +683,18 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
         "name": f"页面未找到 (404) · {brand}",
         "inLanguage": "zh-CN",
     }
-    with open(os.path.join(web_dir, "404.html"), "w", encoding="utf-8") as f:
-        f.write(
-            page_shell_html_fn(
-                rel_root="/",
-                title=f"页面未找到 (404) · {brand}",
-                description=f"您访问的页面不存在，返回 {brand} 检索全部已清洗国内外 AI 工具。",
-                canonical_url="",
-                active_nav="",
-                json_ld_obj=not_found_ld,
-                main_html=not_found_main,
-                robots="noindex, follow",
-            )
-        )
+    write_if_changed(
+        os.path.join(web_dir, "404.html"),
+        page_shell_html_fn(
+            rel_root="/",
+            title=f"页面未找到 (404) · {brand}",
+            description=f"您访问的页面不存在，返回 {brand} 检索全部已清洗国内外 AI 工具。",
+            canonical_url="",
+            active_nav="",
+            json_ld_obj=not_found_ld,
+            main_html=not_found_main,
+            robots="noindex, follow",
+        ),
+    )
 
     return generated_urls

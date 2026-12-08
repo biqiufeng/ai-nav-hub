@@ -1,11 +1,12 @@
 /**
  * Cloudflare Pages Function: /api/submit
  * - POST /api/submit: Zero-login AI tool submission directly into Cloudflare D1 with honeypot spam guard,
- *   per-IP rate limit, and automatic backlink badge detection against active site domain & brand.
- * - GET /api/submit: Returns non-PII queue summary & recent items for the ops dashboard.
+ *   per-IP rate limit, optional submitter contact (email/WeChat), and automatic backlink badge detection.
+ * - GET /api/submit: Protected admin endpoint requiring valid `X-Admin-Token` header matching `env.ADMIN_TOKEN`
+ *   (fails closed with 401 Unauthorized to prevent public PII disclosure).
  */
 
-import { sha256Short, todayCstDate } from "../../edge-lib/catalog-runtime.js";
+import { isValidAdminToken, sha256Short, todayCstDate } from "../../edge-lib/catalog-runtime.js";
 import { SITE_CONFIG } from "../../edge-lib/site-config.js";
 
 const VALID_CATEGORIES = new Set([
@@ -23,10 +24,26 @@ const VALID_CATEGORIES = new Set([
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Accept",
+  "Access-Control-Allow-Headers": "Content-Type, Accept, X-Admin-Token",
 };
 
+const PRIVATE_HOST_RE =
+  /^(?:localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|169\.254\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|0\.0\.0\.0|\[?::1\]?|.*\.(?:local|internal|localhost))$/i;
+
+function isSafeExternalHostname(hostname) {
+  const h = String(hostname || "").trim().toLowerCase();
+  if (!h || !h.includes(".")) return false;
+  if (PRIVATE_HOST_RE.test(h)) return false;
+  return true;
+}
+
 async function detectBacklinkBadge(targetUrl, originBase, currentHost) {
+  try {
+    const parsed = new URL(targetUrl);
+    if (!isSafeExternalHostname(parsed.hostname)) return false;
+  } catch {
+    return false;
+  }
   const markers = [
     currentHost,
     ...(SITE_CONFIG.legacyHosts || []),
@@ -69,7 +86,15 @@ export async function onRequestOptions() {
   return new Response(null, { status: 204, headers: CORS_HEADERS });
 }
 
-export async function onRequestGet({ env }) {
+export async function onRequestGet({ request, env }) {
+  // P0 Security Gate: never expose D1 submission records / founder contact PII publicly
+  if (!isValidAdminToken(request, env)) {
+    return Response.json(
+      { ok: false, error: "Unauthorized" },
+      { status: 401, headers: { ...CORS_HEADERS, "Cache-Control": "no-store" } }
+    );
+  }
+
   if (!env?.DB) {
     return Response.json(
       { ok: true, pending_count: 0, broken_count: 0, submissions: [], reports: [] },
@@ -78,10 +103,18 @@ export async function onRequestGet({ env }) {
   }
 
   try {
-    const [subRes, repRes, cntSub, cntRep] = await Promise.all([
-      env.DB.prepare(
+    let subRes;
+    try {
+      subRes = await env.DB.prepare(
+        "SELECT id, name, url, domain, category, description, contact, has_badge, status, created_at FROM tool_submissions ORDER BY has_badge DESC, id DESC LIMIT 30"
+      ).all();
+    } catch {
+      subRes = await env.DB.prepare(
         "SELECT id, name, url, domain, category, description, has_badge, status, created_at FROM tool_submissions ORDER BY has_badge DESC, id DESC LIMIT 30"
-      ).all(),
+      ).all();
+    }
+
+    const [repRes, cntSub, cntRep] = await Promise.all([
       env.DB.prepare(
         "SELECT id, tool_id, tool_name, url, reason, created_at FROM broken_reports ORDER BY id DESC LIMIT 30"
       ).all(),
@@ -138,6 +171,7 @@ export async function onRequestPost({ request, env }) {
   const rawCat = String(data.category || "对话写作").trim();
   const category = VALID_CATEGORIES.has(rawCat) ? rawCat : "其他工具";
   const description = String(data.description || "").trim().slice(0, 240);
+  const contact = String(data.contact || "").replace(/[\r\n]+/g, " ").trim().slice(0, 80);
 
   if (!name || name.length < 2) {
     return Response.json({ ok: false, error: "请填写有效的 AI 工具名称（至少 2 个字符）。" }, { status: 400, headers: CORS_HEADERS });
@@ -149,7 +183,7 @@ export async function onRequestPost({ request, env }) {
     if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
       throw new Error("protocol");
     }
-    if (!parsedUrl.hostname.includes(".") || parsedUrl.hostname === "localhost") {
+    if (!isSafeExternalHostname(parsedUrl.hostname)) {
       throw new Error("hostname");
     }
   } catch {
@@ -198,6 +232,15 @@ export async function onRequestPost({ request, env }) {
     if (hasBadge && !dupCheck.has_badge) {
       await env.DB.prepare("UPDATE tool_submissions SET has_badge = 1 WHERE id = ?1").bind(dupCheck.id).run();
     }
+    if (contact) {
+      try {
+        await env.DB.prepare("UPDATE tool_submissions SET contact = ?1 WHERE id = ?2 AND (contact IS NULL OR contact = '')")
+          .bind(contact, dupCheck.id)
+          .run();
+      } catch {
+        // Ignore if legacy schema lacks contact column
+      }
+    }
     return Response.json(
       {
         ok: true,
@@ -211,11 +254,34 @@ export async function onRequestPost({ request, env }) {
     );
   }
 
-  const ins = await env.DB.prepare(
-    "INSERT INTO tool_submissions (name, url, domain, category, description, has_badge, status, ip_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8)"
-  )
-    .bind(name, cleanUrl, cleanDomain, category, description, hasBadge, ipHash, createdAt)
-    .run();
+  let ins;
+  try {
+    ins = await env.DB.prepare(
+      "INSERT INTO tool_submissions (name, url, domain, category, description, contact, has_badge, status, ip_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'pending', ?8, ?9)"
+    )
+      .bind(name, cleanUrl, cleanDomain, category, description, contact, hasBadge, ipHash, createdAt)
+      .run();
+  } catch (err) {
+    const msg = String(err?.message || "");
+    if (msg.includes("no such column") || msg.includes("has no column")) {
+      try {
+        await env.DB.prepare("ALTER TABLE tool_submissions ADD COLUMN contact TEXT DEFAULT ''").run();
+        ins = await env.DB.prepare(
+          "INSERT INTO tool_submissions (name, url, domain, category, description, contact, has_badge, status, ip_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'pending', ?8, ?9)"
+        )
+          .bind(name, cleanUrl, cleanDomain, category, description, contact, hasBadge, ipHash, createdAt)
+          .run();
+      } catch {
+        ins = await env.DB.prepare(
+          "INSERT INTO tool_submissions (name, url, domain, category, description, has_badge, status, ip_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8)"
+        )
+          .bind(name, cleanUrl, cleanDomain, category, description, hasBadge, ipHash, createdAt)
+          .run();
+      }
+    } else {
+      throw err;
+    }
+  }
 
   if (isFormPost) {
     return Response.redirect(`${new URL(request.url).origin}/?submitted=1`, 303);

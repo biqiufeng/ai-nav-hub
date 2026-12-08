@@ -13,7 +13,15 @@ import {
   initSubmitToolDialog,
   queueToolClickBeacon,
   yieldToMain,
-} from "./nav.js?v=8";
+} from "./nav.js?v=9";
+import {
+  formatAccessLabel,
+  expandSearchQuery,
+} from "./search-core.js?v=1";
+import {
+  buildSearchIndexChunked,
+  searchIndexed,
+} from "./search-engine.js?v=1";
 
 const CAT_ICONS = {
   "对话写作": `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
@@ -36,14 +44,14 @@ const QUICK_VIEWS = [
   { id: "favorites", label: "我的收藏" },
 ];
 
-const DEV_CATEGORIES = new Set(["编程开发", "办公效率", "图像设计", "Agent与自动化"]);
-
 function displayCategoryName(cat) {
   return cat || "其他工具";
 }
 
 const FAVORITES_KEY = "ai_nav_hub_favorites_v1";
 const REGION_KEY = "ai_nav_hub_region_v1";
+const TRENDING_CACHE_KEY = "ai_nav_hub_trending_cache_v1";
+const TRENDING_CACHE_TTL_MS = 15 * 60 * 1000;
 const PAGE_BATCH = 60;
 const SECTION_PREVIEW = 12;
 
@@ -53,6 +61,8 @@ const state = {
   isPartialCatalog: false,
   fullFetchPromise: null,
   items: [],
+  searchIndex: null,
+  itemById: new Map(),
   filtered: [],
   visibleLimit: PAGE_BATCH,
   region: loadRegion(),
@@ -60,9 +70,15 @@ const state = {
   pricingFilter: "all",
   trendingOnly: false,
   trendingById: {},
+  liveTrendingLoaded: false,
+  liveTrendingPromise: null,
   query: "",
   slugById: {},
   favorites: loadFavorites(),
+  favVersion: 0,
+  lastSidebarKey: "",
+  lastCatBarKey: "",
+  searchRafId: 0,
   activeTool: null,
   pendingFavoritesRefresh: false,
   loadFailed: false,
@@ -130,6 +146,7 @@ const showToast = createToast(els.toast);
 window.addEventListener("storage", (e) => {
   if (e.key === FAVORITES_KEY) {
     state.favorites = loadFavorites();
+    state.favVersion++;
     applyFilters(false);
   }
 });
@@ -299,93 +316,38 @@ new ResizeObserver(() => positionThumb(false)).observe(els.regionSegmented);
 document.fonts?.ready?.then(() => positionThumb(false));
 
 /* ---------- Filtering & sidebar rendering ---------- */
-function matchesRegion(item, region) {
-  if (region === "favorites") return state.favorites.has(item.id);
-  if (region === "hot") return (item.sources?.length || 0) >= 2;
-  if (region === "dev") return DEV_CATEGORIES.has(item.category);
-  if (region === "domestic") {
-    return Array.isArray(item.regions) ? item.regions.includes("domestic") : item.region === "domestic";
-  }
-  if (region === "overseas") {
-    return Array.isArray(item.regions) ? item.regions.includes("overseas") : item.region === "overseas";
-  }
-  return true;
-}
-
-function getBaseItems() {
-  return state.items.filter((i) => matchesRegion(i, state.region));
-}
-
 function isSectionMode() {
   return (
     state.region === "all" &&
     state.category === "全部" &&
     state.pricingFilter === "all" &&
+    !state.trendingOnly &&
     !state.query.trim()
   );
 }
 
-const SYNONYM_GROUPS = [
-  [["ppt", "slides", "幻灯片", "演示", "演示文稿"], ["ppt", "幻灯片", "演示文稿", "slides", "presentations"]],
-  [["生图", "画图", "绘画", "文生图", "draw"], ["文生图", "绘画", "图像生成", "text-to-image"]],
-  [["抠图", "去背景", "koutu"], ["抠图", "去背景", "背景替换", "remove background"]],
-  [["配音", "语音合成", "tts", "声音克隆", "peiyin"], ["配音", "语音合成", "tts", "声音克隆", "speech"]],
-  [["字幕", "转写", "录音转文字", "asr"], ["字幕", "语音转文字", "转写", "会议纪要", "transcri"]],
-  [["论文", "文献", "学术", "科研", "lunwen"], ["论文", "文献", "学术", "科研", "research", "consensus"]],
-  [["简历", "面试", "求职", "jianli"], ["简历", "面试", "求职", "招聘", "resume", "interview"]],
-  [["翻译", "互译", "fanyi"], ["翻译", "多语种", "本地化", "translat"]],
-  [["编程", "代码", "ide", "biancheng"], ["编程", "代码", "ide", "cursor", "copilot"]],
-  [["智能体", "agent", "mcp", "工作流"], ["智能体", "agent", "mcp", "工作流", "自动化"]],
-  [["免费", "白嫖", "free"], ["完全免费", "开源免费"]],
-  [["开源", "本地部署", "opensource"], ["开源免费", "github", "本地部署"]],
-  [["国内", "国产", "免翻墙", "直连"], ["国内直连", "cn_native"]],
-];
-
-function expandSearchQuery(rawQuery) {
-  const tokens = rawQuery.trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
-  const highlightTerms = [...tokens];
-  const groups = tokens.map((tok) => {
-    const set = new Set([tok]);
-    for (const [triggers, expansions] of SYNONYM_GROUPS) {
-      if (triggers.includes(tok)) {
-        expansions.forEach((ex) => set.add(ex.toLowerCase()));
-      }
+function getCategoryCountsForRegion(region) {
+  if (state.isPartialCatalog && region === "all" && state.globalCounts?.by_category) {
+    const counts = new Map();
+    for (const [k, v] of Object.entries(state.globalCounts.by_category)) {
+      counts.set(k, v);
     }
-    return [...set];
-  });
-  return { groups, highlightTerms };
-}
-
-function scoreToolSearch(item, groups) {
-  if (groups.length === 0) return item.score || 0;
-  const nameL = (item.name || "").toLowerCase();
-  const domL = (item.domain || "").toLowerCase();
-  const catL = (item.category || "").toLowerCase();
-  const priceL = (item.pricing || "").toLowerCase();
-  const accessL = `${item.access_mode || ""} ${formatAccessLabel(item, false)}`.toLowerCase();
-  const descL = (item.description || "").toLowerCase();
-  const fullHay = `${nameL} ${domL} ${catL} ${priceL} ${accessL} ${descL}`;
-
-  let rel = 0;
-  for (const alts of groups) {
-    let matched = false;
-    let best = 0;
-    for (const term of alts) {
-      if (!fullHay.includes(term)) continue;
-      matched = true;
-      let s = 40;
-      if (nameL === term) s = 1200;
-      else if (nameL.startsWith(term)) s = 650;
-      else if (nameL.includes(term)) s = 380;
-      else if (domL.startsWith(term) || domL === term) s = 320;
-      else if (priceL.includes(term) || catL.includes(term) || accessL.includes(term)) s = 220;
-      else if (descL.includes(term)) s = 90;
-      if (s > best) best = s;
-    }
-    if (!matched) return -1;
-    rel += best;
+    return { counts, total: state.globalCounts.all ?? state.items.length };
   }
-  return rel + (item.score || 0) * 0.25;
+  if (region === "favorites") {
+    const counts = new Map();
+    let total = 0;
+    for (const id of state.favorites) {
+      const it = state.itemById.get(id);
+      if (!it) continue;
+      counts.set(it.category, (counts.get(it.category) || 0) + 1);
+      total++;
+    }
+    return { counts, total };
+  }
+  const counts = state.searchIndex?.catCountsByRegion?.[region] || new Map();
+  const total = state.searchIndex?.regionCounts?.[region] ?? 0;
+  return { counts, total };
 }
 
 /* CSS Custom Highlight API (modern-web-guidance: highlight-text-ranges) */
@@ -470,43 +432,38 @@ function setRegion(nextRegion) {
 }
 
 function computeRegionCounts() {
-  const favCount = state.isPartialCatalog
-    ? state.favorites.size
-    : state.items.filter((i) => state.favorites.has(i.id)).length;
+  let favCount = 0;
+  if (state.isPartialCatalog) {
+    favCount = state.favorites.size;
+  } else {
+    for (const id of state.favorites) {
+      if (state.itemById.has(id)) favCount++;
+    }
+  }
+  const idxCounts = state.searchIndex?.regionCounts;
   if (state.isPartialCatalog && state.globalCounts) {
     return {
-      all: state.globalCounts.all ?? state.items.length,
-      hot: state.globalCounts.hot ?? state.items.filter((i) => matchesRegion(i, "hot")).length,
-      domestic: state.globalCounts.domestic ?? state.items.filter((i) => matchesRegion(i, "domestic")).length,
-      overseas: state.globalCounts.overseas ?? state.items.filter((i) => matchesRegion(i, "overseas")).length,
-      dev: state.globalCounts.dev ?? state.items.filter((i) => matchesRegion(i, "dev")).length,
+      all: state.globalCounts.all ?? idxCounts?.all ?? state.items.length,
+      hot: state.globalCounts.hot ?? idxCounts?.hot ?? 0,
+      domestic: state.globalCounts.domestic ?? idxCounts?.domestic ?? 0,
+      overseas: state.globalCounts.overseas ?? idxCounts?.overseas ?? 0,
+      dev: state.globalCounts.dev ?? idxCounts?.dev ?? 0,
       favorites: favCount,
     };
   }
   return {
-    all: state.items.length,
-    hot: state.items.filter((i) => matchesRegion(i, "hot")).length,
-    domestic: state.items.filter((i) => matchesRegion(i, "domestic")).length,
-    overseas: state.items.filter((i) => matchesRegion(i, "overseas")).length,
-    dev: state.items.filter((i) => matchesRegion(i, "dev")).length,
+    all: idxCounts?.all ?? state.items.length,
+    hot: idxCounts?.hot ?? 0,
+    domestic: idxCounts?.domestic ?? 0,
+    overseas: idxCounts?.overseas ?? 0,
+    dev: idxCounts?.dev ?? 0,
     favorites: favCount,
   };
 }
 
-function renderSidebarInto(hostEl, isMobile = false) {
-  const regionCounts = computeRegionCounts();
-
-  const baseItems = getBaseItems();
-  const catCounts = new Map();
-  if (state.isPartialCatalog && state.region === "all" && state.globalCounts?.by_category) {
-    for (const [k, v] of Object.entries(state.globalCounts.by_category)) {
-      catCounts.set(k, v);
-    }
-  } else {
-    for (const it of baseItems) {
-      catCounts.set(it.category, (catCounts.get(it.category) || 0) + 1);
-    }
-  }
+function renderSidebarInto(hostEl, isMobile = false, regionCounts = null, catCounts = null) {
+  const rCounts = regionCounts || computeRegionCounts();
+  const cCounts = catCounts || getCategoryCountsForRegion(state.region).counts;
 
   const frag = document.createDocumentFragment();
 
@@ -521,7 +478,7 @@ function renderSidebarInto(hostEl, isMobile = false) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "sidebar-item" + (state.region === qv.id ? " is-active" : "");
-    btn.innerHTML = `<span class="sidebar-item__left"><span class="sidebar-item__label">${qv.label}</span></span><span class="sidebar-item__count">${regionCounts[qv.id]}</span>`;
+    btn.innerHTML = `<span class="sidebar-item__left"><span class="sidebar-item__label">${qv.label}</span></span><span class="sidebar-item__count">${rCounts[qv.id]}</span>`;
     btn.addEventListener("click", () => {
       setRegion(qv.id);
       if (isMobile) closeDrawer();
@@ -543,7 +500,7 @@ function renderSidebarInto(hostEl, isMobile = false) {
   const sectionMode = isSectionMode();
   const navCategories = state.catalog?.categories || [];
   for (const cat of navCategories) {
-    const cnt = catCounts.get(cat) || 0;
+    const cnt = cCounts.get(cat) || 0;
     if (cnt === 0) continue;
     const iconSvg = CAT_ICONS[cat] || CAT_ICONS["其他工具"];
     const el = document.createElement(sectionMode ? "a" : "button");
@@ -569,6 +526,14 @@ function renderSidebarInto(hostEl, isMobile = false) {
   frag.appendChild(gCats);
 
   hostEl.replaceChildren(frag);
+}
+
+function syncSidebars(regionCounts, catCounts, force = false) {
+  const key = `${state.region}|${state.category}|${state.isPartialCatalog ? 1 : 0}|${state.items.length}|${state.favVersion}|${isSectionMode() ? 1 : 0}`;
+  if (!force && key === state.lastSidebarKey) return;
+  state.lastSidebarKey = key;
+  renderSidebarInto(els.desktopSidebar, false, regionCounts, catCounts);
+  renderSidebarInto(els.mobileSidebarHost, true, regionCounts, catCounts);
 }
 
 function setupScrollspy() {
@@ -618,11 +583,11 @@ function setupScrollspy() {
   sections.forEach((sec) => state.scrollspyObserver.observe(sec));
 }
 
-function updateCounts() {
-  const map = computeRegionCounts();
+function updateCounts(precomputed = null) {
+  const map = precomputed || computeRegionCounts();
   for (const [k, v] of Object.entries(map)) {
     const el = els.regionSegmented.querySelector(`[data-count="${k}"]`);
-    if (el) el.textContent = String(v);
+    if (el && el.textContent !== String(v)) el.textContent = String(v);
   }
 
   const showFavActions = state.region === "favorites" && map.favorites > 0;
@@ -634,27 +599,15 @@ function updateCounts() {
   positionThumb(false);
 }
 
-function renderCategories(baseItems) {
-  const counts = new Map();
-  if (state.isPartialCatalog && state.region === "all" && state.globalCounts?.by_category) {
-    for (const [k, v] of Object.entries(state.globalCounts.by_category)) {
-      counts.set(k, v);
-    }
-  } else {
-    for (const it of baseItems) {
-      counts.set(it.category, (counts.get(it.category) || 0) + 1);
-    }
-  }
-
+function renderCategories(counts, totalBaseLen, force = false) {
   const orderedCats = ["全部", ...(state.catalog?.categories || [])];
   if (state.category !== "全部" && !counts.get(state.category)) {
     state.category = "全部";
   }
 
-  const totalBaseLen =
-    state.isPartialCatalog && state.region === "all" && state.globalCounts?.all
-      ? state.globalCounts.all
-      : baseItems.length;
+  const catBarKey = `${state.region}|${state.category}|${state.isPartialCatalog ? 1 : 0}|${state.items.length}|${state.favVersion}`;
+  if (!force && catBarKey === state.lastCatBarKey) return;
+  state.lastCatBarKey = catBarKey;
 
   const frag = document.createDocumentFragment();
   for (const cat of orderedCats) {
@@ -696,21 +649,6 @@ function updateCardFavButton(btnEl, item, nowFaved) {
   btnEl.setAttribute("aria-label", nowFaved ? `取消收藏 ${item.name}` : `收藏 ${item.name}`);
   const poly = btnEl.querySelector("polygon");
   if (poly) poly.setAttribute("fill", nowFaved ? "currentColor" : "none");
-}
-
-function formatAccessLabel(item, compact = false) {
-  const am = item.access_mode || "";
-  const regs = Array.isArray(item.regions) ? item.regions : [item.region];
-  if (am === "cn_native" || regs.includes("domestic")) {
-    return compact ? "国内直连" : "国内直连";
-  }
-  if (am === "intl_network") {
-    return compact ? "需国际网络" : "海外主流 · 需国际网络";
-  }
-  if (item.cn_featured) {
-    return compact ? "海外直连" : "海外直连 · 国内热推";
-  }
-  return "海外直连";
 }
 
 function pricingChipClass(pricing) {
@@ -768,10 +706,6 @@ function createCardElement(item, index, animateEnter, deferIndex = 16) {
   favBtn.setAttribute("aria-label", isFaved ? `取消收藏 ${item.name}` : `收藏 ${item.name}`);
   favBtn.setAttribute("aria-pressed", String(isFaved));
   favBtn.innerHTML = `<svg viewBox="0 0 24 24" width="17" height="17" fill="${isFaved ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
-  favBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    toggleFavorite(item, favBtn);
-  });
 
   const safeHref = safeHttpUrl(item.url);
   if (safeHref) {
@@ -780,12 +714,10 @@ function createCardElement(item, index, animateEnter, deferIndex = 16) {
     visitLink.href = safeHref;
     visitLink.target = "_blank";
     visitLink.rel = "noopener noreferrer";
+    visitLink.dataset.trackTool = item.id;
+    visitLink.dataset.trackSource = "home";
     visitLink.setAttribute("aria-label", `直接访问 ${item.name}`);
     visitLink.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>`;
-    visitLink.addEventListener("click", (e) => {
-      e.stopPropagation();
-      queueToolClickBeacon(item.id, "./api/click");
-    });
     quick.append(favBtn, visitLink);
   } else {
     quick.append(favBtn);
@@ -829,19 +761,59 @@ function createCardElement(item, index, animateEnter, deferIndex = 16) {
 
   foot.append(tagsWrap, regHint);
   card.append(top, desc, foot);
-
-  card.addEventListener("click", () => openDialog(item));
-  card.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      openDialog(item);
-    }
-  });
-
   return card;
 }
 
-function renderSectionedView(items, animateEnter) {
+/* Single delegated listeners on #catalogContainer (replaces 324+ per-card listeners) */
+els.catalogContainer?.addEventListener("click", (e) => {
+  const target = e.target;
+  if (!(target instanceof Element)) return;
+
+  const moreBtn = target.closest(".cat-section__more[data-cat]");
+  if (moreBtn instanceof HTMLButtonElement) {
+    state.category = moreBtn.dataset.cat || "全部";
+    state.visibleLimit = PAGE_BATCH;
+    if (state.isPartialCatalog) hydrateFullCatalog();
+    applyFilters(true);
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    return;
+  }
+
+  const favBtn = target.closest("button[data-fav-for]");
+  if (favBtn instanceof HTMLButtonElement) {
+    e.stopPropagation();
+    const item = state.itemById.get(favBtn.dataset.favFor || "");
+    if (item) toggleFavorite(item, favBtn);
+    return;
+  }
+
+  const visitLink = target.closest("a[data-track-tool]");
+  if (visitLink instanceof HTMLAnchorElement) {
+    e.stopPropagation();
+    const toolId = visitLink.dataset.trackTool;
+    if (toolId) {
+      queueToolClickBeacon(toolId, "./api/click", visitLink.dataset.trackSource || "home");
+    }
+    return;
+  }
+
+  const card = target.closest(".tool-card[data-id]");
+  if (card instanceof HTMLElement) {
+    const item = state.itemById.get(card.dataset.id || "");
+    if (item) openDialog(item);
+  }
+});
+
+els.catalogContainer?.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const target = e.target;
+  if (!(target instanceof HTMLElement) || !target.matches(".tool-card[data-id]")) return;
+  e.preventDefault();
+  const item = state.itemById.get(target.dataset.id || "");
+  if (item) openDialog(item);
+});
+
+function renderSectionedView(items, animateEnter, catCounts = null) {
   const byCat = new Map();
   for (const cat of state.catalog?.categories || []) {
     byCat.set(cat, []);
@@ -856,9 +828,15 @@ function renderSectionedView(items, animateEnter) {
 
   for (const [cat, list] of byCat.entries()) {
     if (list.length === 0) continue;
+    const fullCount =
+      (state.isPartialCatalog && state.globalCounts?.by_category?.[cat]) ||
+      catCounts?.get(cat) ||
+      list.length;
+
     const sec = document.createElement("section");
     sec.className = "cat-section";
     sec.id = catSlug(cat);
+    sec.dataset.category = cat;
     sec.tabIndex = -1;
 
     const head = document.createElement("div");
@@ -866,19 +844,13 @@ function renderSectionedView(items, animateEnter) {
 
     const titleWrap = document.createElement("div");
     titleWrap.className = "cat-section__title-wrap";
-    titleWrap.innerHTML = `<span class="cat-section__icon" aria-hidden="true">${CAT_ICONS[cat] || CAT_ICONS["其他工具"]}</span><h2 class="cat-section__title">${cat}</h2><span class="cat-section__count">${list.length} 款</span>`;
+    titleWrap.innerHTML = `<span class="cat-section__icon" aria-hidden="true">${CAT_ICONS[cat] || CAT_ICONS["其他工具"]}</span><h2 class="cat-section__title">${cat}</h2><span class="cat-section__count">${fullCount} 款</span>`;
 
     const moreBtn = document.createElement("button");
     moreBtn.type = "button";
     moreBtn.className = "cat-section__more";
-    moreBtn.textContent = list.length > SECTION_PREVIEW ? `查看全部 ${list.length} 款 →` : "只看本类 →";
-    moreBtn.addEventListener("click", () => {
-      state.category = cat;
-      state.visibleLimit = PAGE_BATCH;
-      if (state.isPartialCatalog) hydrateFullCatalog();
-      applyFilters(true);
-      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
-    });
+    moreBtn.dataset.cat = cat;
+    moreBtn.textContent = fullCount > SECTION_PREVIEW ? `查看全部 ${fullCount} 款 →` : "只看本类 →";
 
     head.append(titleWrap, moreBtn);
 
@@ -899,41 +871,33 @@ function renderSectionedView(items, animateEnter) {
 }
 
 function applyFilters(animateEnter = false) {
-  updateCounts();
+  if (state.searchRafId) {
+    cancelAnimationFrame(state.searchRafId);
+    state.searchRafId = 0;
+  }
 
-  const baseItems = getBaseItems();
-  renderCategories(baseItems);
-  renderSidebarInto(els.desktopSidebar, false);
-  renderSidebarInto(els.mobileSidebarHost, true);
+  const regionCounts = computeRegionCounts();
+  updateCounts(regionCounts);
+
+  const { counts: catCounts, total: totalBaseLen } = getCategoryCountsForRegion(state.region);
+  renderCategories(catCounts, totalBaseLen);
+  syncSidebars(regionCounts, catCounts);
 
   const { groups, highlightTerms } = expandSearchQuery(state.query);
-  const scoredMatches = [];
-
-  for (const it of baseItems) {
-    if (state.category !== "全部") {
-      if (it.category !== state.category) continue;
-    }
-    if (state.pricingFilter !== "all") {
-      if ((it.pricing || "免费额度") !== state.pricingFilter) continue;
-    }
-    if (groups.length === 0) {
-      const clickBoost = (state.trendingById[it.id] || 0) * 25;
-      scoredMatches.push({ sc: (it.score || 0) + clickBoost, it });
-    } else {
-      const sc = scoreToolSearch(it, groups);
-      if (sc >= 0) scoredMatches.push({ sc: sc + (state.trendingById[it.id] || 0) * 15, it });
-    }
+  if (state.searchIndex) {
+    const scoredMatches = searchIndexed(state.searchIndex, {
+      groups,
+      region: state.region,
+      category: state.category,
+      pricing: state.pricingFilter,
+      favorites: state.favorites,
+      trendingById: state.trendingById,
+      trendingOnly: state.trendingOnly,
+    });
+    state.filtered = scoredMatches.map((x) => x.it);
+  } else {
+    state.filtered = [];
   }
-
-  if (groups.length > 0 || state.trendingOnly) {
-    scoredMatches.sort(
-      (a, b) =>
-        (state.trendingOnly ? (state.trendingById[b.it.id] || 0) - (state.trendingById[a.it.id] || 0) : 0) ||
-        b.sc - a.sc ||
-        a.it.name.localeCompare(b.it.name)
-    );
-  }
-  state.filtered = scoredMatches.map((x) => x.it);
 
   const totalDisplayed =
     state.isPartialCatalog && isSectionMode() && state.globalCounts?.all
@@ -962,7 +926,7 @@ function applyFilters(animateEnter = false) {
   els.emptyState.hidden = true;
 
   if (isSectionMode() && !state.trendingOnly) {
-    renderSectionedView(state.filtered, animateEnter);
+    renderSectionedView(state.filtered, animateEnter, catCounts);
     updateSearchHighlights([]);
   } else {
     const shown = state.filtered.slice(0, state.visibleLimit);
@@ -994,6 +958,7 @@ function toggleFavorite(item, btnEl = null) {
     if (!els.toolDialog.open) showToast(`已收藏 ${item.name}`);
   }
   saveFavorites();
+  state.favVersion++;
 
   const cardBtn = btnEl || els.catalogContainer.querySelector(`[data-fav-for="${CSS.escape(item.id)}"]`);
   if (els.toolDialog.open && state.region === "favorites") {
@@ -1002,9 +967,9 @@ function toggleFavorite(item, btnEl = null) {
     updateCounts();
   } else if (state.region !== "favorites") {
     if (cardBtn) updateCardFavButton(cardBtn, item, nowFaved);
-    updateCounts();
-    renderSidebarInto(els.desktopSidebar, false);
-    renderSidebarInto(els.mobileSidebarHost, true);
+    const rCounts = computeRegionCounts();
+    updateCounts(rCounts);
+    syncSidebars(rCounts, getCategoryCountsForRegion(state.region).counts);
   } else {
     applyFilters(false);
   }
@@ -1020,6 +985,7 @@ const clearFavConfirm = bindTwoStepConfirm(els.clearFavBtn, {
   onConfirm: () => {
     state.favorites.clear();
     saveFavorites();
+    state.favVersion++;
     showToast("已清空全部收藏");
     applyFilters(false);
   },
@@ -1116,14 +1082,27 @@ function openDialog(item) {
   }
 
   if (els.dialogAltsWrap && els.dialogAltsList) {
-    const domAlts = state.items
-      .filter(
-        (cand) =>
+    const domAlts = [];
+    const docs = state.searchIndex?.docs;
+    if (docs) {
+      for (let i = 0; i < docs.length && domAlts.length < 3; i++) {
+        const d = docs[i];
+        if (d.domFlag && d.it.category === item.category && d.it.id !== item.id) {
+          domAlts.push(d.it);
+        }
+      }
+    } else {
+      for (let i = 0; i < state.items.length && domAlts.length < 3; i++) {
+        const cand = state.items[i];
+        if (
           cand.id !== item.id &&
           cand.category === item.category &&
           (cand.access_mode === "cn_native" || cand.region === "domestic")
-      )
-      .slice(0, 3);
+        ) {
+          domAlts.push(cand);
+        }
+      }
+    }
     if (domAlts.length > 0) {
       const frag = document.createDocumentFragment();
       for (const alt of domAlts) {
@@ -1159,7 +1138,7 @@ function openDialog(item) {
 }
 
 els.dialogVisitBtn?.addEventListener("click", () => {
-  if (state.activeTool) queueToolClickBeacon(state.activeTool.id, "./api/click");
+  if (state.activeTool) queueToolClickBeacon(state.activeTool.id, "./api/click", "home");
 });
 
 els.dialogCopyBtn.addEventListener("click", () => {
@@ -1270,11 +1249,72 @@ els.subFiltersBar?.querySelectorAll("[data-pricing]").forEach((btn) => {
   });
 });
 
+function applyTrendingPayload(data) {
+  const rows = Array.isArray(data?.items)
+    ? data.items
+    : Array.isArray(data?.trending)
+      ? data.trending
+      : null;
+  if (!rows || rows.length === 0) return false;
+  const map = {};
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (row?.id && row.clicks > 0) map[row.id] = row.clicks;
+  }
+  if (Object.keys(map).length === 0) return false;
+  state.trendingById = map;
+  return true;
+}
+
+function ensureLiveTrending() {
+  if (state.liveTrendingLoaded) return Promise.resolve();
+  if (state.liveTrendingPromise) return state.liveTrendingPromise;
+
+  try {
+    const raw = sessionStorage.getItem(TRENDING_CACHE_KEY);
+    if (raw) {
+      const cached = JSON.parse(raw);
+      if (cached && Date.now() - Number(cached.ts || 0) < TRENDING_CACHE_TTL_MS) {
+        state.liveTrendingLoaded = true;
+        if (applyTrendingPayload(cached) && state.items.length > 0 && state.trendingOnly) {
+          applyFilters(false);
+        }
+        return Promise.resolve();
+      }
+    }
+  } catch {}
+
+  state.liveTrendingPromise = (async () => {
+    try {
+      const res = await fetch("./api/trending", { priority: "low" });
+      if (!res.ok) return;
+      const d = await res.json();
+      state.liveTrendingLoaded = true;
+      try {
+        sessionStorage.setItem(TRENDING_CACHE_KEY, JSON.stringify({ ts: Date.now(), items: d?.items || [] }));
+      } catch {}
+      if (applyTrendingPayload(d) && state.items.length > 0 && state.trendingOnly) {
+        applyFilters(false);
+      }
+    } catch {
+      // Static trending.json or default order remains active if live endpoint is unavailable
+    } finally {
+      state.liveTrendingPromise = null;
+    }
+  })();
+
+  return state.liveTrendingPromise;
+}
+
 els.trendingSortPill?.addEventListener("click", () => {
   state.trendingOnly = !state.trendingOnly;
   state.visibleLimit = PAGE_BATCH;
   els.trendingSortPill.classList.toggle("is-active", state.trendingOnly);
   els.trendingSortPill.setAttribute("aria-pressed", String(state.trendingOnly));
+  if (state.trendingOnly) {
+    if (state.isPartialCatalog) hydrateFullCatalog();
+    ensureLiveTrending();
+  }
   applyFilters(true);
 });
 
@@ -1288,7 +1328,12 @@ const searchController = bindSearchBox({
     if (state.isPartialCatalog && val.trim()) {
       hydrateFullCatalog();
     }
-    applyFilters(false);
+    if (!state.searchRafId) {
+      state.searchRafId = requestAnimationFrame(() => {
+        state.searchRafId = 0;
+        applyFilters(false);
+      });
+    }
   },
   enableGlobalShortcut: true,
 });
@@ -1378,18 +1423,46 @@ function hydrateFullCatalog({ priority = "auto" } = {}) {
       const fullItems = await normalizeCatalogItemsChunked(
         Array.isArray(fullCatalog.items) ? fullCatalog.items : []
       );
+      const fullIndex = await buildSearchIndexChunked(fullItems, yieldToMain, 50);
+
       state.catalog = fullCatalog;
       state.items = fullItems;
+      state.searchIndex = fullIndex;
+      state.itemById = fullIndex.byId;
       state.isPartialCatalog = false;
+      state.lastSidebarKey = "";
+      state.lastCatBarKey = "";
 
       if (!isSectionMode() || state.trendingOnly) {
         applyFilters(false);
       } else {
-        updateCounts();
-        renderCategories(getBaseItems());
-        renderSidebarInto(els.desktopSidebar, false);
-        renderSidebarInto(els.mobileSidebarHost, true);
+        const rCounts = computeRegionCounts();
+        const { counts: cCounts, total: totalBaseLen } = getCategoryCountsForRegion(state.region);
+        updateCounts(rCounts);
+        renderCategories(cCounts, totalBaseLen, true);
+        syncSidebars(rCounts, cCounts, true);
         els.resultCounter.textContent = `共 ${state.items.length} 款工具`;
+
+        const renderedSections = els.catalogContainer.querySelectorAll(".cat-section[data-category]");
+        let nonEmptyCats = 0;
+        for (const v of cCounts.values()) {
+          if (v > 0) nonEmptyCats++;
+        }
+        if (renderedSections.length !== nonEmptyCats) {
+          applyFilters(false);
+        } else {
+          renderedSections.forEach((sec) => {
+            const cat = sec.dataset.category;
+            const cnt = cCounts.get(cat);
+            if (typeof cnt !== "number") return;
+            const countEl = sec.querySelector(".cat-section__count");
+            if (countEl) countEl.textContent = `${cnt} 款`;
+            const moreBtn = sec.querySelector(".cat-section__more");
+            if (moreBtn) {
+              moreBtn.textContent = cnt > SECTION_PREVIEW ? `查看全部 ${cnt} 款 →` : "只看本类 →";
+            }
+          });
+        }
       }
     } catch {
       // Keep working seamlessly on hot shard if full fetch fails on flaky connection
@@ -1413,17 +1486,12 @@ async function init() {
   const initialPricing = params.get("pricing");
   const sharedFavs = params.get("favs");
 
-  // Deprioritize background 7-day click heat fetch so first-screen hot shard renders first
-  fetch("./api/trending", { priority: "low" })
+  // Load static 7-day click snapshot (0 Edge Function calls); live /api/trending is fetched lazily on pill click
+  fetch("./data/trending.json", { priority: "low" })
     .then((r) => (r.ok ? r.json() : null))
     .then((d) => {
-      if (Array.isArray(d?.items) && d.items.length > 0) {
-        const map = {};
-        for (const row of d.items) {
-          if (row.id && row.clicks > 0) map[row.id] = row.clicks;
-        }
-        state.trendingById = map;
-        if (state.items.length > 0 && state.trendingOnly) applyFilters(false);
+      if (applyTrendingPayload(d) && state.items.length > 0 && state.trendingOnly) {
+        applyFilters(false);
       }
     })
     .catch(() => {});
@@ -1452,6 +1520,7 @@ async function init() {
     if (ids.length > 0) {
       ids.forEach((id) => state.favorites.add(id));
       saveFavorites();
+      state.favVersion++;
       state.region = "favorites";
       importedFavCount = ids.length;
       const cleanUrl = new URL(location.href);
@@ -1492,13 +1561,19 @@ async function init() {
         const hotRes = await fetch("./data/catalog-hot.json");
         if (hotRes.ok) {
           const hotData = await hotRes.json();
+          const hotItems = await normalizeCatalogItemsChunked(
+            Array.isArray(hotData.items) ? hotData.items : []
+          );
+          const hotIndex = await buildSearchIndexChunked(hotItems, yieldToMain, 50);
           state.loadFailed = false;
           state.catalog = hotData;
           state.globalCounts = hotData.global_counts || null;
           state.isPartialCatalog = Boolean(hotData.is_partial);
-          state.items = await normalizeCatalogItemsChunked(
-            Array.isArray(hotData.items) ? hotData.items : []
-          );
+          state.items = hotItems;
+          state.searchIndex = hotIndex;
+          state.itemById = hotIndex.byId;
+          state.lastSidebarKey = "";
+          state.lastCatBarKey = "";
           applyFilters(!hadPrerender);
           loadedHot = true;
         }
@@ -1509,12 +1584,18 @@ async function init() {
       const res = await fetch("./data/catalog.json");
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const catalog = await res.json();
+      const fullItems = await normalizeCatalogItemsChunked(
+        Array.isArray(catalog.items) ? catalog.items : []
+      );
+      const fullIndex = await buildSearchIndexChunked(fullItems, yieldToMain, 50);
       state.loadFailed = false;
       state.catalog = catalog;
       state.isPartialCatalog = false;
-      state.items = await normalizeCatalogItemsChunked(
-        Array.isArray(catalog.items) ? catalog.items : []
-      );
+      state.items = fullItems;
+      state.searchIndex = fullIndex;
+      state.itemById = fullIndex.byId;
+      state.lastSidebarKey = "";
+      state.lastCatBarKey = "";
       applyFilters(!hadPrerender);
       if (importedFavCount > 0) {
         showToast(`已导入分享的 ${importedFavCount} 款精选 AI 工具`);

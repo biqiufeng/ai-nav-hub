@@ -1,0 +1,99 @@
+/**
+ * Cloudflare Pages Function: GET /go/:slug
+ * Strict whitelist disclosed outbound partner redirector (<0.5 ms CPU, zero catalog.json load).
+ *
+ * Security & Compliance invariants:
+ * - Lookup ONLY against static whitelist edge-lib/affiliate-map.js (NEVER an open redirect).
+ * - Unknown / disabled slug -> 404 Not Found with X-Robots-Tag: noindex, nofollow.
+ * - Valid enabled slug -> 302 Temporary Redirect with X-Robots-Tag: noindex, nofollow,
+ *   Cache-Control: private, no-store, Referrer-Policy: no-referrer-when-downgrade.
+ * - Non-blocking D1 attribution logging via context.waitUntil() (graceful no-op when env.DB unset).
+ */
+
+import { resolveAffiliateTarget } from "../../edge-lib/affiliate-map.js";
+
+const BOT_UA_RE = /bot|spider|crawler|headless|curl|python|wget|lighthouse/i;
+const SAFE_PATH_RE = /^\/[a-z0-9/_\-.]{0,79}$/i;
+
+function todayCstDate() {
+  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function sanitizeSourcePath(request) {
+  const reqUrl = new URL(request.url);
+  const explicit = (reqUrl.searchParams.get("src") || "").trim().slice(0, 80);
+  if (explicit && SAFE_PATH_RE.test(explicit)) return explicit;
+
+  const referer = request.headers.get("referer") || "";
+  if (referer) {
+    try {
+      const refUrl = new URL(referer);
+      if (refUrl.host === reqUrl.host) {
+        const p = refUrl.pathname.slice(0, 80);
+        if (SAFE_PATH_RE.test(p)) return p;
+      }
+    } catch {}
+  }
+  return "/";
+}
+
+let goTableEnsured = false;
+
+async function logGoClick(db, slug, sourcePath, day) {
+  try {
+    if (!goTableEnsured) {
+      await db
+        .prepare(
+          "CREATE TABLE IF NOT EXISTS go_clicks (slug TEXT NOT NULL, source_path TEXT NOT NULL, channel TEXT NOT NULL, day TEXT NOT NULL, clicks INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (slug, source_path, channel, day))"
+        )
+        .run();
+      goTableEnsured = true;
+    }
+    await db
+      .prepare(
+        "INSERT INTO go_clicks (slug, source_path, channel, day, clicks) VALUES (?1, ?2, 'go', ?3, 1) ON CONFLICT(slug, source_path, channel, day) DO UPDATE SET clicks = clicks + 1"
+      )
+      .bind(slug, sourcePath, day)
+      .run();
+  } catch {
+    // Non-blocking attribution telemetry — never break redirect
+  }
+}
+
+export async function onRequestGet(context) {
+  const { request, env, params } = context;
+  const resolved = resolveAffiliateTarget(params?.slug);
+
+  if (!resolved) {
+    return new Response("Not Found", {
+      status: 404,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Robots-Tag": "noindex, nofollow",
+        "Cache-Control": "private, no-store",
+      },
+    });
+  }
+
+  const ua = (request.headers.get("user-agent") || "").slice(0, 96);
+  if (env?.DB && !BOT_UA_RE.test(ua)) {
+    const sourcePath = sanitizeSourcePath(request);
+    const day = todayCstDate();
+    const task = logGoClick(env.DB, resolved.slug, sourcePath, day);
+    if (typeof context.waitUntil === "function") {
+      context.waitUntil(task);
+    } else {
+      await task;
+    }
+  }
+
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: resolved.url,
+      "X-Robots-Tag": "noindex, nofollow",
+      "Cache-Control": "private, no-store",
+      "Referrer-Policy": "no-referrer-when-downgrade",
+    },
+  });
+}

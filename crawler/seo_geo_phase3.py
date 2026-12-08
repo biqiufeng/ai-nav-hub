@@ -7,15 +7,32 @@ SEO & GEO Phase 3 Extension Module for AI Nav Hub:
 4. Static SSR Pre-rendering + JSON-LD ItemList for /news/ and /moyu/ (zero empty JS shells for crawlers)
 5. OpenAPI 3.1.0 specification (/openapi.json) for AI Agents & LLM tool-use discovery
 """
+from collections import deque
 import html
 import json
 import os
 import re
+import shutil
 import urllib.parse
+
+from site_pages import write_if_changed
 
 
 def esc(val):
     return html.escape(str(val or ""), quote=True)
+
+
+_SC_ACADEMIC_RE = re.compile(
+    r"(论文|文献|学术|科研|引文|知网|降重|学术润色|查重|aigc检测|ai检测|scholar|academic|citation|literature|consensus|elicit|scispace|connectedpapers|semanticscholar|copyleaks|effidit|arxiv|gptzero)",
+    re.I,
+)
+_SC_INDIE_RE = re.compile(r"(零代码|无代码|建站|全栈|cursor|copilot|windsurf|ide\b)", re.I)
+_SC_VIDEO_RE = re.compile(r"(视频|剪辑|数字人|字幕|切片|短片|口播|video|sora|runway|kling|synthesia)", re.I)
+_SC_PPT_RE = re.compile(r"(\bppt\b|幻灯片|演示文稿|会议纪要|公文|周报|电子表格|excel|slides|gamma)", re.I)
+_SC_ECOM_RE = re.compile(r"(抠图|电商|海报|商品|模特|背景|修图|放大|logo|商拍|design|photo)", re.I)
+_SC_SEARCH_RE = re.compile(r"(ai搜索|搜索引擎|知乎直答|秘塔|metaso|perplexity|深度检索|联网搜索|无广告.*搜索)", re.I)
+_SC_VOICE_RE = re.compile(r"(配音|语音|tts|克隆|音乐|作曲|编曲|音频|降噪|播客|voice|speech|music|audio|suno)", re.I)
+_SC_JOB_RE = re.compile(r"(简历|面试|求职|招聘|校招|社招|职位|resume|\bcv\b|interview|job|career|hiring)", re.I)
 
 
 SCENE_CONFIGS = [
@@ -82,12 +99,7 @@ SCENE_CONFIGS = [
             "成稿与合规自查：使用文涌 Effidit 等学术润色工具优化中英表达，并用 CopyLeaks 校验原创合规性。",
         ],
         "filter_fn": lambda it: it.get("category") not in ("图像设计", "视频音频")
-        and bool(
-            re.search(
-                r"(论文|文献|学术|科研|引文|知网|降重|学术润色|查重|aigc检测|ai检测|scholar|academic|citation|literature|consensus|elicit|scispace|connectedpapers|semanticscholar|copyleaks|effidit|arxiv|gptzero)",
-                f"{it.get('name','')} {it.get('description','')} {it.get('domain','')}".lower(),
-            )
-        ),
+        and bool(_SC_ACADEMIC_RE.search(f"{it.get('name','')} {it.get('description','')} {it.get('domain','')}")),
     },
     {
         "slug": "indie-dev-stack",
@@ -103,7 +115,7 @@ SCENE_CONFIGS = [
             "联调与上线增长：配合 AI SQL 助手、自动化测试工具与 SEO 文案工具低成本完成独立产品冷启动。",
         ],
         "filter_fn": lambda it: it.get("category") == "编程开发"
-        or bool(re.search(r"(零代码|无代码|建站|全栈|cursor|copilot|windsurf|ide\b)", f"{it.get('name','')} {it.get('description','')}".lower())),
+        or bool(_SC_INDIE_RE.search(f"{it.get('name','')} {it.get('description','')}")),
     },
     {
         "slug": "short-video-creator",
@@ -119,7 +131,7 @@ SCENE_CONFIGS = [
             "后期混剪与分发：通过自动切片、语音转字幕与智能去冗余停顿工具一键导出竖屏成片。",
         ],
         "filter_fn": lambda it: it.get("category") == "视频音频"
-        and bool(re.search(r"(视频|剪辑|数字人|字幕|切片|短片|口播|video|sora|runway|kling|synthesia)", f"{it.get('name','')} {it.get('description','')} {it.get('domain','')}".lower())),
+        and bool(_SC_VIDEO_RE.search(f"{it.get('name','')} {it.get('description','')} {it.get('domain','')}")),
     },
     {
         "slug": "ppt-office-report",
@@ -135,7 +147,7 @@ SCENE_CONFIGS = [
             "表格数据与周报：用自然语言生成复杂函数与可视化图表，快速汇总成结构化工作周报。",
         ],
         "filter_fn": lambda it: it.get("category") == "办公效率"
-        or bool(re.search(r"(\bppt\b|幻灯片|演示文稿|会议纪要|公文|周报|电子表格|excel|slides|gamma)", f"{it.get('name','')} {it.get('description','')}".lower())),
+        or bool(_SC_PPT_RE.search(f"{it.get('name','')} {it.get('description','')}")),
     },
     {
         "slug": "ecommerce-design",
@@ -151,7 +163,7 @@ SCENE_CONFIGS = [
             "画质放大与多尺寸延展：将压缩模糊素材无损放大至 4K 印刷级清晰度，并自适应延展横竖版海报。",
         ],
         "filter_fn": lambda it: it.get("category") == "图像设计"
-        and bool(re.search(r"(抠图|电商|海报|商品|模特|背景|修图|放大|logo|商拍|design|photo)", f"{it.get('name','')} {it.get('description','')}".lower())),
+        and bool(_SC_ECOM_RE.search(f"{it.get('name','')} {it.get('description','')}")),
     },
     {
         "slug": "ai-search-engines",
@@ -167,10 +179,7 @@ SCENE_CONFIGS = [
             "英文技术文档与全球前沿资讯：结合 Perplexity、Phind 或多模型联网问答交叉验证。",
         ],
         "filter_fn": lambda it: bool(
-            re.search(
-                r"(ai搜索|搜索引擎|知乎直答|秘塔|metaso|perplexity|深度检索|联网搜索|无广告.*搜索)",
-                f"{it.get('name','')} {it.get('description','')} {it.get('domain','')}".lower(),
-            )
+            _SC_SEARCH_RE.search(f"{it.get('name','')} {it.get('description','')} {it.get('domain','')}")
         ),
     },
     {
@@ -202,7 +211,7 @@ SCENE_CONFIGS = [
             "播客后期精修：利用 AI 降噪、房间混响消除与母带响度均衡器把普通麦克风录音提升至录音棚质感。",
         ],
         "filter_fn": lambda it: it.get("category") == "视频音频"
-        and bool(re.search(r"(配音|语音|tts|克隆|音乐|作曲|编曲|音频|降噪|播客|voice|speech|music|audio|suno)", f"{it.get('name','')} {it.get('description','')} {it.get('domain','')}".lower())),
+        and bool(_SC_VOICE_RE.search(f"{it.get('name','')} {it.get('description','')} {it.get('domain','')}")),
     },
     {
         "slug": "job-interview-resume",
@@ -218,7 +227,7 @@ SCENE_CONFIGS = [
             "复盘与谈薪准备：根据模拟评估报告补齐表达短板，并结合行业薪酬数据制定投递策略。",
         ],
         "filter_fn": lambda it: bool(
-            re.search(r"(简历|面试|求职|招聘|校招|社招|职位|resume|\bcv\b|interview|job|career|hiring)", f"{it.get('name','')} {it.get('description','')}".lower())
+            _SC_JOB_RE.search(f"{it.get('name','')} {it.get('description','')}")
         ),
     },
 ]
@@ -226,7 +235,7 @@ SCENE_CONFIGS = [
 STOP_ENTITY_NAMES = {
     "ai", "app", "web", "pro", "plus", "max", "chat", "code", "bot", "hub",
     "tool", "tools", "studio", "labs", "cloud", "open", "free", "auto", "flow",
-    "data", "docs", "note", "notes", "work", " mind", "link", "page", "site",
+    "data", "docs", "note", "notes", "work", "mind", "link", "page", "site",
     "人工智能", "大模型", "智能体", "知识库", "工作流", "浏览器", "搜索", "助手", "写作", "设计",
 }
 
@@ -274,28 +283,110 @@ def write_tool_slugs_index(web_dir, flagship_items, slug_by_id):
         "entities": entities[:380],
     }
     out_path = os.path.join(web_dir, "data", "tool-slugs.json")
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+    write_if_changed(out_path, json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
     return entities[:380]
 
 
-def match_entities_in_text(text, entities, limit=4):
+def _is_ascii_alnum(ch):
+    o = ord(ch)
+    return (97 <= o <= 122) or (48 <= o <= 57)
+
+
+class EntityAhoCorasick:
+    """Zero-dependency Aho-Corasick automaton with exact boundary semantics matching match_entities_in_text."""
+
+    def __init__(self, entities):
+        self.entities = list(entities or [])
+        self.goto = [{}]
+        self.fail = [0]
+        self.out = [[]]
+
+        for idx, ent in enumerate(self.entities):
+            nm = ent.get("name") or ""
+            nl = nm.lower()
+            if not nl:
+                continue
+            has_zh = any("\u4e00" <= c <= "\u9fff" for c in nm)
+            state = 0
+            for ch in nl:
+                nxt = self.goto[state].get(ch)
+                if nxt is None:
+                    nxt = len(self.goto)
+                    self.goto[state][ch] = nxt
+                    self.goto.append({})
+                    self.fail.append(0)
+                    self.out.append([])
+                state = nxt
+            self.out[state].append((idx, len(nl), has_zh))
+
+        q = deque()
+        for ch, nxt in self.goto[0].items():
+            self.fail[nxt] = 0
+            q.append(nxt)
+        while q:
+            r = q.popleft()
+            for ch, s in self.goto[r].items():
+                q.append(s)
+                f = self.fail[r]
+                while f != 0 and ch not in self.goto[f]:
+                    f = self.fail[f]
+                self.fail[s] = self.goto[f].get(ch, 0)
+                if self.out[self.fail[s]]:
+                    self.out[s].extend(self.out[self.fail[s]])
+
+    def match(self, text, limit=4):
+        if not text or not self.entities:
+            return []
+        hay = text.lower()
+        n = len(hay)
+        state = 0
+        matched_indices = set()
+        goto = self.goto
+        fail = self.fail
+        out = self.out
+
+        for pos, ch in enumerate(hay):
+            while state != 0 and ch not in goto[state]:
+                state = fail[state]
+            state = goto[state].get(ch, 0)
+            hits = out[state]
+            if hits:
+                for ent_idx, pat_len, has_zh in hits:
+                    if ent_idx in matched_indices:
+                        continue
+                    if has_zh:
+                        matched_indices.add(ent_idx)
+                    else:
+                        start = pos - pat_len + 1
+                        end = pos + 1
+                        left_ok = start == 0 or not _is_ascii_alnum(hay[start - 1])
+                        right_ok = end == n or not _is_ascii_alnum(hay[end])
+                        if left_ok and right_ok:
+                            matched_indices.add(ent_idx)
+
+        if not matched_indices:
+            return []
+        return [self.entities[i] for i in sorted(matched_indices)[:limit]]
+
+
+_ENTITY_MATCHER_CACHE = {}
+
+
+def build_entity_matcher(entities):
+    return EntityAhoCorasick(entities)
+
+
+def match_entities_in_text(text, entities, limit=4, matcher=None):
     if not text or not entities:
         return []
-    hay = text.lower()
-    matched = []
-    for ent in entities:
-        nm = ent["name"]
-        nl = nm.lower()
-        if any("\u4e00" <= c <= "\u9fff" for c in nm):
-            if nl in hay:
-                matched.append(ent)
-        else:
-            if re.search(rf"(?<![a-z0-9]){re.escape(nl)}(?![a-z0-9])", hay):
-                matched.append(ent)
-        if len(matched) >= limit:
-            break
-    return matched
+    if matcher is None:
+        key = id(entities)
+        cached = _ENTITY_MATCHER_CACHE.get(key)
+        if cached is None or cached[0] != len(entities):
+            cached = (len(entities), EntityAhoCorasick(entities))
+            _ENTITY_MATCHER_CACHE[key] = cached
+        matcher = cached[1]
+    return matcher.match(text, limit=limit)
 
 
 def build_scene_pages(
@@ -310,6 +401,7 @@ def build_scene_pages(
     page_shell_html_fn,
     render_static_card_fn,
     brand_name="AI 导航聚合站",
+    sponsored_html_fn=None,
 ):
     scene_root = os.path.join(web_dir, "scene")
     os.makedirs(scene_root, exist_ok=True)
@@ -372,7 +464,7 @@ def build_scene_pages(
             <td>{esc(reg_price)}</td>
             <td>{len(it.get('sources') or [])} 大目录推荐</td>
             <td class="compare-table__desc">{esc(desc_short)}</td>
-            <td><a class="compare-table__link" href="{esc(it['url'])}" target="_blank" rel="noopener noreferrer">{esc(it.get('domain') or '访问官网')} ↗</a></td>
+            <td><a class="compare-table__link" href="{esc(it['url'])}" target="_blank" rel="noopener noreferrer" data-track-tool="{esc(it['id'])}" data-track-source="scene-table">{esc(it.get('domain') or '访问官网')} ↗</a></td>
           </tr>""")
 
         cards_html = "\n".join(
@@ -381,6 +473,7 @@ def build_scene_pages(
                 it.get("category") or "精选工具",
                 rel_root="../../",
                 slug_by_id=slug_by_id,
+                track_source="scene",
             )
             for it in matched[:48]
         )
@@ -413,6 +506,8 @@ def build_scene_pages(
             for i, (q, a) in enumerate(faqs)
         )
 
+        sponsored_sec = sponsored_html_fn(rel_root="../../", track_source=f"scene-{slug}") if sponsored_html_fn else ""
+        sponsored_block = f"\n{sponsored_sec}\n" if sponsored_sec else ""
         q_link = f"../../?q={urllib.parse.quote(sc['query_hint'])}"
         main_html = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
       <ol>
@@ -436,7 +531,7 @@ def build_scene_pages(
 
     <nav class="seo-cat-strip" aria-label="切换其他高频 AI 应用场景">
       {chr(10).join("      " + p for p in pills)}
-    </nav>
+    </nav>{sponsored_block}
 
     <section class="seo-section" aria-labelledby="wf-heading" style="margin-block-start:18px;">
       <div class="seo-hero" style="margin-block-end:0;padding:18px 22px;">
@@ -532,20 +627,19 @@ def build_scene_pages(
         }
 
         pdir = os.path.join(scene_root, slug)
-        os.makedirs(pdir, exist_ok=True)
-        with open(os.path.join(pdir, "index.html"), "w", encoding="utf-8") as f:
-            f.write(
-                page_shell_html_fn(
-                    rel_root="../../",
-                    title=f"{sc['title']}（精选 {len(matched)} 款对比与工作流） · {brand_name}",
-                    description=f"{sc['desc'][:95]} 涵盖 {top5_all} 等高口碑工具官网入口与免费平替。",
-                    canonical_url=canon,
-                    active_nav="scene",
-                    json_ld_obj=ld_obj,
-                    main_html=main_html,
-                    keywords=sc["keywords"],
-                )
-            )
+        write_if_changed(
+            os.path.join(pdir, "index.html"),
+            page_shell_html_fn(
+                rel_root="../../",
+                title=f"{sc['title']}（精选 {len(matched)} 款对比与工作流） · {brand_name}",
+                description=f"{sc['desc'][:95]} 涵盖 {top5_all} 等高口碑工具官网入口与免费平替。",
+                canonical_url=canon,
+                active_nav="scene",
+                json_ld_obj=ld_obj,
+                main_html=main_html,
+                keywords=sc["keywords"],
+            ),
+        )
         generated_urls.append((canon, today_str, "daily", "0.88"))
 
     # Scene Hub /scene/index.html
@@ -590,19 +684,19 @@ def build_scene_pages(
             },
         ],
     }
-    with open(os.path.join(scene_root, "index.html"), "w", encoding="utf-8") as f:
-        f.write(
-            page_shell_html_fn(
-                rel_root="../",
-                title=f"AI 场景工作流专题大全 · 免费/开源/论文/编程/短视频/电商选型指南 · {brand_name}",
-                description="按真实业务场景精选 12 套 AI 工具黄金组合：完全免费、开源部署、国内直连、写论文科研、独立开发者、短视频创作、PPT 办公与电商抠图。",
-                canonical_url=hub_url,
-                active_nav="scene",
-                json_ld_obj=hub_ld,
-                main_html=hub_main,
-                keywords="AI工作流,AI场景推荐,免费AI工具合集,论文AI工具,电商AI工具",
-            )
-        )
+    write_if_changed(
+        os.path.join(scene_root, "index.html"),
+        page_shell_html_fn(
+            rel_root="../",
+            title=f"AI 场景工作流专题大全 · 免费/开源/论文/编程/短视频/电商选型指南 · {brand_name}",
+            description="按真实业务场景精选 12 套 AI 工具黄金组合：完全免费、开源部署、国内直连、写论文科研、独立开发者、短视频创作、PPT 办公与电商抠图。",
+            canonical_url=hub_url,
+            active_nav="scene",
+            json_ld_obj=hub_ld,
+            main_html=hub_main,
+            keywords="AI工作流,AI场景推荐,免费AI工具合集,论文AI工具,电商AI工具",
+        ),
+    )
     generated_urls.insert(0, (hub_url, today_str, "daily", "0.9"))
     return generated_urls
 
@@ -682,7 +776,7 @@ CURATED_VS_ANCHOR_DOMAINS = [
     ("github.com/features/copilot", "codegeex.cn"),
     ("midjourney.com", "app.klingai.com"),
     ("midjourney.com", "civitai.com"),
-    ("suno.ai", "mubert.com"),
+    ("suno.com", "mubert.com"),
     ("elevenlabs.io", "moyin.com"),
     ("gamma.app", "aippt.cn"),
     ("beautiful.ai", "aippt.cn"),
@@ -709,12 +803,9 @@ def build_vs_pages(
 ):
     vs_root = os.path.join(web_dir, "vs")
     os.makedirs(vs_root, exist_ok=True)
-    # Remove stale legacy VS directories so mispaired historical pages don't linger
-    for entry in os.listdir(vs_root):
-        ep = os.path.join(vs_root, entry)
-        if os.path.isdir(ep) and "-vs-" in entry:
-            import shutil
-            shutil.rmtree(ep, ignore_errors=True)
+
+    # Pre-sort each category ONCE inside build_vs_pages (eliminates ~96 redundant sort_tools calls)
+    sorted_cat_map = {cfg["cat"]: sort_tools_fn(by_cat.get(cfg["cat"], [])) for cfg in cat_configs}
 
     pairs = []
     seen_pairs = set()
@@ -733,22 +824,24 @@ def build_vs_pages(
     # Build domain/url lookup for curated anchor pairs (prefer clean non-suffixed canonical slug)
     cfg_by_cat = {c["cat"]: c for c in cat_configs}
     all_flagship_by_key = {}
+    hash_suffix_re = re.compile(r"-[0-9a-f]{4}$")
+    scheme_re = re.compile(r"^https?://(?:www\.)?")
 
     def _prefer_anchor(existing, cand):
         if existing is None:
             return True
-        ex_hash = bool(re.search(r"-[0-9a-f]{4}$", slug_by_id.get(existing["id"], "")))
-        ca_hash = bool(re.search(r"-[0-9a-f]{4}$", slug_by_id.get(cand["id"], "")))
+        ex_hash = bool(hash_suffix_re.search(slug_by_id.get(existing["id"], "")))
+        ca_hash = bool(hash_suffix_re.search(slug_by_id.get(cand["id"], "")))
         if ex_hash != ca_hash:
             return not ca_hash
         return False
 
     for cfg in cat_configs:
-        for it in sort_tools_fn(by_cat.get(cfg["cat"], [])):
+        for it in sorted_cat_map[cfg["cat"]]:
             if it["id"] not in slug_by_id:
                 continue
             dom = (it.get("domain") or "").lower()
-            ukey = re.sub(r"^https?://(?:www\.)?", "", (it.get("url") or "").lower()).rstrip("/")
+            ukey = scheme_re.sub("", (it.get("url") or "").lower()).rstrip("/")
             if ukey and _prefer_anchor(all_flagship_by_key.get(ukey), it):
                 all_flagship_by_key[ukey] = it
             if dom and _prefer_anchor(all_flagship_by_key.get(dom), it):
@@ -768,7 +861,7 @@ def build_vs_pages(
         sl = slug_by_id.get(it["id"], "")
         if not sl or sl.startswith("tool-") or sl in VS_EXCLUDED_SLUGS:
             return False
-        if re.search(r"-[0-9a-f]{4}$", sl):
+        if hash_suffix_re.search(sl):
             return False
         return True
 
@@ -777,7 +870,7 @@ def build_vs_pages(
         if cfg["cat"] in ("新品速递", "其他工具"):
             continue
         cat_items = [
-            i for i in sort_tools_fn(by_cat.get(cfg["cat"], []))
+            i for i in sorted_cat_map[cfg["cat"]]
             if i["id"] in slug_by_id and is_clean_vs_candidate(i)
         ]
         clusters = {}
@@ -814,11 +907,13 @@ def build_vs_pages(
     generated_urls = []
     vs_links_by_cat = {}
     vs_links_by_tool_id = {}
+    active_vs_slugs = set()
 
     for a, b, cfg in pairs[:80]:
         sa = slug_by_id[a["id"]]
         sb = slug_by_id[b["id"]]
         pair_slug = f"{sa}-vs-{sb}"
+        active_vs_slugs.add(pair_slug)
         na = clean_short_brand_name(a["name"])
         nb = clean_short_brand_name(b["name"])
         disp = cfg["display"]
@@ -885,10 +980,13 @@ def build_vs_pages(
         )
 
         peers = [
-            p for p in sort_tools_fn(by_cat.get(cfg["cat"], []))
+            p for p in sorted_cat_map.get(cfg["cat"], [])[:12]
             if p["id"] not in (a["id"], b["id"]) and p["id"] in slug_by_id
         ][:4]
-        peer_cards = "\n".join(render_static_card_fn(p, disp, rel_root="../../", slug_by_id=slug_by_id) for p in peers)
+        peer_cards = "\n".join(
+            render_static_card_fn(p, disp, rel_root="../../", slug_by_id=slug_by_id, track_source="vs-peer")
+            for p in peers
+        )
 
         main_html = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
       <ol>
@@ -904,8 +1002,8 @@ def build_vs_pages(
       <h1 class="seo-hero__title">{esc(na)} vs {esc(nb)}：功能定位、免费额度与国内直连深度对比</h1>
       <p class="seo-hero__desc"><strong>30 秒选型结论：</strong>{esc(verdict)}</p>
       <div class="seo-hero__stats">
-        <a class="btn-primary" href="{esc(a['url'])}" target="_blank" rel="noopener noreferrer">访问 {esc(na)} 官网 ↗</a>
-        <a class="btn-primary" href="{esc(b['url'])}" target="_blank" rel="noopener noreferrer">访问 {esc(nb)} 官网 ↗</a>
+        <a class="btn-primary" href="{esc(a['url'])}" target="_blank" rel="noopener noreferrer" data-track-tool="{esc(a['id'])}" data-track-source="vs-hero">访问 {esc(na)} 官网 ↗</a>
+        <a class="btn-primary" href="{esc(b['url'])}" target="_blank" rel="noopener noreferrer" data-track-tool="{esc(b['id'])}" data-track-source="vs-hero">访问 {esc(nb)} 官网 ↗</a>
         <a class="btn-secondary" href="../../tool/{sa}/" style="padding:7px 14px;font-size:13px;">{esc(na)} 更多平替</a>
         <a class="btn-secondary" href="../../tool/{sb}/" style="padding:7px 14px;font-size:13px;">{esc(nb)} 更多平替</a>
       </div>
@@ -917,7 +1015,7 @@ def build_vs_pages(
       </div>
       <div tabindex="0" role="region" aria-labelledby="vs-caption" class="table-wrapper">
         <table class="compare-table" style="--label-2:'{esc(na)}';--label-3:'{esc(nb)}';">
-          <caption id="vs-caption">{esc(na)} vs {esc(nb)} 关键参数对照（{today_str}）</caption>
+          <caption id="vs-caption">{esc(na)} vs {esc(nb)} 关键参数对照</caption>
           <thead>
             <tr>
               <th scope="col">对比维度</th>
@@ -928,8 +1026,8 @@ def build_vs_pages(
           <tbody>
             <tr>
               <th scope="row">官方主域名</th>
-              <td><a class="compare-table__link" href="{esc(a['url'])}" target="_blank" rel="noopener noreferrer">{esc(a['domain'])} ↗</a></td>
-              <td><a class="compare-table__link" href="{esc(b['url'])}" target="_blank" rel="noopener noreferrer">{esc(b['domain'])} ↗</a></td>
+              <td><a class="compare-table__link" href="{esc(a['url'])}" target="_blank" rel="noopener noreferrer" data-track-tool="{esc(a['id'])}" data-track-source="vs-table">{esc(a['domain'])} ↗</a></td>
+              <td><a class="compare-table__link" href="{esc(b['url'])}" target="_blank" rel="noopener noreferrer" data-track-tool="{esc(b['id'])}" data-track-source="vs-table">{esc(b['domain'])} ↗</a></td>
             </tr>
             <tr>
               <th scope="row">所属核心赛道</th>
@@ -1002,21 +1100,26 @@ def build_vs_pages(
         }
 
         pdir = os.path.join(vs_root, pair_slug)
-        os.makedirs(pdir, exist_ok=True)
-        with open(os.path.join(pdir, "index.html"), "w", encoding="utf-8") as f:
-            f.write(
-                page_shell_html_fn(
-                    rel_root="../../",
-                    title=f"{na} vs {nb} 哪个好用？2026 功能、免费额度与国内直连对比 · {brand_name}",
-                    description=f"{na}（{a['domain']}）与 {nb}（{b['domain']}）全方位对比：{verdict[:95]}",
-                    canonical_url=canon,
-                    active_nav="vs",
-                    json_ld_obj=ld_obj,
-                    main_html=main_html,
-                    keywords=f"{na} vs {nb},{na}和{nb}哪个好,{na}平替,{nb}平替,{disp}对比",
-                )
-            )
+        write_if_changed(
+            os.path.join(pdir, "index.html"),
+            page_shell_html_fn(
+                rel_root="../../",
+                title=f"{na} vs {nb} 哪个好用？2026 功能、免费额度与国内直连对比 · {brand_name}",
+                description=f"{na}（{a['domain']}）与 {nb}（{b['domain']}）全方位对比：{verdict[:95]}",
+                canonical_url=canon,
+                active_nav="vs",
+                json_ld_obj=ld_obj,
+                main_html=main_html,
+                keywords=f"{na} vs {nb},{na}和{nb}哪个好,{na}平替,{nb}平替,{disp}对比",
+            ),
+        )
         generated_urls.append((canon, today_str, "weekly", "0.82"))
+
+    # Remove ONLY orphan legacy VS directories not in active_vs_slugs
+    for entry in os.listdir(vs_root):
+        ep = os.path.join(vs_root, entry)
+        if os.path.isdir(ep) and entry not in active_vs_slugs:
+            shutil.rmtree(ep, ignore_errors=True)
 
     # Build /vs/index.html hub
     sections = []
@@ -1076,19 +1179,19 @@ def build_vs_pages(
             },
         ],
     }
-    with open(os.path.join(vs_root, "index.html"), "w", encoding="utf-8") as f:
-        f.write(
-            page_shell_html_fn(
-                rel_root="../",
-                title=f"AI 工具 VS 对比排行榜（{len(generated_urls)} 组国内外主流大模型与工具横评） · {brand_name}",
-                description="收录国内外头部 AI 工具两两同屏横评：对比核心能力、免费额度、国内直连稳定性与选型建议。",
-                canonical_url=vs_hub_url,
-                active_nav="vs",
-                json_ld_obj=vs_hub_ld,
-                main_html=vs_hub_main,
-                keywords="AI工具对比,大模型对比,ChatGPT vs DeepSeek,Cursor对比,AI选型指南",
-            )
-        )
+    write_if_changed(
+        os.path.join(vs_root, "index.html"),
+        page_shell_html_fn(
+            rel_root="../",
+            title=f"AI 工具 VS 对比排行榜（{len(generated_urls)} 组国内外主流大模型与工具横评） · {brand_name}",
+            description="收录国内外头部 AI 工具两两同屏横评：对比核心能力、免费额度、国内直连稳定性与选型建议。",
+            canonical_url=vs_hub_url,
+            active_nav="vs",
+            json_ld_obj=vs_hub_ld,
+            main_html=vs_hub_main,
+            keywords="AI工具对比,大模型对比,ChatGPT vs DeepSeek,Cursor对比,AI选型指南",
+        ),
+    )
     generated_urls.insert(0, (vs_hub_url, today_str, "daily", "0.88"))
     return generated_urls, vs_links_by_cat, vs_links_by_tool_id
 
@@ -1184,8 +1287,7 @@ def prerender_news_and_moyu(web_dir, base_url, news_data, hotlist_data, entities
         ld_str = f'<script type="application/ld+json">{json.dumps(news_ld, ensure_ascii=False, separators=(",", ":"))}</script>'
         raw = re.sub(r'<script type="application/ld\+json">[\s\S]*?</script>', ld_str, raw, count=1)
 
-        with open(news_html_path, "w", encoding="utf-8") as f:
-            f.write(raw)
+        write_if_changed(news_html_path, raw)
 
     # 2. Pre-render web/moyu/index.html
     moyu_html_path = os.path.join(web_dir, "moyu", "index.html")
@@ -1251,8 +1353,7 @@ def prerender_news_and_moyu(web_dir, base_url, news_data, hotlist_data, entities
         mld_str = f'<script type="application/ld+json">{json.dumps(moyu_ld, ensure_ascii=False, separators=(",", ":"))}</script>'
         mraw = re.sub(r'<script type="application/ld\+json">[\s\S]*?</script>', mld_str, mraw, count=1)
 
-        with open(moyu_html_path, "w", encoding="utf-8") as f:
-            f.write(mraw)
+        write_if_changed(moyu_html_path, mraw)
 
 
 def write_openapi_spec(web_dir, base_url, total_items, brand_name="AI 导航聚合站", brand_en="AI Nav Hub"):
@@ -1352,5 +1453,4 @@ def write_openapi_spec(web_dir, base_url, total_items, brand_name="AI 导航聚�
         },
     }
     out_path = os.path.join(web_dir, "openapi.json")
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(spec, f, ensure_ascii=False, indent=2)
+    write_if_changed(out_path, json.dumps(spec, ensure_ascii=False, indent=2))

@@ -71,10 +71,15 @@ export function initSiteNav() {
     });
   }
 
-  function updateLayout(force = false) {
+  function updateLayout(force = false, knownWidth = -1) {
     const currentlyWide = header.classList.contains("is-wide");
-    const headerWidth = header.getBoundingClientRect().width;
+    const headerWidth = knownWidth > 0 ? knownWidth : header.getBoundingClientRect().width;
     if (!force && !currentlyWide && headerWidth <= lastCollapsedWidth) {
+      return;
+    }
+    // Mobile fast path: below 720px the full 7-item horizontal nav never fits; avoid forced reflow
+    if (!currentlyWide && headerWidth > 0 && headerWidth < 720) {
+      lastCollapsedWidth = Math.max(lastCollapsedWidth, headerWidth);
       return;
     }
 
@@ -110,7 +115,11 @@ export function initSiteNav() {
   updateLayout(true);
 
   if (typeof ResizeObserver === "function") {
-    const ro = new ResizeObserver(() => updateLayout(false));
+    const ro = new ResizeObserver((entries) => {
+      const hEntry = entries.find((e) => e.target === header);
+      const w = hEntry?.contentRect?.width || -1;
+      updateLayout(false, w);
+    });
     ro.observe(header);
     ro.observe(menuList);
   } else {
@@ -406,31 +415,18 @@ export function renderToolAvatar(container, item) {
   fallback.textContent = letter;
   container.appendChild(fallback);
 
+  // Never cascade broken/missing external icons into server-side icon proxy calls;
+  // fall back cleanly to the crisp CSS letter avatar on error (0 Function invocations).
   const primaryIcon = safeHttpUrl(item.icon);
-  const canTryDomainFavicon = item.domain && !AGGREGATOR_HOSTS.has(item.domain);
-  const faviconUrl = canTryDomainFavicon
-    ? `/api/icon?d=${encodeURIComponent(item.domain)}`
-    : "";
-
-  const firstTry = primaryIcon || faviconUrl;
-  if (!firstTry) return;
+  if (!primaryIcon) return;
 
   const img = document.createElement("img");
   img.alt = "";
   img.loading = "lazy";
   img.decoding = "async";
   img.referrerPolicy = "no-referrer";
-  let triedFallback = !primaryIcon;
-
-  img.addEventListener("error", () => {
-    if (!triedFallback && faviconUrl && img.src !== faviconUrl) {
-      triedFallback = true;
-      img.src = faviconUrl;
-    } else {
-      img.remove();
-    }
-  });
-  img.src = firstTry;
+  img.addEventListener("error", () => img.remove(), { once: true });
+  img.src = primaryIcon;
   container.appendChild(img);
 }
 
@@ -604,12 +600,16 @@ globalThis.fetchLater ??= function fetchLater(url, init = {}) {
 };
 
 const pendingClickIds = new Set();
+let lastClickSource = "/";
 let clickBeaconController = null;
 
-export function queueToolClickBeacon(toolId, endpoint = "/api/click") {
+export function queueToolClickBeacon(toolId, endpoint = "/api/click", sourcePath = "") {
   const id = String(toolId || "").trim().toLowerCase();
   if (!/^[a-f0-9]{6,24}$/.test(id)) return;
   pendingClickIds.add(id);
+
+  const rawSource = String(sourcePath || (typeof location !== "undefined" ? location.pathname : "/") || "/").trim();
+  lastClickSource = rawSource.slice(0, 80) || "/";
 
   if (clickBeaconController) {
     clickBeaconController.abort();
@@ -621,7 +621,7 @@ export function queueToolClickBeacon(toolId, endpoint = "/api/click") {
     globalThis.fetchLater(endpoint, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ids: snapshot }),
+      body: JSON.stringify({ ids: snapshot, source: lastClickSource }),
       signal: clickBeaconController.signal,
       activateAfter: 2500,
     });
@@ -630,32 +630,121 @@ export function queueToolClickBeacon(toolId, endpoint = "/api/click") {
   }
 }
 
-export function initSubmitToolDialog(onToast) {
-  ensureInvokerSupport();
-  initWebAppInstall(onToast);
-  const dialog = document.getElementById("submitToolDialog");
-  const form = document.getElementById("submitToolForm");
+let submitLazyListenerWired = false;
+let submitToastHandler = null;
+
+function createSubmitToolDialogEl() {
+  const origin = typeof location !== "undefined" ? location.origin : "https://dlzbkj-ai.pages.dev";
+  const brand = document.querySelector(".brand__name")?.textContent?.trim() || "AI 导航聚合站";
+  const escAttr = (s) =>
+    String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  const safeOrigin = escAttr(origin);
+  const safeBrand = escAttr(brand);
+
+  const tpl = document.createElement("template");
+  tpl.innerHTML = `<dialog class="tool-dialog submit-dialog" id="submitToolDialog" closedby="any" aria-labelledby="submitDialogTitle">
+    <div class="tool-dialog__surface submit-dialog__surface">
+      <div class="tool-dialog__header">
+        <div class="tool-dialog__titles">
+          <h2 class="tool-dialog__title" id="submitDialogTitle">免费提交 AI 工具收录</h2>
+          <p class="tool-dialog__domain">免登录直投审核队列 · 欢迎自荐或推荐优质 AI 产品与开源项目</p>
+        </div>
+        <button class="icon-btn" id="submitDialogCloseBtn" type="button" command="close" commandfor="submitToolDialog" aria-label="关闭提交弹窗">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <form class="submit-form" id="submitToolForm" action="/api/submit" method="POST" aria-labelledby="submitDialogTitle" novalidate>
+        <input type="text" name="website_hp" tabindex="-1" aria-hidden="true" autocomplete="off" class="sr-only">
+        <div class="form-field">
+          <label for="subToolName">工具名称 <span class="req-mark" aria-hidden="true">*</span></label>
+          <input id="subToolName" name="name" type="text" maxlength="60" enterkeyhint="next" required autofocus placeholder="例如：DeepSeek / 秘塔 AI 搜索">
+        </div>
+        <div class="form-field">
+          <label for="subToolUrl">官网链接 <span class="req-mark" aria-hidden="true">*</span></label>
+          <input id="subToolUrl" name="url" type="url" inputmode="url" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" required placeholder="https://example.com">
+        </div>
+        <div class="form-field">
+          <label for="subToolCat">推荐分类</label>
+          <select id="subToolCat" name="category">
+            <option value="对话写作">对话写作</option>
+            <option value="编程开发">编程开发</option>
+            <option value="图像设计">图像设计</option>
+            <option value="视频音频">视频音频</option>
+            <option value="办公效率">办公效率</option>
+            <option value="Agent与自动化">Agent与自动化</option>
+            <option value="学习知识库">学习知识库</option>
+            <option value="新品速递">新品速递</option>
+            <option value="其他工具">其他工具</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="subToolDesc">核心亮点简介 <span class="req-mark" aria-hidden="true">*</span></label>
+          <textarea id="subToolDesc" name="description" rows="3" maxlength="240" required placeholder="简述核心功能、适用人群与免费额度（200 字以内）"></textarea>
+        </div>
+        <div class="form-field">
+          <label for="subToolContact">联系邮箱或微信号 <span class="opt-mark">（选填，便于审核与加急通知）</span></label>
+          <input id="subToolContact" name="contact" type="text" maxlength="80" autocomplete="email" enterkeyhint="done" placeholder="例如：founder@example.com 或微信号">
+        </div>
+        <p class="submit-form__error" id="subFormError" role="status" aria-live="polite"></p>
+        <pre class="sr-only"><code id="subMarkdownSnippet"></code></pre>
+        <div class="tool-dialog__actions submit-form__actions">
+          <button class="btn-primary" id="subPrimaryBtn" type="submit">免登录一键提交收录</button>
+          <span class="copy-wrap">
+            <button class="btn-secondary copy-button" id="subCopyBtn" type="button" command="--copy" commandfor="subMarkdownSnippet">复制收录信息</button>
+            <span class="copy-tip" id="subCopyTip" role="status"></span>
+          </span>
+          <button class="btn-secondary" id="subGithubBtn" type="button">GitHub Issue 备份提交</button>
+        </div>
+        <details class="faq-item" style="margin-top:12px;">
+          <summary style="padding:10px 14px;font-size:13px;">获取「已收录徽章」官网嵌入代码（自动检测置顶审核）</summary>
+          <div class="faq-item__body" style="padding:10px 14px;">
+            <p style="margin:0 0 8px;font-size:12.5px;">将以下徽章代码添加至贵站页脚或 README，提交时注明即可获得优先展示：</p>
+            <pre class="sr-only"><code id="subBadgeCode">&lt;a href="${safeOrigin}/" target="_blank" rel="noopener"&gt;&lt;img src="${safeOrigin}/badge.svg" alt="已收录于 ${safeBrand}" width="212" height="36"&gt;&lt;/a&gt;</code></pre>
+            <span class="copy-wrap">
+              <button class="btn-secondary copy-button" type="button" command="--copy" commandfor="subBadgeCode" style="padding:6px 12px;font-size:12.5px;">一键复制 SVG 徽章代码</button>
+              <span class="copy-tip" role="status"></span>
+            </span>
+          </div>
+        </details>
+      </form>
+    </div>
+  </dialog>`;
+  const dialog = tpl.content.firstElementChild;
+  document.body.appendChild(dialog);
+  return dialog;
+}
+
+function wireSubmitToolDialog(dialog, onToast) {
+  const form = dialog.querySelector("#submitToolForm");
   if (!(dialog instanceof HTMLDialogElement) || !(form instanceof HTMLFormElement)) return;
   if (dialog.dataset.wired === "true") return;
   dialog.dataset.wired = "true";
 
-  const nameInput = document.getElementById("subToolName");
-  const urlInput = document.getElementById("subToolUrl");
-  const catSelect = document.getElementById("subToolCat");
-  const descInput = document.getElementById("subToolDesc");
+  const nameInput = dialog.querySelector("#subToolName");
+  const urlInput = dialog.querySelector("#subToolUrl");
+  const catSelect = dialog.querySelector("#subToolCat");
+  const descInput = dialog.querySelector("#subToolDesc");
+  const contactInput = dialog.querySelector("#subToolContact");
   const hpInput = form.querySelector('input[name="website_hp"]');
-  const errEl = document.getElementById("subFormError");
-  const snippetEl = document.getElementById("subMarkdownSnippet");
-  const primaryBtn = document.getElementById("subPrimaryBtn") || form.querySelector('button[type="submit"]');
-  const githubBtn = document.getElementById("subGithubBtn");
-  const mailBtn = document.getElementById("subMailBtn");
-  const closeBtn = document.getElementById("submitDialogCloseBtn");
+  const errEl = dialog.querySelector("#subFormError");
+  const snippetEl = dialog.querySelector("#subMarkdownSnippet");
+  const primaryBtn = dialog.querySelector("#subPrimaryBtn") || form.querySelector('button[type="submit"]');
+  const githubBtn = dialog.querySelector("#subGithubBtn");
+  const mailBtn = dialog.querySelector("#subMailBtn");
+  const closeBtn = dialog.querySelector("#submitDialogCloseBtn");
 
   const buildPayload = () => {
     const name = (nameInput?.value || "").trim() || "（待填写工具名称）";
     const url = (urlInput?.value || "").trim() || "https://";
     const cat = (catSelect?.value || "对话写作").trim();
     const desc = (descInput?.value || "").trim() || "（待填写核心功能与免费额度说明）";
+    const contact = (contactInput?.value || "").trim().slice(0, 80);
     const markdown = [
       `### AI 工具收录申请`,
       `- **工具名称**：${name}`,
@@ -664,7 +753,7 @@ export function initSubmitToolDialog(onToast) {
       `- **核心亮点**：${desc}`,
       `- **来源站点**：${window.location.origin}/`,
     ].join("\n");
-    return { name, url, cat, desc, markdown };
+    return { name, url, cat, desc, contact, markdown };
   };
 
   const syncSnippet = () => {
@@ -741,7 +830,7 @@ export function initSubmitToolDialog(onToast) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!checkAllValid()) return;
-    const { name, url, cat, desc } = buildPayload();
+    const { name, url, cat, desc, contact } = buildPayload();
     const origLabel = primaryBtn?.textContent || "免登录一键提交收录";
     if (primaryBtn) {
       primaryBtn.disabled = true;
@@ -756,6 +845,7 @@ export function initSubmitToolDialog(onToast) {
           url,
           category: cat,
           description: desc,
+          contact,
           website_hp: hpInput?.value || "",
         }),
       });
@@ -831,6 +921,36 @@ export function initSubmitToolDialog(onToast) {
       closeAnimatedDialog(dialog);
     }
   });
+}
+
+export function initSubmitToolDialog(onToast) {
+  ensureInvokerSupport();
+  initWebAppInstall(onToast);
+  if (onToast) submitToastHandler = onToast;
+
+  const existing = document.getElementById("submitToolDialog");
+  if (existing instanceof HTMLDialogElement) {
+    wireSubmitToolDialog(existing, submitToastHandler);
+  }
+
+  if (!submitLazyListenerWired) {
+    submitLazyListenerWired = true;
+    document.addEventListener("click", (event) => {
+      const trigger = event.target instanceof Element
+        ? event.target.closest('button[command="show-modal"][commandfor="submitToolDialog"], [data-open-submit]')
+        : null;
+      if (!trigger) return;
+      let dialog = document.getElementById("submitToolDialog");
+      if (!(dialog instanceof HTMLDialogElement)) {
+        dialog = createSubmitToolDialogEl();
+      }
+      wireSubmitToolDialog(dialog, submitToastHandler);
+      if (!dialog.open) {
+        dialog.removeAttribute("data-closing");
+        dialog.showModal();
+      }
+    });
+  }
 }
 
 /* ---------- PWA Service Worker & Web Install API (modern-web-guidance: install-web-app) ---------- */

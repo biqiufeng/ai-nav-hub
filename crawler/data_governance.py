@@ -91,11 +91,12 @@ INTL_NETWORK_DOMAINS = {
     "midjourney.com", "perplexity.ai", "poe.com", "character.ai",
     "huggingface.co", "x.ai", "grok.com", "meta.ai", "llama.meta.com",
     "copilot.microsoft.com", "bing.com",
-    "ideogram.ai", "civitai.com", " suno.com", "suno.com", "udio.com",
+    "ideogram.ai", "civitai.com", "suno.com", "udio.com",
     "elevenlabs.io", "heygen.com", "runwayml.com", "pika.art", "luma.ai", "lumalabs.ai",
     "replicate.com", "vercel.com", "v0.dev", "bolt.new", "lovable.dev", "replit.com",
     "reddit.com", "medium.com", "substack.com", "quora.com",
     "chrome.google.com", "chromewebstore.google.com", "play.google.com",
+    "ai.google", "withgoogle.com", "ai.meta.com", "firebase.studio",
 }
 
 # Verified Chinese domestic / mainland-native AI & tech product root domains (non-.cn TLDs)
@@ -115,7 +116,7 @@ DOMESTIC_NON_CN_ROOTS = {
     "iflytek.com", "sensetime.com", "zhihu.com", "bilibili.com", "weibo.com",
     "xiaohongshu.com", "163.com", "126.com", "youdao.com", "netease.com",
     "wps.com", "kingsoft.com", "xmind.app", "xmind.cn", "immersivetranslate.com",
-    "Monica.im", "ihuiwa.com", "tool.lu", "aigei.com", "ibaotu.com", "58pic.com",
+    "monica.im", "ihuiwa.com", "tool.lu", "aigei.com", "ibaotu.com", "58pic.com",
     "huaban.com", "zcool.com.cn", "uisdc.com", "topbook.cc", "sspai.com", "36kr.com",
     "huxiu.com", "geekpark.net", "infoq.cn", "qbitai.com", "jiqizhixin.com",
     "streamlake.com", "docwrite.cn", "milvzn.com", "niumianoffer.com", "lipind.com",
@@ -131,8 +132,11 @@ DOMESTIC_NON_CN_ROOTS = {
     "nextchat.dev", "oneapi.pro", "siliconflow.com",
 }
 
+# Overseas vendors operating official .cn mirror sites (must not be misclassified as domestic)
+OVERSEAS_CN_MIRRORS = {"nvidia.cn", "apple.com.cn"}
+
 # Known global/overseas root domains that Chinese directories frequently co-list
-KNOWN_OVERSEAS_ROOTS = INTL_NETWORK_DOMAINS | {
+KNOWN_OVERSEAS_ROOTS = INTL_NETWORK_DOMAINS | OVERSEAS_CN_MIRRORS | {
     "github.com", "github.io", "gitlab.com", "bitbucket.org",
     "microsoft.com", "visualstudio.com", "azure.com", "office.com", "live.com",
     "apple.com", "icloud.com", "amazon.com", "aws.amazon.com",
@@ -141,7 +145,7 @@ KNOWN_OVERSEAS_ROOTS = INTL_NETWORK_DOMAINS | {
     "cursor.com", "cursor.sh", "windsurf.com", "codeium.com", "tabnine.com",
     "jetbrains.com", "sourcegraph.com", "linear.app", "raycast.com", "warp.dev",
     "supabase.com", "cloudflare.com", "netlify.com", "render.com", "railway.app",
-    "fly.io", "heroku.com", "digitalocean.com", "docker.com", " postman.com",
+    "fly.io", "heroku.com", "digitalocean.com", "docker.com", "postman.com",
     "copyleaks.com", "consensus.app", "writer.com", "grammarly.com", "quillbot.com",
     "jasper.ai", "copy.ai", "writesonic.com", "rytr.me", "wordtune.com",
     "deepl.com", "otter.ai", "fireflies.ai", "tldv.io", "fathom.video",
@@ -154,14 +158,15 @@ KNOWN_OVERSEAS_ROOTS = INTL_NETWORK_DOMAINS | {
     "producthunt.com", "futuretools.io", "futurepedia.io", "theresanaiforthat.com",
     "arxiv.org", "semanticscholar.org", "connectedpapers.com", "elicit.com",
     "scispace.com", "typeset.io", "chatpdf.com", "humata.ai",
-    "langchain.com", "llamaindex.ai", "crewai.com", "autogen", "cohere.com",
+    "langchain.com", "llamaindex.ai", "crewai.com", "cohere.com",
     "mistral.ai", "groq.com", "together.ai", "fireworks.ai", "openrouter.ai",
-    "anyscale.com", "modal.com", "runpod.io", "vast.ai", "lambda.ai", " pinecone.io",
-    "weaviate.io", "qdrant.tech", "milvus.io", "chroma", "kaggle.com",
+    "anyscale.com", "modal.com", "runpod.io", "vast.ai", "lambda.ai", "pinecone.io",
+    "weaviate.io", "qdrant.tech", "milvus.io", "trychroma.com", "kaggle.com",
     "coursera.org", "edx.org", "udemy.com", "fast.ai", "deeplearning.ai",
     "poki.com", "crazygames.com", "itch.io", "steampowered.com", "freesound.org",
     "pixabay.com", "unsplash.com", "pexels.com", "freepik.com",
     "convertio.co", "ilovepdf.com", "smallpdf.com", "tinypng.com",
+    "meta.com", "fish.audio",
 }
 
 # Curated clean names & complete descriptions for the 17 Mojibake-corrupted entries + flagship tools
@@ -280,6 +285,10 @@ NON_AI_COMPLIANCE_BLOCKED_DOMAINS = {
     "hongjing.io", "yikm.net", "dos.zczc.cz",
     "fmhy.net", "magazinelib.com", "jiumodiary.com",
     "artarchstudio.cgaff.link", "payments.pabbly.com", "squirrly.idevaffiliate.com",
+    "dis.csqixiang.cn", "csqixiang.cn", "dis.chatdesks.cn", "chatdesks.cn", "go.link",
+    "cgref.cn", "paluai.com", "grsm.io", "sjv.io", "bit.ly", "go.functorz.com",
+    "thrivecart.com", "gov.cn", "10000txt.com", "77ebooks.com", "52pojie.cn",
+    "189.ly93.cc", "12321.cn", "plugins.jetbrains.com",
 }
 
 NON_AI_COMPLIANCE_RE = re.compile(
@@ -315,7 +324,30 @@ DOMAIN_ALIAS_RULES = [
     (re.compile(r"^https?://partner\.canva\.com/kjnJeV(?:/.*)?$", re.I), "https://www.canva.com/ai-image-generator"),
     (re.compile(r"^https?://partner\.canva\.com/a1JrqY(?:/.*)?$", re.I), "https://www.canva.com/magic-write"),
     (re.compile(r"^https?://login\.123pan\.com(?:/.*)?$", re.I), "https://www.123pan.com"),
+    (re.compile(r"^https?://(?:www\.)?suno\.ai(?:/.*)?$", re.I), "https://suno.com"),
+    (re.compile(r"^https?://try\.elevenlabs\.io(?:/.*)?$", re.I), "https://elevenlabs.io"),
+    (re.compile(r"^https?://beta\.character\.ai(?:/.*)?$", re.I), "https://character.ai"),
+    (re.compile(r"^https?://(?:www\.)?tongyi\.com(?:/.*)?$", re.I), "https://tongyi.aliyun.com"),
+    (re.compile(r"^https?://(?:kling|klingai)\.kuaishou\.com(?:/.*)?$", re.I), "https://app.klingai.com"),
+    (re.compile(r"^https?://try\.gamma\.app(?:/.*)?$", re.I), "https://gamma.app"),
+    (re.compile(r"^https?://try\.quillbot\.com(?:/.*)?$", re.I), "https://quillbot.com"),
+    (re.compile(r"^https?://try\.wegic\.ai(?:/.*)?$", re.I), "https://wegic.ai"),
+    (re.compile(r"^https?://try\.creately\.com(?:/.*)?$", re.I), "https://creately.com"),
+    (re.compile(r"^https?://try\.flowith\.io(?:/.*)?$", re.I), "https://flowith.io"),
+    (re.compile(r"^https?://(?:www\.)?make\.com/en/register(?:/.*)?$", re.I), "https://www.make.com"),
+    (re.compile(r"^https?://(?:www\.)?chanjing\.cc/refc(?:/.*)?$", re.I), "https://www.chanjing.cc"),
+    (re.compile(r"^https?://(?:www\.)?codeflying\.net/api/tenant/acceptSignUpCode(?:/.*)?$", re.I), "https://www.codeflying.net"),
 ]
+
+ALIAS_HOSTS = frozenset({
+    "chat.deepseek.com", "kimi.moonshot.cn", "chat.openai.com", "wenxin.baidu.com",
+    "midjourney.com", "cloud.siliconflow.cn", "affiliate.notion.so",
+    "deepgram.partnerlinks.io", "partner.canva.com", "login.123pan.com",
+    "suno.ai", "try.elevenlabs.io", "beta.character.ai", "tongyi.com",
+    "kling.kuaishou.com", "klingai.kuaishou.com", "try.gamma.app", "try.quillbot.com",
+    "try.wegic.ai", "try.creately.com", "try.flowith.io", "make.com",
+    "chanjing.cc", "codeflying.net",
+})
 
 # Authoritative category corrections for high-profile misclassified tools
 CURATED_CATEGORY_OVERRIDES = {
@@ -410,6 +442,13 @@ CURATED_PRICING = {
     "beautiful.ai": "付费订阅",
     "decktopus.com": "免费额度",
     "chatba.com": "免费额度",
+    "gptzero.me": "免费额度",
+    "originality.ai": "付费订阅",
+    "poe.com": "免费额度",
+    "character.ai": "免费额度",
+    "civitai.com": "免费额度",
+    "shakker.ai": "免费额度",
+    "pfpmaker.com": "免费额度",
     "huggingface.co": "开源免费",
     "modelscope.cn": "开源免费",
     "pytorch.org": "开源免费",
@@ -896,26 +935,74 @@ def clean_wrapper_domain_mentions(desc, real_domain):
     return WRAPPER_PAREN_RE.sub("", desc)
 
 
+ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff\xad]")
+MULTI_SPACE_RE = re.compile(r"\s+")
+GENERIC_WHAT_IS_RE = re.compile(
+    r"^[A-Za-z0-9\u4e00-\u9fff\-\s（）()]{1,28}是什么[？?:\s]+(?=[A-Za-z0-9\u4e00-\u9fff])"
+)
+CN_STUTTER_RE = re.compile(r"([\u4e00-\u9fff]{2,8})\1+")
+DUP_SHI_RE = re.compile(r"是{2,}")
+DUP_DE_RE = re.compile(r"的{2,}")
+TRAILING_ZH_RE = re.compile(r"\s+zh$", re.I)
+NON_ALNUM_RE = re.compile(r"[^a-z0-9]+")
+NON_ALNUM_ZH_RE = re.compile(r"[^a-z0-9\u4e00-\u9fff]+")
+URL_STRIP_SCHEME_RE = re.compile(r"^https?://(?:www\.)?", re.I)
+PRICING_OSS_RE = re.compile(
+    r"(开源免费|开源项目|开源框架|开源大模型|开源的|源码开放|open[- ]source|mit license|apache 2|self[- ]host|可本地部署)",
+    re.I,
+)
+PRICING_FREE_RE = re.compile(
+    r"(完全免费|永久免费|免费无限制|100%\s*free|free forever|totally free|completely free)",
+    re.I,
+)
+PRICING_FREEMIUM_RE = re.compile(
+    r"(免费试用|免费额度|免费版|免费体验|免费使用|freemium|free plan|free tier|free trial|start for free)",
+    re.I,
+)
+PRICING_PAID_RE = re.compile(r"(付费订阅|按量计费|企业付费|paid plan|subscription)", re.I)
+PRICING_PAID_CONTRA_RE = re.compile(
+    r"(免费与付费|付费版|收费版|会员服务|订阅制|freemium|paid plan|pro plan|\$\d+)",
+    re.I,
+)
+PRICING_FREE_NEG_RE = re.compile(r"(无需付费|不用付费|不收费|免费无限制|完全免费使用)", re.I)
+CN_COMPANY_RE = re.compile(
+    r"(阿里|腾讯|百度|字节|快手|美团|网易|华为|科大讯飞|智谱|月之暗面|商汤|百川|零一万物|"
+    r"阶跃星辰|昆仑万维|蚂蚁|小红书|哔哩哔哩|知乎|京东|金山|美图|有道|360|国产|国内团队|自研大模型|备案)"
+)
+STALE_BILINGUAL_DOUBLE_YU_RE = re.compile(
+    r"^(.{1,60}?)\s*是一款专注于([^：。]+?)的 AI 工具([：。（，].*)?$"
+)
+LATIN_EXT_TWO_RE = re.compile(r"[\u00c0-\u00ff].*[\u00c0-\u00ff]", re.S)
+CJK_ONE_RE = re.compile(r"[\u4e00-\u9fff]")
+CJK_TWO_RE = re.compile(r"[\u4e00-\u9fff].*[\u4e00-\u9fff]", re.S)
+OSS_CUE_RE = re.compile(
+    r"(开源|open[- ]?source|github|gitee|gitlab|mit license|apache 2|gpl|本地部署|self[- ]?host|权重|huggingface|modelscope|ollama)",
+    re.I,
+)
+TERMINAL_CHARS = frozenset("。.!！?？）)】\"”'")
+
+
 def has_mojibake(text):
-    if not text:
+    if not text or text.isascii():
         return False
-    latin_ext = sum(1 for c in text if "\u00c0" <= c <= "\u00ff")
-    if latin_ext < 2:
+    if not LATIN_EXT_TWO_RE.search(text):
         return False
     try:
         dec = text.encode("latin1", errors="ignore").decode("utf-8", errors="ignore")
-        return sum(1 for c in dec if "\u4e00" <= c <= "\u9fff") >= 2
+        return bool(CJK_TWO_RE.search(dec))
     except Exception:
         return False
 
 
 def repair_mojibake(text):
-    if not has_mojibake(text):
+    if not text or text.isascii():
+        return text
+    if not LATIN_EXT_TWO_RE.search(text):
         return text
     try:
         dec = text.encode("latin1", errors="ignore").decode("utf-8", errors="ignore")
-        if sum(1 for c in dec if "\u4e00" <= c <= "\u9fff") >= 2:
-            return re.sub(r"\s+", " ", dec).strip()
+        if CJK_TWO_RE.search(dec):
+            return MULTI_SPACE_RE.sub(" ", dec).strip()
     except Exception:
         pass
     return text
@@ -927,15 +1014,27 @@ BOILERPLATE_SENTENCE_RE = re.compile(
 )
 
 
+def _fast_unescape(s):
+    return html.unescape(s) if s and "&" in s else s
+
+
 def clean_tool_name(raw_name):
-    s = html.unescape(repair_mojibake((raw_name or "").strip()))
-    s = re.sub(r"[\u200b-\u200f\ufeff]", "", s)
+    s = _fast_unescape(repair_mojibake((raw_name or "").strip()))
+    s = ZERO_WIDTH_RE.sub("", s)
     s = UPSTREAM_NAME_SUFFIX_RE.sub("", s).strip()
-    s = re.sub(r"\s+", " ", s).strip()
-    return s
+    return MULTI_SPACE_RE.sub(" ", s).strip()
 
 
-def canonicalize_alias_url(norm_url):
+def canonicalize_alias_url(norm_url, host=None):
+    if not norm_url:
+        return norm_url
+    h = host
+    if h is None:
+        h = urllib.parse.urlsplit(norm_url).netloc.lower()
+        if h.startswith("www."):
+            h = h[4:]
+    if h not in ALIAS_HOSTS:
+        return norm_url
     for rx, replacement in DOMAIN_ALIAS_RULES:
         if rx.match(norm_url):
             return replacement
@@ -943,45 +1042,62 @@ def canonicalize_alias_url(norm_url):
 
 
 def smart_polish_description(name, desc, max_len=175):
-    d = html.unescape(repair_mojibake((desc or "").strip()))
-    d = re.sub(r"[\u200b-\u200f\ufeff]", "", d)
+    d = _fast_unescape(repair_mojibake((desc or "").strip()))
+    if not d:
+        return ""
+    d = ZERO_WIDTH_RE.sub("", d)
     if not d:
         return ""
 
-    # Strip redundant leading "<Name>是什么 " pattern from domestic directories
-    if name:
-        esc_name = re.escape(name.strip())
-        d = re.sub(rf"^{esc_name}\s*是什么[？?:\s，,。]*", "", d, flags=re.I).strip()
-    d = re.sub(r"^[A-Za-z0-9\u4e00-\u9fff\-\s（）()]{1,28}是什么[？?:\s]+(?=[A-Za-z0-9\u4e00-\u9fff])", "", d).strip()
+    # Strip redundant leading "<Name>是什么 " in O(1) without dynamic re.compile
+    if "是什么" in d[:48]:
+        if name:
+            nm = name.strip()
+            if nm and d[: len(nm)].lower() == nm.lower():
+                rest = d[len(nm) :].lstrip()
+                if rest.startswith("是什么"):
+                    d = rest[3:].lstrip("？?:\t ，,。").strip()
+        if "是什么" in d[:36]:
+            d = GENERIC_WHAT_IS_RE.sub("", d).strip()
 
     # Remove AIbase machine-speculation filler clauses & repeated typos
-    d = BOILERPLATE_SENTENCE_RE.sub("", d).strip()
-    d = re.sub(r"([\u4e00-\u9fff]{2,8})\1", r"\1", d)
-    d = d.replace("是是", "是").replace("的的", "的")
-    d = re.sub(r"\s+zh$", "", d, flags=re.I)
-    d = re.sub(r"\s+", " ", d).strip()
+    if "方面，" in d or "的背景是" in d:
+        d = BOILERPLATE_SENTENCE_RE.sub("", d).strip()
+    if not d.isascii():
+        d = CN_STUTTER_RE.sub(r"\1", d)
+        if "是是" in d:
+            d = DUP_SHI_RE.sub("是", d)
+        if "的的" in d:
+            d = DUP_DE_RE.sub("的", d)
+        # Heal legacy bilingual double/triple-"与" phrase stutters idempotently (incl. parenthesized caps like （Agent）)
+        if "是一款专注于" in d:
+            m_dy = STALE_BILINGUAL_DOUBLE_YU_RE.match(d)
+            if m_dy and m_dy.group(2).count("与") >= 2:
+                parts = m_dy.group(2).split("与", 2)
+                healed_cap = f"{parts[0]}与{parts[1]}" if len(parts) >= 2 else m_dy.group(2)
+                d = f"{m_dy.group(1)} 是一款专注于{healed_cap}的 AI 工具{m_dy.group(3) or '。'}"
+    if d.endswith((" zh", " ZH", " Zh")):
+        d = TRAILING_ZH_RE.sub("", d)
+    d = MULTI_SPACE_RE.sub(" ", d).strip()
     if not d:
         return ""
 
-    terminal_chars = set("。.!！?？）)】\"”'")
-    has_zh = any("\u4e00" <= c <= "\u9fff" for c in d)
+    has_zh = not d.isascii() and bool(CJK_ONE_RE.search(d))
 
-    # Detect if hard-truncated mid-sentence (either exceeds max_len OR >= 95 chars with no ending punctuation)
-    needs_trim = len(d) > max_len or (len(d) >= 92 and d[-1] not in terminal_chars)
+    # Detect if hard-truncated mid-sentence (either exceeds max_len OR >= 92 chars with no ending punctuation)
+    needs_trim = len(d) > max_len or (len(d) >= 92 and d[-1] not in TERMINAL_CHARS)
     if needs_trim:
         window = d[:max_len]
-        # Prefer last full sentence terminator
         last_sent = max(window.rfind("。"), window.rfind("！"), window.rfind("？"), window.rfind(". "))
         if last_sent >= 36:
             d = window[: last_sent + 1].strip()
         else:
-            # Fall back to last clause delimiter (，、；,) so we never cut mid-word like "生成技"
             last_clause = max(window.rfind("；"), window.rfind("，"), window.rfind("、"), window.rfind(", "))
             if last_clause >= 32:
                 d = window[:last_clause].rstrip("，、；,; ") + ("。" if has_zh else ".")
             else:
                 d = window.rstrip("，、；,;:： ") + ("。" if has_zh else ".")
-    elif has_zh and len(d) >= 24 and d[-1] not in terminal_chars and not d[-1].isalnum():
+    elif has_zh and len(d) >= 24 and d[-1] not in TERMINAL_CHARS and not d[-1].isalnum():
         d = d.rstrip("，、；,;:： ") + "。"
 
     return d
@@ -989,52 +1105,75 @@ def smart_polish_description(name, desc, max_len=175):
 
 def _is_real_git_repo_url(url_lower):
     p = urllib.parse.urlsplit(url_lower)
-    host = re.sub(r"^www\.", "", p.netloc)
+    host = p.netloc[4:] if p.netloc.startswith("www.") else p.netloc
     if host not in ("github.com", "gitee.com", "gitlab.com"):
         return False
     segs = [s for s in p.path.strip("/").split("/") if s]
-    if len(segs) < 2:
-        return False
-    if segs[0] in GITHUB_NON_REPO_SEGMENTS:
-        return False
-    return True
+    return len(segs) >= 2 and segs[0] not in GITHUB_NON_REPO_SEGMENTS
+
+
+def _has_paid_contradiction(desc):
+    return bool(desc and PRICING_PAID_CONTRA_RE.search(desc) and not PRICING_FREE_NEG_RE.search(desc))
 
 
 def infer_pricing(item, ft_meta):
     dom = (item.get("domain") or "").lower()
     url = (item.get("url") or "").lower()
-    url_key = re.sub(r"^https?://(?:www\.)?", "", url).rstrip("/")
-    for prefix, label in CURATED_URL_PRICING.items():
-        if url_key == prefix or url_key.startswith(prefix + "/"):
-            return label
+    if dom in ("github.com", "copilot.tencent.com", "microsoft.com", "magicstudio.com"):
+        url_key = URL_STRIP_SCHEME_RE.sub("", url).rstrip("/")
+        for prefix, label in CURATED_URL_PRICING.items():
+            if url_key == prefix or url_key.startswith(prefix + "/"):
+                return label
     if dom in CURATED_PRICING:
         return CURATED_PRICING[dom]
-    for root, label in CURATED_PRICING.items():
-        if dom.endswith("." + root):
-            return label
+    idx = dom.find(".")
+    while idx != -1:
+        parent = dom[idx + 1 :]
+        if parent in CURATED_PRICING:
+            return CURATED_PRICING[parent]
+        idx = dom.find(".", idx + 1)
 
-    if _is_real_git_repo_url(url) or dom == "modelscope.cn":
+    if dom == "modelscope.cn" or (dom in ("github.com", "gitee.com", "gitlab.com") and _is_real_git_repo_url(url)):
         return "开源免费"
 
+    desc = item.get("description") or ""
+    paid_contra = _has_paid_contradiction(desc)
+    text = f"{item.get('name', '')} {desc}"
+
     # Check FutureTools upstream pricing_tier
-    name_norm = re.sub(r"[^a-z0-9]+", "", (item.get("name") or "").lower())
+    name_norm = NON_ALNUM_RE.sub("", (item.get("name") or "").lower())
     for k in (f"url:{item.get('url', '')}", f"dom:{dom}", f"name:{name_norm}"):
         m = ft_meta.get(k)
         if m and m.get("pricing_tier"):
             mapped = FT_PRICING_MAP.get(m["pricing_tier"])
             if mapped:
+                if mapped == "完全免费" and paid_contra:
+                    return "免费额度"
+                if mapped == "开源免费" and not OSS_CUE_RE.search(f"{text} {url}"):
+                    return "免费额度"
                 return mapped
 
-    text = f"{item.get('name', '')} {item.get('description', '')}".lower()
-    if re.search(r"(开源免费|开源项目|开源框架|开源大模型|开源的|源码开放|open[- ]source|mit license|apache 2|self[- ]host|可本地部署)", text):
+    if PRICING_OSS_RE.search(text):
         return "开源免费"
-    if re.search(r"(完全免费|永久免费|免费无限制|100%\s*free|free forever|totally free|completely free)", text):
+    if PRICING_FREE_RE.search(text) and not paid_contra:
         return "完全免费"
-    if re.search(r"(免费试用|免费额度|免费版|免费体验|免费使用|freemium|free plan|free tier|free trial|start for free)", text):
+    if PRICING_FREEMIUM_RE.search(text) or paid_contra:
         return "免费额度"
-    if re.search(r"(付费订阅|按量计费|企业付费|paid plan|subscription)", text):
+    if PRICING_PAID_RE.search(text):
         return "付费订阅"
     return "免费额度"
+
+
+def _join_zh_caps(caps):
+    if not caps:
+        return ""
+    if len(caps) == 1:
+        return caps[0]
+    first, second = caps[0], caps[1]
+    # Avoid ugly "A与B与C与D" double-conjunction stutter when a phrase already contains "与"
+    if "与" in first or "与" in second:
+        return first
+    return f"{first}与{second}"
 
 
 def enrich_english_description(item, ft_meta):
@@ -1047,7 +1186,7 @@ def enrich_english_description(item, ft_meta):
     name = (item.get("name") or "").strip()
     dom = (item.get("domain") or "").strip().lower()
     cat = item.get("category") or "其他工具"
-    name_norm = re.sub(r"[^a-z0-9]+", "", name.lower())
+    name_norm = NON_ALNUM_RE.sub("", name.lower())
 
     meta = (
         ft_meta.get(f"url:{item.get('url', '')}")
@@ -1057,7 +1196,6 @@ def enrich_english_description(item, ft_meta):
     )
 
     matched_caps = []
-    # 1. Extract capabilities from English description & search tags via concept rules
     probe_text = f"{desc} {' '.join(meta.get('tags') or [])} {' '.join(meta.get('categories') or [])}"
     for rx, zh_phrase in COMPILED_CONCEPT_RULES:
         if rx.search(probe_text) and zh_phrase not in matched_caps:
@@ -1065,7 +1203,6 @@ def enrich_english_description(item, ft_meta):
             if len(matched_caps) >= 2:
                 break
 
-    # 2. Supplement from FutureTools granular categories/tags
     if len(matched_caps) < 2:
         for raw_t in (meta.get("categories") or []) + (meta.get("tags") or []):
             tl = raw_t.strip().lower()
@@ -1075,16 +1212,12 @@ def enrich_english_description(item, ft_meta):
                     break
 
     default_cap, default_scene = CAT_DEFAULT_CAP_ZH.get(cat, CAT_DEFAULT_CAP_ZH["其他工具"])
-    if matched_caps:
-        cap_str = "与".join(matched_caps[:2])
-    else:
-        cap_str = default_cap
+    cap_str = _join_zh_caps(matched_caps) or default_cap
 
     clean_en = desc.rstrip()
     if clean_en and clean_en[-1] not in ".!?":
         clean_en += "."
 
-    # Compose concise Chinese summary + original crisp English tagline within ~170 chars
     zh_prefix = f"{name} 是一款专注于{cap_str}的 AI 工具"
     if clean_en and len(clean_en) <= 105:
         combined = f"{zh_prefix}：{clean_en}"
@@ -1099,13 +1232,16 @@ def enrich_english_description(item, ft_meta):
 # ---------- 4. Accurate Domestic vs Overseas Origin & Network Accessibility ----------
 
 def _matches_domain_set(dom, domain_set):
+    """O(domain_labels) suffix membership lookup (replacing O(|domain_set|) linear scan)."""
     if not dom:
         return False
     if dom in domain_set:
         return True
-    for root in domain_set:
-        if dom.endswith("." + root):
+    idx = dom.find(".")
+    while idx != -1:
+        if dom[idx + 1 :] in domain_set:
             return True
+        idx = dom.find(".", idx + 1)
     return False
 
 
@@ -1115,10 +1251,9 @@ OVERSEAS_SOURCES = {"futuretools", "futurepedia", "producthunt"}
 
 def classify_origin_and_access(item):
     """
-    Returns (true_region, regions_list, access_mode, cn_featured):
-      - true_region: 'domestic' (genuinely Chinese mainland/native product) | 'overseas'
-      - access_mode: 'cn_native' | 'overseas_direct' | 'intl_network'
-      - cn_featured: bool (whether recommended by Chinese AI directories)
+    Returns (true_region, regions_list, access_mode, cn_featured).
+    Invariant I1: regions_list == [true_region] (strictly disjoint domestic/overseas partition).
+    Invariant I2: (true_region == 'domestic') <=> (access_mode == 'cn_native').
     """
     dom = (item.get("domain") or "").lower().strip()
     name = item.get("name") or ""
@@ -1126,13 +1261,16 @@ def classify_origin_and_access(item):
     has_cn_source = bool(srcs & DOMESTIC_SOURCES)
     has_ovs_source = bool(srcs & OVERSEAS_SOURCES)
 
+    # 0. Explicit overseas vendors using .cn mirror domains
+    if _matches_domain_set(dom, OVERSEAS_CN_MIRRORS):
+        return "overseas", ["overseas"], "overseas_direct", has_cn_source
+
     # 1. Explicit China TLDs or verified Chinese company root domains
     if (
         dom.endswith((".cn", ".com.cn", ".net.cn", ".org.cn", ".gov.cn", ".edu.cn"))
         or _matches_domain_set(dom, DOMESTIC_NON_CN_ROOTS)
     ):
-        regs = ["domestic", "overseas"] if has_ovs_source else ["domestic"]
-        return "domestic", regs, "cn_native", True
+        return "domestic", ["domestic"], "cn_native", True
 
     # 2. Explicit known international-network-required domains
     if _matches_domain_set(dom, INTL_NETWORK_DOMAINS):
@@ -1142,21 +1280,15 @@ def classify_origin_and_access(item):
     if _matches_domain_set(dom, KNOWN_OVERSEAS_ROOTS):
         return "overseas", ["overseas"], "overseas_direct", has_cn_source
 
-    # 4. Listed by overseas directories (FutureTools / Futurepedia / ProductHunt) -> overseas product
+    # 4. Listed by overseas directories -> overseas product
     if has_ovs_source:
         return "overseas", ["overseas"], "overseas_direct", has_cn_source
 
-    # 5. Listed ONLY by Chinese directories: check if name is Chinese or Chinese-operated vs pure English global SaaS
-    has_zh_name = any("\u4e00" <= c <= "\u9fff" for c in name)
+    # 5. Listed ONLY by Chinese directories: check Chinese name or domestic vendor cue
+    has_zh_name = not name.isascii() and bool(CJK_ONE_RE.search(name))
     desc = item.get("description") or ""
-    mentions_cn_company = bool(
-        re.search(
-            r"(阿里|腾讯|百度|字节|快手|美团|网易|华为|科大讯飞|智谱|月之暗面|商汤|百川|零一万物|"
-            r"阶跃星辰|昆仑万维|蚂蚁|小红书|哔哩哔哩|知乎|京东|金山|美图|有道|360|国产|国内团队|自研大模型|备案)",
-            desc,
-        )
-    )
-    if has_zh_name or mentions_cn_company or item.get("category") == "划水摸鱼":
+    mentions_cn_company = bool(not desc.isascii() and CN_COMPANY_RE.search(desc))
+    if has_zh_name or mentions_cn_company:
         return "domestic", ["domestic"], "cn_native", True
 
     return "overseas", ["overseas"], "overseas_direct", has_cn_source
@@ -1253,33 +1385,60 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
         "bilingual_enriched": 0,
     }
 
+    LANG_PREFIX_RE = re.compile(r"^/(?:zh-hans-cn|zh-hans|zh-cn|en-us|zh|en|cn)(?=/|$)")
+
+    def _split_url_info(u):
+        p = urllib.parse.urlsplit(u)
+        netloc = p.netloc.lower()
+        dom = netloc[4:] if netloc.startswith("www.") else netloc
+        raw_path = p.path.rstrip("/")
+        path_low = raw_path.lower()
+        dk_path = LANG_PREFIX_RE.sub("", path_low)
+        if dk_path in ("", "/index.html", "/home"):
+            dkey = dom
+        else:
+            if dk_path.endswith("/index.html"):
+                dk_path = dk_path[:-11]
+            dkey = f"{dom}{dk_path}"
+        return dom, path_low.lstrip("/"), dkey
+
     # Pre-index existing official keys -> original ID so user localStorage favorites never break!
     canonical_id_by_key = {}
+    parsed_cache = {}
     for it in raw_items:
-        u = canonicalize_alias_url(normalize_url(it.get("url") or ""))
-        if u and domain_of(u) not in WRAPPER_HOSTS:
-            k = dedupe_key(u)
-            if k not in canonical_id_by_key and it.get("id"):
-                canonical_id_by_key[k] = it["id"]
+        raw_u = it.get("url") or ""
+        nu = normalize_url(raw_u)
+        if not nu:
+            continue
+        dom0, pclean0, dkey0 = _split_url_info(nu)
+        aliased = canonicalize_alias_url(nu, dom0)
+        if aliased != nu:
+            dom0, pclean0, dkey0 = _split_url_info(aliased)
+        parsed_cache[raw_u] = (nu, aliased, dom0, pclean0, dkey0)
+        if dom0 not in WRAPPER_HOSTS:
+            if dkey0 not in canonical_id_by_key and it.get("id"):
+                canonical_id_by_key[dkey0] = it["id"]
 
     merged = {}
     for orig in raw_items:
         it = dict(orig)
-        orig_url = normalize_url(it.get("url") or "")
-        if not orig_url:
+        raw_u = it.get("url") or ""
+        cached_u = parsed_cache.get(raw_u)
+        if not cached_u:
             continue
+        orig_url, final_url, dom, url_path_clean, key = cached_u
 
         # 1. Unwrap wrapper URL if resolved, then apply domain alias & tracking param strip
-        final_url = orig_url
-        if domain_of(orig_url) in WRAPPER_HOSTS:
+        if dom in WRAPPER_HOSTS:
             unwrapped = redirect_cache.get(orig_url) or ""
             if unwrapped:
-                final_url = normalize_url(unwrapped) or orig_url
-                if final_url != orig_url:
+                nu_unwrapped = normalize_url(unwrapped)
+                if nu_unwrapped and nu_unwrapped != orig_url:
                     stats_report["unwrapped_urls"] += 1
-        final_url = canonicalize_alias_url(normalize_url(final_url) or final_url)
+                    dom_u, _, _ = _split_url_info(nu_unwrapped)
+                    final_url = canonicalize_alias_url(nu_unwrapped, dom_u)
+                    dom, url_path_clean, key = _split_url_info(final_url)
 
-        dom = domain_of(final_url)
         if not dom or dom in SKIP_DOMAINS:
             continue
 
@@ -1293,8 +1452,8 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
             continue
 
         # 2b. Compliance & ICP-safety filter: purge pirate movie/BT/game/non-AI leisure entries
-        raw_name_probe = html.unescape(it.get("name") or "")
-        raw_desc_probe = html.unescape(it.get("description") or "")
+        raw_name_probe = _fast_unescape(it.get("name") or "")
+        raw_desc_probe = _fast_unescape(it.get("description") or "")
         if _matches_domain_set(dom, NON_AI_COMPLIANCE_BLOCKED_DOMAINS) or NON_AI_COMPLIANCE_RE.search(
             f"{raw_name_probe} {raw_desc_probe}"
         ):
@@ -1309,6 +1468,8 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
                 stats_report["dropped_non_ai_compliance"] += 1
                 continue
 
+        if final_url != orig_url:
+            it.pop("slug", None)
         it["url"] = final_url
         it["domain"] = dom
 
@@ -1316,22 +1477,22 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
         if has_mojibake(it.get("name", "")) or has_mojibake(it.get("description", "")):
             stats_report["repaired_mojibake"] += 1
         it["name"] = clean_tool_name(it.get("name", ""))
-        it["description"] = html.unescape(repair_mojibake(it.get("description", "")))
+        it["description"] = _fast_unescape(repair_mojibake(it.get("description", "")))
 
-        url_path_clean = urllib.parse.urlsplit(final_url).path.strip("/").lower()
         if dom in CURATED_FIXES and url_path_clean in ("", "home", "zh", "en", "zh-cn", "chat"):
             c_name, c_desc = CURATED_FIXES[dom]
             it["name"] = c_name
             it["description"] = c_desc
 
         # Authoritative category corrections
-        url_key_low = re.sub(r"^https?://(?:www\.)?", "", final_url.lower()).rstrip("/")
         cat_overridden = False
-        for prefix, target_cat in CURATED_URL_CATEGORY_OVERRIDES:
-            if url_key_low == prefix or url_key_low.startswith(prefix + "/"):
-                it["category"] = target_cat
-                cat_overridden = True
-                break
+        if dom in ("microsoft.com", "github.com", "copilot.tencent.com", "magicstudio.com"):
+            url_key_low = URL_STRIP_SCHEME_RE.sub("", final_url.lower()).rstrip("/")
+            for prefix, target_cat in CURATED_URL_CATEGORY_OVERRIDES:
+                if url_key_low == prefix or url_key_low.startswith(prefix + "/"):
+                    it["category"] = target_cat
+                    cat_overridden = True
+                    break
         if not cat_overridden and dom in CURATED_CATEGORY_OVERRIDES:
             it["category"] = CURATED_CATEGORY_OVERRIDES[dom]
             cat_overridden = True
@@ -1344,7 +1505,6 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
             if re_cat != "其他工具":
                 it["category"] = re_cat
 
-        key = dedupe_key(final_url)
         if key not in merged:
             keep_id = canonical_id_by_key.get(key) or it.get("id") or hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
             it["id"] = keep_id
@@ -1387,12 +1547,44 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
                 cur["category"] = it["category"]
             cur["score"] = max(cur.get("score") or 0, it.get("score") or 0)
 
-    # Stage 2: Merge remaining wrapper-hosted items (where external link wasn't available) into unique exact-name official item
+    # Stage 2a: Canonical (domain, normalized_name) dedupe BEFORE wrapper merge (guarantees single-pass idempotency)
+    by_dom_name = {}
+    for k, cur in merged.items():
+        dom = cur.get("domain") or ""
+        nn = NON_ALNUM_ZH_RE.sub("", (cur.get("name") or "").lower())
+        if dom and nn and dom not in ("github.com", "huggingface.co", "modelscope.cn", "chromewebstore.google.com") and dom not in WRAPPER_HOSTS:
+            by_dom_name.setdefault((dom, nn), []).append(k)
+
+    for (_dom, _nn), keys in by_dom_name.items():
+        if len(keys) <= 1:
+            continue
+        keys.sort(
+            key=lambda x: (
+                len(urllib.parse.urlsplit(merged[x]["url"]).path.strip("/")),
+                -len(merged[x].get("sources") or []),
+                -(merged[x].get("score") or 0),
+                merged[x]["url"].lower(),
+            )
+        )
+        primary = merged[keys[0]]
+        for dup_k in keys[1:]:
+            dup = merged.pop(dup_k, None)
+            if not dup:
+                continue
+            stats_report["merged_duplicates"] += 1
+            for s in dup.get("sources") or []:
+                if s and s not in primary["sources"]:
+                    primary["sources"].append(s)
+            if not primary.get("icon") and dup.get("icon"):
+                primary["icon"] = dup["icon"]
+            primary["score"] = max(primary.get("score") or 0, dup.get("score") or 0)
+
+    # Stage 2b: Merge remaining wrapper-hosted items into unique exact-name official item
     official_by_name = {}
     for k, cur in merged.items():
         if cur["domain"] in WRAPPER_HOSTS:
             continue
-        nn = re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", (cur.get("name") or "").lower())
+        nn = NON_ALNUM_ZH_RE.sub("", (cur.get("name") or "").lower())
         if len(nn) >= 4:
             official_by_name.setdefault(nn, []).append(k)
 
@@ -1400,7 +1592,7 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
         cur = merged[k]
         if cur["domain"] not in WRAPPER_HOSTS:
             continue
-        nn = re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", (cur.get("name") or "").lower())
+        nn = NON_ALNUM_ZH_RE.sub("", (cur.get("name") or "").lower())
         matches = official_by_name.get(nn, [])
         if len(matches) == 1:
             target = merged[matches[0]]
@@ -1420,7 +1612,7 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
             clean_wrapper_domain_mentions(item.get("description") or "", item.get("domain") or ""),
         )
         item["description"] = polished
-        had_zh = any("\u4e00" <= c <= "\u9fff" for c in polished)
+        had_zh = not polished.isascii() and bool(CJK_ONE_RE.search(polished))
         if not had_zh or len(polished) < 10:
             if len(polished) < 10:
                 item["description"] = ""
@@ -1439,23 +1631,21 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
         else:
             item.pop("cn_featured", None)
 
-        # Recompute clean consensus score (multi-source boost + icon + rich desc)
-        base_editorial = max(0, (item.get("score") or 100) % 100)
+        # Deterministic idempotent consensus score (depends purely on sources, icon, domain — guarantees G(G(C)) == G(C))
         item["score"] = (
             len(item["sources"]) * 100
-            + min(65, base_editorial)
             + (8 if item.get("icon") else 0)
             + (6 if item["domain"] not in WRAPPER_HOSTS else -15)
         )
         final_items.append(item)
 
-    final_items.sort(key=lambda x: (-x["score"], x["name"].lower()))
+    final_items.sort(key=lambda x: (-x["score"], x["domain"].lower(), x["url"].lower(), str(x.get("id") or "")))
 
     cat_counts = Counter(i["category"] for i in final_items)
     pricing_counts = Counter(i.get("pricing", "免费额度") for i in final_items)
     access_counts = Counter(i.get("access_mode", "overseas_direct") for i in final_items)
-    dom_count = sum(1 for i in final_items if "domestic" in i["regions"])
-    ovs_count = sum(1 for i in final_items if "overseas" in i["regions"])
+    dom_count = sum(1 for i in final_items if i["region"] == "domestic")
+    ovs_count = sum(1 for i in final_items if i["region"] == "overseas")
     real_icon_count = sum(1 for i in final_items if i.get("icon"))
 
     out_catalog = dict(catalog)

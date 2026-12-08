@@ -505,12 +505,6 @@ body {
   border-color: var(--border-strong);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .theme-toggle:active {
-    transform: scale(0.94);
-  }
-}
-
 .theme-toggle__icon {
   position: absolute;
   inset: 0;
@@ -552,14 +546,6 @@ body {
 :root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-toggle__icon--moon {
   opacity: 0;
   @media (prefers-reduced-motion: no-preference) { transform: rotate(30deg) scale(0.75); }
-}
-:root:has(> head > meta[name="color-scheme"][content="light"]) .theme-toggle__icon--sun {
-  opacity: 0;
-  @media (prefers-reduced-motion: no-preference) { transform: rotate(-30deg) scale(0.75); }
-}
-:root:has(> head > meta[name="color-scheme"][content="light"]) .theme-toggle__icon--moon {
-  opacity: 1;
-  @media (prefers-reduced-motion: no-preference) { transform: rotate(0deg) scale(1); }
 }
 
 /* Workspace two-column layout with desktop sticky quick-select sidebar */
@@ -643,12 +629,6 @@ body {
   background: var(--surface-subtle);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .sidebar-item:active {
-    transform: scale(0.98);
-  }
-}
-
 .sidebar-item__left {
   display: inline-flex;
   align-items: center;
@@ -677,17 +657,13 @@ body {
   flex-shrink: 0;
 }
 
-.sidebar-item.is-active,
-.sidebar-cat-link:is(:target-current, .target-current) {
+:is(.sidebar-item.is-active, .sidebar-cat-link:is(:target-current, .target-current)) {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
 }
 
-.sidebar-item.is-active .sidebar-item__icon,
-.sidebar-item.is-active .sidebar-item__count,
-.sidebar-cat-link:is(:target-current, .target-current) .sidebar-item__icon,
-.sidebar-cat-link:is(:target-current, .target-current) .sidebar-item__count {
+:is(.sidebar-item.is-active, .sidebar-cat-link:is(:target-current, .target-current)) :is(.sidebar-item__icon, .sidebar-item__count) {
   color: var(--accent);
 }
 
@@ -789,8 +765,7 @@ body {
   }
 }
 
-.search-box:focus-within .search-box__kbd,
-.search-box.has-value .search-box__kbd {
+.search-box:is(:focus-within, .has-value) .search-box__kbd {
   opacity: 0;
 
   @media (prefers-reduced-motion: no-preference) {
@@ -952,8 +927,7 @@ body {
   }
 }
 
-.segmented__btn:hover { color: var(--text-primary); }
-.segmented__btn:is(.is-active, [aria-selected="true"]) { color: var(--text-primary); }
+.segmented__btn:is(:hover, .is-active, [aria-selected="true"]) { color: var(--text-primary); }
 
 @media (forced-colors: active) {
   .segmented__btn[aria-selected="true"]::after {
@@ -1176,6 +1150,12 @@ mark.search-mark {
   scroll-margin-top: var(--sticky-offset, 236px);
 }
 
+/* Defer layout/paint strictly for below-the-fold sections (modern-web-guidance: defer-rendering-heavy-content) */
+.cat-section:nth-child(n + 3) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 720px;
+}
+
 .cat-section + .cat-section {
   margin-top: 34px;
 }
@@ -1268,10 +1248,11 @@ mark.search-mark {
   contain-intrinsic-size: auto none auto 164px;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .tool-card.is-entering {
-    animation: cardEnter var(--dur-med) var(--ease-out-expo) both;
-    animation-delay: var(--enter-delay, 0ms);
+/* Fallback containment for browsers without content-visibility (modern-web-guidance: interactions-in-complex-layouts) */
+@supports not (content-visibility: auto) {
+  .tool-card.card-deferred,
+  .cat-section:nth-child(n + 3) {
+    contain: layout style paint;
   }
 }
 
@@ -1283,11 +1264,6 @@ mark.search-mark {
 .tool-card:hover {
   border-color: var(--border-strong);
   box-shadow: var(--shadow-hover);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .tool-card:hover { transform: translateY(-2px); }
-  .tool-card:active { transform: scale(0.988); }
 }
 
 .tool-card__top {
@@ -1319,13 +1295,6 @@ mark.search-mark {
   color: #ffffff;
   background: var(--avatar-bg, var(--accent));
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-}
-
-.tool-avatar--sm {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  font-size: 14px;
 }
 
 .tool-avatar--lg {
@@ -1393,11 +1362,6 @@ mark.search-mark {
 
 .icon-btn:hover { background: var(--surface-subtle); color: var(--text-primary); }
 .icon-btn.is-faved { color: var(--amber); }
-
-@media (prefers-reduced-motion: no-preference) {
-  .icon-btn:active { transform: scale(0.9); }
-  .icon-btn.is-popping svg { animation: starPop 240ms var(--ease-spring); }
-}
 
 @keyframes starPop {
   0% { transform: scale(1); }
@@ -1523,9 +1487,7 @@ mark.search-mark {
 .btn-secondary { border: 1px solid var(--border); background: var(--surface); color: var(--text-primary); }
 .btn-secondary:hover { background: var(--surface-subtle); border-color: var(--border-strong); }
 
-.btn-primary:disabled,
-.btn-secondary:disabled,
-.clear-fav-btn:disabled {
+:is(.btn-primary, .btn-secondary, .clear-fav-btn):disabled {
   opacity: 0.45;
   cursor: not-allowed;
   pointer-events: none;
@@ -1546,26 +1508,8 @@ mark.search-mark {
   flex-shrink: 0;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .btn-primary:active, .btn-secondary:active { transform: scale(0.97); }
-  .is-loading .btn-refresh-icon {
-    animation: spinLoop 0.8s linear infinite;
-  }
-}
-
 @keyframes spinLoop {
   to { transform: rotate(360deg); }
-}
-
-@keyframes panelEnter {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .panel-enter {
-    animation: panelEnter 200ms var(--ease-out-expo) both;
-  }
 }
 
 /* Loading skeletons */
@@ -1590,15 +1534,26 @@ mark.search-mark {
 .skeleton-line--title { width: 58%; height: 15px; }
 .skeleton-line--short { width: 38%; }
 
-@media (prefers-reduced-motion: no-preference) {
-  .skeleton-line {
-    animation: skeletonPulse 1.4s ease-in-out infinite;
-  }
-}
-
 @keyframes skeletonPulse {
   0%, 100% { opacity: 0.5; }
   50% { opacity: 1; }
+}
+
+/* Consolidated motion enhancements */
+@media (prefers-reduced-motion: no-preference) {
+  .theme-toggle:active { transform: scale(0.94); }
+  .sidebar-item:active { transform: scale(0.98); }
+  .tool-card.is-entering {
+    animation: cardEnter var(--dur-med) var(--ease-out-expo) both;
+    animation-delay: var(--enter-delay, 0ms);
+  }
+  .tool-card:hover { transform: translateY(-2px); }
+  .tool-card:active { transform: scale(0.988); }
+  .icon-btn:active { transform: scale(0.9); }
+  .icon-btn.is-popping svg { animation: starPop 240ms var(--ease-spring); }
+  :is(.btn-primary, .btn-secondary):active { transform: scale(0.97); }
+  .is-loading .btn-refresh-icon { animation: spinLoop 0.8s linear infinite; }
+  .skeleton-line { animation: skeletonPulse 1.4s ease-in-out infinite; }
 }
 
 /* Footer */
@@ -1654,15 +1609,11 @@ mark.search-mark {
   font-weight: 600;
 }
 
-.site-footer__links a:hover,
-.footer-link-btn:hover {
+:is(.site-footer__links a, .footer-link-btn):hover {
   color: var(--text-primary);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-
-.footer-head__title { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
-.footer-head__sub { margin: 0 0 22px; color: var(--text-secondary); font-size: 13.5px; }
 
 .friend-columns {
   display: grid;
@@ -1711,8 +1662,6 @@ mark.search-mark {
   background: var(--accent-soft);
   color: var(--accent);
 }
-
-.friend-tag--ref { background: var(--surface-subtle); color: var(--text-secondary); }
 
 /* Mobile swipe-to-dismiss navigation drawer (modern-web-guidance: navigation-drawer) */
 .Drawer {
@@ -1897,9 +1846,13 @@ mark.search-mark {
   color: var(--danger);
 }
 
-.form-field input,
-.form-field select,
-.form-field textarea {
+.opt-mark {
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.form-field :is(input, select, textarea) {
   width: 100%;
   font: inherit;
   font-size: max(1rem, 1em);
@@ -1914,8 +1867,7 @@ mark.search-mark {
 }
 
 @media (pointer: coarse) {
-  .form-field input,
-  .form-field select {
+  .form-field :is(input, select) {
     min-height: 52px;
   }
 }
@@ -1925,8 +1877,7 @@ mark.search-mark {
   resize: vertical;
 }
 
-.form-field input::placeholder,
-.form-field textarea::placeholder {
+.form-field :is(input, textarea)::placeholder {
   color: var(--text-secondary);
   opacity: 0.78;
 }
