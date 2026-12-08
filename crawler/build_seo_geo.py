@@ -508,7 +508,7 @@ def page_shell_html(
   <link rel="icon" type="image/png" sizes="64x64" href="{rel_root}favicon.png?v=5">
   <link rel="apple-touch-icon" sizes="180x180" href="{rel_root}apple-touch-icon.png?v=5">
   <link rel="stylesheet" href="{rel_root}styles.css?v=15">
-  <link rel="stylesheet" href="{rel_root}seo-geo.css?v=9">
+  <link rel="stylesheet" href="{rel_root}seo-geo.css?v=10">
   <script type="application/ld+json">{ld_json}</script>
   <script type="module" src="{rel_root}subpage.js?v=4"></script>
 </head>
@@ -1711,7 +1711,7 @@ def update_homepage_prerender(web_dir, base_url, sorted_by_cat, sorted_dates, to
         raw,
         count=1,
     )
-    raw = re.sub(r'href="./seo-geo\.css(?:\?v=\d+)?"', 'href="./seo-geo.css?v=9"', raw)
+    raw = re.sub(r'href="./seo-geo\.css(?:\?v=\d+)?"', 'href="./seo-geo.css?v=10"', raw)
 
     # Sync search-engine verification meta tags cleanly from site.config.json
     raw = re.sub(
@@ -1956,7 +1956,7 @@ def update_homepage_prerender(web_dir, base_url, sorted_by_cat, sorted_dates, to
             count=1,
         )
         sraw = re.sub(r'<span class="brand__name">[^<]*</span>', f'<span class="brand__name">{esc(brand)}</span>', sraw, count=1)
-        sraw = re.sub(r'href="\.\./seo-geo\.css(?:\?v=\d+)?"', 'href="../seo-geo.css?v=9"', sraw)
+        sraw = re.sub(r'href="\.\./seo-geo\.css(?:\?v=\d+)?"', 'href="../seo-geo.css?v=10"', sraw)
         sraw = re.sub(
             r'<footer class="site-footer">[\s\S]*?</footer>',
             render_footer_html(SITE_CFG, rel_root="../").strip(),

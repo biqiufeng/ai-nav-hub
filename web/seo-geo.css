@@ -161,7 +161,7 @@
   padding-inline-start: 20px;
 }
 
-.prose-card a {
+.prose-card a:not(.btn-primary, .btn-secondary) {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -560,7 +560,7 @@
   color: var(--text-secondary);
 }
 
-.faq-item__body a {
+.faq-item__body a:not(.btn-primary, .btn-secondary) {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -837,6 +837,17 @@
   align-items: center;
   gap: 10px;
   margin-top: 2px;
+}
+
+.wechat-kf-card__actions a.btn-primary {
+  background: #0071e3;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.wechat-kf-card__actions a.btn-secondary {
+  color: var(--text-primary);
+  text-decoration: none;
 }
 
 .wechat-kf-card__qr {

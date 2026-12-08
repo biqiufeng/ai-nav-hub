@@ -425,10 +425,10 @@ def main():
         cnt = len(re.findall(r"<h1\b", txt, re.I))
         if cnt != 1:
             h1_bad.append((os.path.relpath(hp, web_dir), cnt))
-        if "styles.css?v=15" not in txt or "seo-geo.css?v=9" not in txt:
+        if "styles.css?v=15" not in txt or "seo-geo.css?v=10" not in txt:
             ver_bad.append(os.path.relpath(hp, web_dir))
     check("I10c Strictly 1 <h1> per page across hubs/subpages", len(h1_bad) == 0, str(h1_bad))
-    check("I10d Unified CSS asset versions (styles.css?v=15, seo-geo.css?v=9)", len(ver_bad) == 0, str(ver_bad))
+    check("I10d Unified CSS asset versions (styles.css?v=15, seo-geo.css?v=10)", len(ver_bad) == 0, str(ver_bad))
 
     if not args.skip_handwritten_assets:
         nav_bad = []
@@ -444,6 +444,17 @@ def main():
                 if "nav.js?v=9" not in jt:
                     nav_bad.append(os.path.relpath(jf, REPO_ROOT))
         check("I10e Unified nav.js?v=9 across all JS entrypoints", len(nav_bad) == 0, str(nav_bad))
+
+        seo_css = open(os.path.join(web_dir, "seo-geo.css"), encoding="utf-8").read()
+        admin_css = open(os.path.join(REPO_ROOT, "admin-src", "admin.css"), encoding="utf-8").read()
+        css_bad = []
+        if re.search(r"\.prose-card\s+a\s*\{", seo_css):
+            css_bad.append("bare .prose-card a overrides .btn-primary contrast")
+        if re.search(r"\.faq-item__body\s+a\s*\{", seo_css):
+            css_bad.append("bare .faq-item__body a overrides .btn-primary contrast")
+        if ".ops-toolbar [hidden]" not in admin_css:
+            css_bad.append("missing .ops-toolbar [hidden] display:none guard")
+        check("I10f CSS cascade guards (prose links never clobber .btn-primary, [hidden] respected)", len(css_bad) == 0, str(css_bad))
 
     elapsed = time.perf_counter() - t0
     print(f"\nSummary: {len(PASSED)} passed, {len(FAILURES)} failed in {elapsed:.2f}s")
