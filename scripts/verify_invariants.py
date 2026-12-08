@@ -280,7 +280,17 @@ def main():
         rank_bad.append(f"cursor_name={by_dom_first['cursor.com'].get('name')}")
     if "dify.ai" in by_dom_first and by_dom_first["dify.ai"].get("category") != "Agent与自动化":
         rank_bad.append(f"dify_cat={by_dom_first['dify.ai'].get('category')}")
-    check("I6e Flagship category placement & Top-3 ranking hygiene", len(rank_bad) == 0, str(rank_bad))
+    # Also verify catalog-hot.json & llms-full.txt Top-3 stay aligned with score-first sort_tools
+    hot_by_cat = {}
+    for hit in (json.load(open(hot_path, encoding="utf-8")).get("items") or []):
+        hot_by_cat.setdefault(hit.get("category"), []).append(hit)
+    hot_chat_top3 = {(i.get("domain") or "").lower() for i in hot_by_cat.get("对话写作", [])[:3]}
+    if hot_chat_top3 & {"gptzero.me", "originality.ai", "copyleaks.com"}:
+        rank_bad.append(f"detectors_in_hot_chat_top3={sorted(hot_chat_top3)}")
+    hot_code_top3 = {(i.get("domain") or "").lower() for i in hot_by_cat.get("编程开发", [])[:3]}
+    if "coursera.org" in hot_code_top3:
+        rank_bad.append("coursera_in_hot_coding_top3")
+    check("I6e Flagship category placement & Top-3 ranking hygiene (catalog + hot shard)", len(rank_bad) == 0, str(rank_bad))
 
     # 7. Aho-Corasick exact equivalence vs naive regex oracle
     if os.path.isfile(slugs_path):
