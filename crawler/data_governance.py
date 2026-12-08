@@ -337,6 +337,8 @@ DOMAIN_ALIAS_RULES = [
     (re.compile(r"^https?://(?:www\.)?make\.com/en/register(?:/.*)?$", re.I), "https://www.make.com"),
     (re.compile(r"^https?://(?:www\.)?chanjing\.cc/refc(?:/.*)?$", re.I), "https://www.chanjing.cc"),
     (re.compile(r"^https?://(?:www\.)?codeflying\.net/api/tenant/acceptSignUpCode(?:/.*)?$", re.I), "https://www.codeflying.net"),
+    (re.compile(r"^https?://(?:www\.)?cursor\.sh(?:/.*)?$", re.I), "https://www.cursor.com"),
+    (re.compile(r"^https?://(?:www\.)?codeium\.com/windsurf(?:/.*)?$", re.I), "https://windsurf.com"),
 ]
 
 ALIAS_HOSTS = frozenset({
@@ -346,7 +348,7 @@ ALIAS_HOSTS = frozenset({
     "suno.ai", "try.elevenlabs.io", "beta.character.ai", "tongyi.com",
     "kling.kuaishou.com", "klingai.kuaishou.com", "try.gamma.app", "try.quillbot.com",
     "try.wegic.ai", "try.creately.com", "try.flowith.io", "make.com",
-    "chanjing.cc", "codeflying.net",
+    "chanjing.cc", "codeflying.net", "cursor.sh", "codeium.com",
 })
 
 # Authoritative category corrections for high-profile misclassified tools
