@@ -221,10 +221,6 @@ body {
   border: 0;
 }
 
-:target {
-  scroll-margin-top: 4.5rem;
-}
-
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -247,7 +243,7 @@ body {
 }
 
 @container scroll-state((scrolled: bottom) and (scrollable: top)) {
-  .top-bar:not([data-sticky-locked="true"]) {
+  .top-bar:not([data-sticky-locked="true"]):not(:focus-within) {
     transform: translateY(-100%);
   }
 }
@@ -561,25 +557,29 @@ body {
 
 .sidebar {
   position: sticky;
-  top: calc(var(--topbar-h, 55px) + 18px);
-  max-height: calc(100dvh - var(--topbar-h, 55px) - 34px);
+  top: calc(var(--topbar-h, 55px) + 12px);
+  max-height: calc(100dvh - var(--topbar-h, 55px) - 24px);
   overflow-y: auto;
-  padding: 14px 10px;
+  padding: 12px 10px;
   border-radius: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
   scrollbar-width: thin;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform var(--dur-med) var(--ease-out-expo);
+  }
 }
 
 .sidebar-group + .sidebar-group {
-  margin-top: 16px;
-  padding-top: 14px;
+  margin-top: 12px;
+  padding-top: 10px;
   border-top: 1px solid var(--border);
 }
 
 .sidebar-group__title {
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   padding: 0 10px;
   font-size: 11.5px;
   font-weight: 600;
@@ -607,14 +607,14 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 7px 10px;
+  padding: 6px 10px;
   border: 0;
   border-radius: 10px;
   background: transparent;
   color: var(--text-primary);
   text-decoration: none;
   font: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -623,6 +623,15 @@ body {
   @media (prefers-reduced-motion: no-preference) {
     transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out-expo);
   }
+}
+
+.sidebar-item--action {
+  color: var(--text-secondary);
+  font-size: 12.5px;
+}
+
+.sidebar-item--action:hover {
+  color: var(--accent);
 }
 
 .sidebar-item:hover {
@@ -678,18 +687,104 @@ body {
   z-index: 15;
   container-type: scroll-state;
   container-name: hero-dock;
-  margin: -19px -10px 16px;
+  margin: -14px -10px 10px;
   padding: 0;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: transform var(--dur-med) var(--ease-out-expo);
+  }
+}
+
+/* Lockstep slide-up to top:0 when .top-bar hides on scroll-down (keeps persistent chrome <= 7% viewport) */
+@container scroll-state((scrolled: bottom) and (scrollable: top)) {
+  body:not(:has(.top-bar:is([data-sticky-locked="true"], :focus-within))) :is(.hero, .sidebar) {
+    transform: translateY(calc(-1 * (var(--topbar-h, 55px) - 1px)));
+  }
+}
+
+body:has(.top-bar.is-hidden:not([data-sticky-locked="true"]):not(:focus-within)) :is(.hero, .sidebar) {
+  transform: translateY(calc(-1 * (var(--topbar-h, 55px) - 1px)));
 }
 
 .controls-dock {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 19px 10px 14px;
+  gap: 10px;
+  padding: 12px 10px 10px;
   background-color: var(--bg);
   border-bottom: 1px solid transparent;
   transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+
+.dock-primary-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.dock-primary-row .search-box {
+  flex: 1 1 280px;
+  min-width: 220px;
+}
+
+.dock-primary-row .search-box__icon {
+  left: 13px;
+}
+
+.dock-primary-row .search-box__input {
+  padding: 9px 44px 9px 36px;
+  font-size: 14px;
+}
+
+.dock-filters {
+  flex-shrink: 0;
+}
+
+.controls-mobile-only {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (min-width: 961px) {
+  .controls-mobile-only {
+    display: none;
+  }
+}
+
+.shortcuts-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 18px;
+  padding: 0 2px;
+}
+
+.active-cat-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.active-cat-chip:hover {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.meta-actions [hidden] {
+  display: none;
 }
 
 @container hero-dock scroll-state(stuck: top) {
@@ -1145,19 +1240,13 @@ mark.search-mark {
   color: var(--accent);
 }
 
-/* Partitioned category sections */
+/* Partitioned category sections (scroll-padding-top on html owns the sticky offset; do not double-add scroll-margin-top) */
 .cat-section {
-  scroll-margin-top: var(--sticky-offset, 236px);
-}
-
-/* Defer layout/paint strictly for below-the-fold sections (modern-web-guidance: defer-rendering-heavy-content) */
-.cat-section:nth-child(n + 3) {
-  content-visibility: auto;
-  contain-intrinsic-size: auto none auto 720px;
+  scroll-margin-top: 0;
 }
 
 .cat-section + .cat-section {
-  margin-top: 34px;
+  margin-top: 32px;
 }
 
 .cat-section__head {
@@ -1250,8 +1339,7 @@ mark.search-mark {
 
 /* Fallback containment for browsers without content-visibility (modern-web-guidance: interactions-in-complex-layouts) */
 @supports not (content-visibility: auto) {
-  .tool-card.card-deferred,
-  .cat-section:nth-child(n + 3) {
+  .tool-card.card-deferred {
     contain: layout style paint;
   }
 }
@@ -1387,6 +1475,27 @@ mark.search-mark {
   justify-content: space-between;
   gap: 8px;
   padding-top: 2px;
+}
+
+.tool-card__foot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.tool-card__detail-link {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+
+.tool-card__detail-link:hover {
+  background: var(--accent-soft);
 }
 
 .tool-card__tags {
@@ -2004,7 +2113,7 @@ mark.search-mark {
 @media (max-width: 960px) {
   .workspace-layout {
     grid-template-columns: 1fr;
-    padding: 20px 16px 48px;
+    padding: 16px 16px 48px;
   }
   .sidebar {
     display: none;
@@ -2012,13 +2121,21 @@ mark.search-mark {
   .drawer-trigger {
     display: inline-flex;
   }
+  .hero {
+    position: static;
+    transform: none !important;
+    margin: 0 0 12px;
+  }
+  .controls-dock {
+    padding: 0;
+  }
 }
 
 @media (max-width: 640px) {
   .top-bar__inner { padding: 10px 14px; }
   .workspace-layout { padding: 14px 14px 42px; }
-  .hero { margin: -15px -6px 12px; padding: 0; }
-  .controls-dock { gap: 10px; padding: 15px 6px 10px; }
+  .hero { margin: 0 0 12px; padding: 0; }
+  .controls-dock { gap: 10px; padding: 0; }
   .segmented__btn { padding: 6px 10px; font-size: 13px; }
   .category-bar {
     flex-wrap: nowrap;
@@ -2029,6 +2146,14 @@ mark.search-mark {
   }
   .category-bar::-webkit-scrollbar { display: none; }
   .cat-pill { flex-shrink: 0; scroll-snap-align: start; }
+  .shortcuts-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-bottom: 14px;
+  }
+  .shortcuts-strip::-webkit-scrollbar { display: none; }
+  .shortcuts-strip > * { flex-shrink: 0; }
   .cards-grid { grid-template-columns: 1fr; }
   .tool-dialog__actions { flex-direction: column; }
   .tool-dialog__actions .btn-primary, .tool-dialog__actions .btn-secondary, .tool-dialog__actions .copy-wrap { width: 100%; }

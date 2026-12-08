@@ -271,6 +271,18 @@ CURATED_FIXES = {
         "Kimi智能助手",
         "月之暗面（Moonshot AI）推出的国产长上下文 AI 对话与研究助手，国内直连免费使用，擅长超长文档/PDF 解析、联网资料整理与中文深度写作。",
     ),
+    "civitai.com": (
+        "Civitai",
+        "全球最大的开源 AI 绘画模型与 LoRA 社区，汇聚海量 Stable Diffusion、Flux 风格模型、提示词参数与实测样图，支持免费检索下载与在线生图体验。",
+    ),
+    "marscode.com": (
+        "MarsCode",
+        "字节跳动推出的海外版 AI 云端 IDE 与智能编程助手，内置多模型代码补全、代码解释、单元测试生成与一键云端开发环境。",
+    ),
+    "aliyun.com": (
+        "阿里云百炼",
+        "阿里云官方一站式大模型服务与企业级 AI 应用开发平台，提供通义千问全系列模型 API、RAG 知识库与 Agent 编排托管能力。",
+    ),
 }
 
 # Compliance & ICP-safety blocklist: non-AI pirate movie/BT/magnet/game/recipe sites
@@ -288,7 +300,7 @@ NON_AI_COMPLIANCE_BLOCKED_DOMAINS = {
     "dis.csqixiang.cn", "csqixiang.cn", "dis.chatdesks.cn", "chatdesks.cn", "go.link",
     "cgref.cn", "paluai.com", "grsm.io", "sjv.io", "bit.ly", "go.functorz.com",
     "thrivecart.com", "gov.cn", "10000txt.com", "77ebooks.com", "52pojie.cn",
-    "189.ly93.cc", "12321.cn", "plugins.jetbrains.com",
+    "189.ly93.cc", "12321.cn", "plugins.jetbrains.com", "waytoagi.com",
 }
 
 NON_AI_COMPLIANCE_RE = re.compile(
@@ -919,6 +931,8 @@ WRAPPER_PAREN_RE = re.compile(
 def is_template_or_stub_desc(desc):
     d = (desc or "").strip()
     if len(d) < 8:
+        return True
+    if "WaytoAGI 开源 AI 知识库与工具" in d:
         return True
     if WRAPPER_PAREN_RE.search(d):
         return True
@@ -1613,6 +1627,8 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
             item.get("name", ""),
             clean_wrapper_domain_mentions(item.get("description") or "", item.get("domain") or ""),
         )
+        if "WaytoAGI 开源 AI 知识库与工具" in polished:
+            polished = ""
         item["description"] = polished
         had_zh = not polished.isascii() and bool(CJK_ONE_RE.search(polished))
         if not had_zh or len(polished) < 10:

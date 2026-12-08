@@ -250,6 +250,14 @@ def main():
     check("I6a Zero double-与 bilingual stutters", len(dy_hits) == 0, f"{len(dy_hits)} hits: {dy_hits[:5]}")
     check("I6c Zero mojibake/zero-width/wrapper-desc/pure-EN desc", len(zw_hits) + len(wrap_desc) + len(en_only) + len(moji_hits) == 0,
           f"zw={len(zw_hits)} wrap={len(wrap_desc)} en={len(en_only)} moji={len(moji_hits)}")
+    waytoagi_stubs = [
+        i.get("name") for i in items
+        if "WaytoAGI 开源 AI 知识库与工具" in (i.get("description") or "")
+        or (i.get("domain") or "").lower() == "waytoagi.com"
+        or (i.get("domain") or "").lower().endswith(".waytoagi.com")
+    ]
+    check("I6d Zero WaytoAGI stub descriptions or waytoagi.com promo domains", len(waytoagi_stubs) == 0,
+          f"{len(waytoagi_stubs)} hits: {waytoagi_stubs[:6]}")
 
     # 7. Aho-Corasick exact equivalence vs naive regex oracle
     if os.path.isfile(slugs_path):
@@ -425,10 +433,10 @@ def main():
         cnt = len(re.findall(r"<h1\b", txt, re.I))
         if cnt != 1:
             h1_bad.append((os.path.relpath(hp, web_dir), cnt))
-        if "styles.css?v=15" not in txt or "seo-geo.css?v=10" not in txt:
+        if "styles.css?v=16" not in txt or "seo-geo.css?v=10" not in txt:
             ver_bad.append(os.path.relpath(hp, web_dir))
     check("I10c Strictly 1 <h1> per page across hubs/subpages", len(h1_bad) == 0, str(h1_bad))
-    check("I10d Unified CSS asset versions (styles.css?v=15, seo-geo.css?v=10)", len(ver_bad) == 0, str(ver_bad))
+    check("I10d Unified CSS asset versions (styles.css?v=16, seo-geo.css?v=10)", len(ver_bad) == 0, str(ver_bad))
 
     if not args.skip_handwritten_assets:
         nav_bad = []
@@ -446,6 +454,8 @@ def main():
         check("I10e Unified nav.js?v=9 across all JS entrypoints", len(nav_bad) == 0, str(nav_bad))
 
         seo_css = open(os.path.join(web_dir, "seo-geo.css"), encoding="utf-8").read()
+        styles_css = open(os.path.join(web_dir, "styles.css"), encoding="utf-8").read()
+        home_html = open(os.path.join(web_dir, "index.html"), encoding="utf-8").read()
         admin_css = open(os.path.join(REPO_ROOT, "admin-src", "admin.css"), encoding="utf-8").read()
         css_bad = []
         if re.search(r"\.prose-card\s+a\s*\{", seo_css):
@@ -454,7 +464,15 @@ def main():
             css_bad.append("bare .faq-item__body a overrides .btn-primary contrast")
         if ".ops-toolbar [hidden]" not in admin_css:
             css_bad.append("missing .ops-toolbar [hidden] display:none guard")
-        check("I10f CSS cascade guards (prose links never clobber .btn-primary, [hidden] respected)", len(css_bad) == 0, str(css_bad))
+        if ".meta-actions [hidden]" not in styles_css:
+            css_bad.append("missing .meta-actions [hidden] display:none guard")
+        if re.search(r"\.cat-section[^{]*\{[^}]*content-visibility\s*:\s*auto", styles_css):
+            css_bad.append(".cat-section must not use content-visibility:auto (breaks ScrollSpy geometry)")
+        if re.search(r"\.cat-section\s*\{[^}]*scroll-margin-top\s*:\s*var\(--sticky-offset", styles_css):
+            css_bad.append(".cat-section must not double-add scroll-margin-top on top of html scroll-padding-top")
+        if ".controls-mobile-only" not in styles_css or 'class="shortcuts-strip"' not in home_html:
+            css_bad.append("missing single-row desktop sticky dock / non-sticky shortcuts-strip")
+        check("I10f CSS cascade & homepage ScrollSpy/sticky guards", len(css_bad) == 0, str(css_bad))
 
     elapsed = time.perf_counter() - t0
     print(f"\nSummary: {len(PASSED)} passed, {len(FAILURES)} failed in {elapsed:.2f}s")

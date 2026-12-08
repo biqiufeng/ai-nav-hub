@@ -104,6 +104,7 @@ const els = {
   categoryBar: document.getElementById("categoryBar"),
   subFiltersBar: document.getElementById("subFiltersBar"),
   trendingSortPill: document.getElementById("trendingSortPill"),
+  activeCatChip: document.getElementById("activeCatChip"),
   resultCounter: document.getElementById("resultCounter"),
   shareFavBtn: document.getElementById("shareFavBtn"),
   exportFavBtn: document.getElementById("exportFavBtn"),
@@ -302,6 +303,7 @@ function loadRegion() {
 
 /* ---------- Segmented control thumb ---------- */
 function positionThumb(instant = false) {
+  if (!els.regionSegmented || els.regionSegmented.offsetWidth === 0) return;
   const activeBtn = els.regionSegmented.querySelector(".segmented__btn.is-active");
   if (!activeBtn) return;
   if (instant) els.regionSegmented.classList.remove("is-ready");
@@ -525,6 +527,37 @@ function renderSidebarInto(hostEl, isMobile = false, regionCounts = null, catCou
   gCats.appendChild(navCats);
   frag.appendChild(gCats);
 
+  // 3. Compact quick actions (free submit + partner cooperation)
+  const gActions = document.createElement("div");
+  gActions.className = "sidebar-group";
+  gActions.innerHTML = `<h2 class="sidebar-group__title">快捷入口</h2>`;
+  const ulActions = document.createElement("ul");
+  ulActions.className = "sidebar-list";
+
+  const liSubmit = document.createElement("li");
+  const submitBtn = document.createElement("button");
+  submitBtn.type = "button";
+  submitBtn.className = "sidebar-item sidebar-item--action";
+  submitBtn.setAttribute("command", "show-modal");
+  submitBtn.setAttribute("commandfor", "submitToolDialog");
+  submitBtn.innerHTML = `<span class="sidebar-item__left"><span class="sidebar-item__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><span class="sidebar-item__label">免费提交工具</span></span>`;
+  if (isMobile) {
+    submitBtn.addEventListener("click", () => closeDrawer());
+  }
+  liSubmit.appendChild(submitBtn);
+  ulActions.appendChild(liSubmit);
+
+  const liPartner = document.createElement("li");
+  const partnerLink = document.createElement("a");
+  partnerLink.href = "./partner/";
+  partnerLink.className = "sidebar-item sidebar-item--action";
+  partnerLink.innerHTML = `<span class="sidebar-item__left"><span class="sidebar-item__icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><span class="sidebar-item__label">商务合作与赞助</span></span>`;
+  liPartner.appendChild(partnerLink);
+  ulActions.appendChild(liPartner);
+
+  gActions.appendChild(ulActions);
+  frag.appendChild(gActions);
+
   hostEl.replaceChildren(frag);
 }
 
@@ -553,9 +586,8 @@ function setupScrollspy() {
 
   if (CSS.supports("scroll-target-group: auto")) {
     const syncAriaCurrent = () => {
-      const current = document.querySelector(".sidebar-cat-link:target-current");
       navLinks.forEach((link) => {
-        link.setAttribute("aria-current", link === current ? "true" : "false");
+        link.setAttribute("aria-current", link.matches(":target-current") ? "true" : "false");
       });
     };
     state.scrollendHandler = syncAriaCurrent;
@@ -564,7 +596,9 @@ function setupScrollspy() {
     return;
   }
 
-  // Fallback for Firefox/Safari: IntersectionObserver
+  // Fallback for Firefox/Safari: IntersectionObserver aligned with sticky dock offset
+  const stickyOffset =
+    parseInt(getComputedStyle(document.documentElement).getPropertyValue("--sticky-offset"), 10) || 128;
   state.scrollspyObserver = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
@@ -578,7 +612,7 @@ function setupScrollspy() {
         }
       }
     },
-    { rootMargin: "-32% 0px -60% 0px", threshold: 0 }
+    { rootMargin: `-${stickyOffset + 4}px 0px -72% 0px`, threshold: 0 }
   );
   sections.forEach((sec) => state.scrollspyObserver.observe(sec));
 }
@@ -658,7 +692,7 @@ function pricingChipClass(pricing) {
   return "tag-chip tag-chip--freemium";
 }
 
-function createCardElement(item, index, animateEnter, deferIndex = 16) {
+function createCardElement(item, index, animateEnter, deferIndex = 16, hideCategoryChip = false) {
   const card = document.createElement("article");
   card.className = "tool-card";
   card.dataset.id = item.id;
@@ -735,10 +769,12 @@ function createCardElement(item, index, animateEnter, deferIndex = 16) {
   const tagsWrap = document.createElement("div");
   tagsWrap.className = "tool-card__tags";
 
-  const catTag = document.createElement("span");
-  catTag.className = "tag-chip";
-  catTag.textContent = displayCategoryName(item.category);
-  tagsWrap.appendChild(catTag);
+  if (!hideCategoryChip) {
+    const catTag = document.createElement("span");
+    catTag.className = "tag-chip";
+    catTag.textContent = displayCategoryName(item.category);
+    tagsWrap.appendChild(catTag);
+  }
 
   if (item.pricing) {
     const pTag = document.createElement("span");
@@ -755,11 +791,25 @@ function createCardElement(item, index, animateEnter, deferIndex = 16) {
     tagsWrap.appendChild(cTag);
   }
 
+  const footRight = document.createElement("div");
+  footRight.className = "tool-card__foot-right";
+
   const regHint = document.createElement("span");
   regHint.className = "region-hint";
   regHint.textContent = formatAccessLabel(item, true);
+  footRight.appendChild(regHint);
 
-  foot.append(tagsWrap, regHint);
+  const tslug = item.slug || state.slugById?.[item.id];
+  if (tslug) {
+    const detailLink = document.createElement("a");
+    detailLink.className = "tool-card__detail-link";
+    detailLink.href = `./tool/${tslug}/`;
+    detailLink.textContent = "详情 →";
+    detailLink.setAttribute("aria-label", `查看 ${item.name} 详情与平替`);
+    footRight.appendChild(detailLink);
+  }
+
+  foot.append(tagsWrap, footRight);
   card.append(top, desc, foot);
   return card;
 }
@@ -784,6 +834,12 @@ els.catalogContainer?.addEventListener("click", (e) => {
     e.stopPropagation();
     const item = state.itemById.get(favBtn.dataset.favFor || "");
     if (item) toggleFavorite(item, favBtn);
+    return;
+  }
+
+  const detailLink = target.closest("a.tool-card__detail-link");
+  if (detailLink instanceof HTMLAnchorElement) {
+    e.stopPropagation();
     return;
   }
 
@@ -858,7 +914,7 @@ function renderSectionedView(items, animateEnter, catCounts = null) {
     grid.className = "cards-grid";
     const slice = list.slice(0, SECTION_PREVIEW);
     slice.forEach((it) => {
-      grid.appendChild(createCardElement(it, globalIdx, animateEnter, 12));
+      grid.appendChild(createCardElement(it, globalIdx, animateEnter, 12, true));
       globalIdx++;
     });
 
@@ -903,7 +959,17 @@ function applyFilters(animateEnter = false) {
     state.isPartialCatalog && isSectionMode() && state.globalCounts?.all
       ? state.globalCounts.all
       : state.filtered.length;
-  els.resultCounter.textContent = `共 ${totalDisplayed} 款工具`;
+  els.resultCounter.textContent = `共 ${totalDisplayed} 款`;
+
+  if (els.activeCatChip) {
+    if (state.category !== "全部") {
+      els.activeCatChip.textContent = `${displayCategoryName(state.category)} ×`;
+      els.activeCatChip.setAttribute("aria-label", `清除分类筛选：${displayCategoryName(state.category)}`);
+      els.activeCatChip.hidden = false;
+    } else {
+      els.activeCatChip.hidden = true;
+    }
+  }
 
   if (state.filtered.length === 0) {
     els.catalogContainer.replaceChildren();
@@ -1318,6 +1384,12 @@ els.trendingSortPill?.addEventListener("click", () => {
   applyFilters(true);
 });
 
+els.activeCatChip?.addEventListener("click", () => {
+  state.category = "全部";
+  state.visibleLimit = PAGE_BATCH;
+  applyFilters(true);
+});
+
 const searchController = bindSearchBox({
   input: els.searchInput,
   clearBtn: els.searchClear,
@@ -1383,9 +1455,10 @@ function renderCatalogSkeletons() {
 
 function syncStickyMetrics() {
   const topBarH = els.topBar?.getBoundingClientRect().height || 55;
-  const heroH = els.heroDock?.getBoundingClientRect().height || 170;
+  const heroSticky = els.heroDock && getComputedStyle(els.heroDock).position === "sticky";
+  const heroH = heroSticky ? els.heroDock.getBoundingClientRect().height || 64 : 0;
   document.documentElement.style.setProperty("--topbar-h", `${Math.floor(topBarH)}px`);
-  document.documentElement.style.setProperty("--sticky-offset", `${Math.round(topBarH + heroH + 8)}px`);
+  document.documentElement.style.setProperty("--sticky-offset", `${Math.round(topBarH + heroH + 12)}px`);
 }
 
 if (typeof ResizeObserver === "function") {
@@ -1441,7 +1514,7 @@ function hydrateFullCatalog({ priority = "auto" } = {}) {
         updateCounts(rCounts);
         renderCategories(cCounts, totalBaseLen, true);
         syncSidebars(rCounts, cCounts, true);
-        els.resultCounter.textContent = `共 ${state.items.length} 款工具`;
+        els.resultCounter.textContent = `共 ${state.items.length} 款`;
 
         const renderedSections = els.catalogContainer.querySelectorAll(".cat-section[data-category]");
         let nonEmptyCats = 0;
@@ -1478,7 +1551,7 @@ function hydrateFullCatalog({ priority = "auto" } = {}) {
 async function init() {
   initSiteNav();
   initSubmitToolDialog(showToast);
-  initTopBarScrollHide(els.topBar, { enabled: false });
+  initTopBarScrollHide(els.topBar, { enabled: true });
   initThemeToggle(els.themeToggle, els.themeToggleLabel, showToast);
   const params = new URLSearchParams(location.search);
   const initialQ = params.get("q");
@@ -1575,6 +1648,12 @@ async function init() {
           state.lastSidebarKey = "";
           state.lastCatBarKey = "";
           applyFilters(!hadPrerender);
+          if (location.hash && /^#cat-/.test(location.hash)) {
+            const hashTarget = document.getElementById(location.hash.slice(1));
+            if (hashTarget) {
+              requestAnimationFrame(() => hashTarget.scrollIntoView({ behavior: "instant", block: "start" }));
+            }
+          }
           loadedHot = true;
         }
       } catch {}

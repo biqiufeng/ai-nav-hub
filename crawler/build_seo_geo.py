@@ -507,7 +507,7 @@ def page_shell_html(
   <meta name="twitter:image" content="{esc(base_url)}/og-cover.png?v=2">
   <link rel="icon" type="image/png" sizes="64x64" href="{rel_root}favicon.png?v=5">
   <link rel="apple-touch-icon" sizes="180x180" href="{rel_root}apple-touch-icon.png?v=5">
-  <link rel="stylesheet" href="{rel_root}styles.css?v=15">
+  <link rel="stylesheet" href="{rel_root}styles.css?v=16">
   <link rel="stylesheet" href="{rel_root}seo-geo.css?v=10">
   <script type="application/ld+json">{ld_json}</script>
   <script type="module" src="{rel_root}subpage.js?v=4"></script>
@@ -602,7 +602,7 @@ def clean_news_href(raw_url, item_id, base_url):
     return u
 
 
-def render_static_card(item, cat_display, rel_root="", slug_by_id=None, track_source="card"):
+def render_static_card(item, cat_display, rel_root="", slug_by_id=None, track_source="card", hide_cat_chip=False):
     name = item.get("name") or item.get("domain") or "AI 工具"
     domain = item.get("domain") or ""
     url = item.get("url") or "#"
@@ -622,6 +622,7 @@ def render_static_card(item, cat_display, rel_root="", slug_by_id=None, track_so
         if tslug
         else f'<span class="region-hint">{esc(reg)}</span>'
     )
+    cat_chip_html = "" if hide_cat_chip else f'<span class="tag-chip">{esc(cat_display)}</span>\n              '
     return f"""        <article class="tool-card seo-tool-card">
           <div class="tool-card__top">
             <div class="tool-card__head">
@@ -640,8 +641,7 @@ def render_static_card(item, cat_display, rel_root="", slug_by_id=None, track_so
           <p class="tool-card__desc">{esc(desc)}</p>
           <div class="tool-card__foot">
             <div class="tool-card__tags">
-              <span class="tag-chip">{esc(cat_display)}</span>
-              {p_chip}
+              {cat_chip_html}{p_chip}
             </div>
             {detail_hint}
           </div>
@@ -1752,7 +1752,7 @@ def update_homepage_prerender(web_dir, base_url, sorted_by_cat, sorted_dates, to
         sec_title = disp
         cat_id = "cat-" + urllib.parse.quote(cfg["cat"]).replace("%", "_")
         cards = "\n".join(
-            render_static_card(it, disp, rel_root="./", slug_by_id=slug_by_id, track_source="home-ssr")
+            render_static_card(it, disp, rel_root="./", slug_by_id=slug_by_id, track_source="home-ssr", hide_cat_chip=True)
             for it in items[:6]
         )
         sections_html.append(f"""          <section class="cat-section" id="{cat_id}" tabindex="-1">

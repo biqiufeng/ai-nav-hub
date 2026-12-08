@@ -701,7 +701,7 @@ def _parse_waytoagi_next_f(joined, seen, start_rank):
         items.append({
             "name": name,
             "url": url,
-            "description": desc or "WaytoAGI 开源 AI 知识库与工具入口",
+            "description": desc,
             "icon": icon,
             "raw_cat": "学习知识库",
             "source": "waytoagi",
@@ -785,16 +785,17 @@ def parse_waytoagi():
                 name = strip_tags(m.group(2))
                 if not url or not name or len(name) > 50 or len(name) < 2:
                     continue
-                if any(k in name for k in ("备案", "公网安备", "ICP", "致谢")):
+                if any(k in name for k in ("备案", "公网安备", "ICP", "致谢", "↗", "活动", "大会", "城市站", "品牌素材")):
                     continue
-                if domain_of(url) in SKIP_DOMAINS or url in seen:
+                dom = domain_of(url)
+                if not dom or dom in SKIP_DOMAINS or dom.endswith(".waytoagi.com") or url in seen:
                     continue
                 seen.add(url)
                 rank += 1
                 items.append({
                     "name": name,
                     "url": url,
-                    "description": "WaytoAGI 开源 AI 知识库与工具社区入口",
+                    "description": "",
                     "icon": "",
                     "raw_cat": "学习知识库",
                     "source": "waytoagi",
