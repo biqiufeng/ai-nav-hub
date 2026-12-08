@@ -18,9 +18,10 @@ export const SITE_CONFIG = {
   },
   "contact": {
     "email": "biqiufeng@gmail.com",
+    "telegram": "https://t.me/FrankQiufeng",
     "wechat": "",
-    "wechat_kf_url": "https://work.weixin.qq.com/kfid/kfc2dede336ceb4eede",
-    "wechat_kf_qr": "/wechat-kf-qr.png",
+    "wechat_kf_url": "",
+    "wechat_kf_qr": "",
     "github": "https://github.com/biqiufeng/ai-nav-hub",
     "inquiryEndpoint": "/api/partner-inquiry"
   },

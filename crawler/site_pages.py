@@ -26,6 +26,7 @@ def load_site_config(repo_root, base_url_override=""):
         "psb": {"number": "", "code": ""},
         "contact": {
             "email": "",
+            "telegram": "",
             "wechat": "",
             "wechat_kf_url": "",
             "wechat_kf_qr": "",
@@ -63,6 +64,7 @@ def load_site_config(repo_root, base_url_override=""):
         "SITE_PSB_NUMBER": ("psb", "number"),
         "SITE_PSB_CODE": ("psb", "code"),
         "SITE_CONTACT_EMAIL": ("contact", "email"),
+        "SITE_CONTACT_TELEGRAM": ("contact", "telegram"),
         "SITE_CONTACT_WECHAT": ("contact", "wechat"),
         "SITE_CONTACT_WECHAT_KF_URL": ("contact", "wechat_kf_url"),
         "SITE_CONTACT_WECHAT_KF_QR": ("contact", "wechat_kf_qr"),
@@ -278,6 +280,18 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
     brand_en = cfg["brand_en"]
     operator = (cfg.get("operator_name") or "").strip() or f"{brand} 运营团队"
     email = ((cfg.get("contact") or {}).get("email") or "").strip()
+    raw_tg = ((cfg.get("contact") or {}).get("telegram") or "").strip()
+    tg_url = ""
+    tg_handle = ""
+    if raw_tg:
+        if raw_tg.startswith(("https://", "http://")):
+            tg_url = raw_tg
+            tg_handle = "@" + raw_tg.rstrip("/").split("/")[-1].lstrip("@")
+        else:
+            clean_h = raw_tg.lstrip("@")
+            if clean_h:
+                tg_url = f"https://t.me/{clean_h}"
+                tg_handle = f"@{clean_h}"
     wechat = ((cfg.get("contact") or {}).get("wechat") or "").strip()
     wechat_kf_url = ((cfg.get("contact") or {}).get("wechat_kf_url") or "").strip()
     wechat_kf_qr = ((cfg.get("contact") or {}).get("wechat_kf_qr") or "").strip()
@@ -285,6 +299,10 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
     icp_num = ((cfg.get("icp") or {}).get("number") or "").strip()
 
     contact_rows = []
+    if tg_url:
+        contact_rows.append(
+            f'<li>Telegram 即时联系：<a href="{esc(tg_url)}" target="_blank" rel="noopener noreferrer">{esc(tg_handle)}（{esc(tg_url)}）</a></li>'
+        )
     if wechat_kf_url and wechat_kf_url.startswith(("https://", "http://")):
         contact_rows.append(
             f'<li>微信客服在线咨询（免加好友直连）：<a href="{esc(wechat_kf_url)}" target="_blank" rel="noopener noreferrer">{esc(wechat_kf_url)}</a></li>'
@@ -359,11 +377,14 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
       </div>
     </section>"""
 
+    org_same_as = [github]
+    if tg_url:
+        org_same_as.append(tg_url)
     org_entity = {
         "@type": "Organization",
         "name": operator,
         "url": f"{base_url}/",
-        "sameAs": [github],
+        "sameAs": org_same_as,
     }
     if email:
         org_entity["email"] = email
@@ -524,7 +545,7 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
     if cfg.get("commercial", {}).get("enabled", True):
         partner_url = f"{base_url}/partner/"
         disclosure = (cfg.get("commercial") or {}).get("disclosure_text") or ""
-        wechat_kf_block = ""
+        direct_contact_block = ""
         if wechat_kf_url and wechat_kf_url.startswith(("https://", "http://")):
             qr_figure = ""
             if wechat_kf_qr:
@@ -534,15 +555,41 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
             <img class="wechat-kf-card__img" src="{esc(qr_src)}" alt="{esc(brand)}微信客服二维码" width="200" height="259" loading="lazy">
             <figcaption class="wechat-kf-card__cap">手机微信扫码咨询（免加好友）</figcaption>
           </figure>"""
-            wechat_kf_block = f"""
+            extra_btns = ""
+            if tg_url:
+                extra_btns += f'\n              <a class="btn-secondary btn-compact" href="{esc(tg_url)}" target="_blank" rel="noopener noreferrer">Telegram（{esc(tg_handle)}）↗</a>'
+            if email:
+                extra_btns += f'\n              <a class="btn-secondary btn-compact" href="mailto:{esc(email)}">邮件联系（{esc(email)}）</a>'
+            direct_contact_block = f"""
         <div class="wechat-kf-card">
           <div class="wechat-kf-card__body">
             <h3 class="wechat-kf-card__title">微信客服直连（推荐）</h3>
             <p class="wechat-kf-card__desc">点击按钮直接唤起微信客服对话，或用手机微信扫码咨询（无需添加个人好友）。接入后请简述合作方向、产品官网与期望周期，便于快速对接。</p>
             <div class="wechat-kf-card__actions">
-              <a class="btn-primary btn-compact" href="{esc(wechat_kf_url)}" target="_blank" rel="noopener noreferrer">打开微信客服在线咨询 ↗</a>
+              <a class="btn-primary btn-compact" href="{esc(wechat_kf_url)}" target="_blank" rel="noopener noreferrer">打开微信客服在线咨询 ↗</a>{extra_btns}
             </div>
           </div>{qr_figure}
+        </div>"""
+        elif tg_url or email:
+            action_btns = []
+            if tg_url:
+                action_btns.append(
+                    f'<a class="btn-primary btn-compact" href="{esc(tg_url)}" target="_blank" rel="noopener noreferrer">Telegram 在线直连（{esc(tg_handle)}）↗</a>'
+                )
+            if email:
+                btn_cls = "btn-secondary btn-compact" if tg_url else "btn-primary btn-compact"
+                action_btns.append(
+                    f'<a class="{btn_cls}" href="mailto:{esc(email)}">发送商务邮件（{esc(email)}）</a>'
+                )
+            direct_contact_block = f"""
+        <div class="wechat-kf-card">
+          <div class="wechat-kf-card__body">
+            <h3 class="wechat-kf-card__title">即时商务对接（Telegram / 邮箱直连）</h3>
+            <p class="wechat-kf-card__desc">支持直接通过 Telegram 或邮件快速沟通合作方案、赞助位排期与新品收录校准；也可填写下方私密表单（仅站长可见，24 小时内回复）。</p>
+            <div class="wechat-kf-card__actions">
+              {chr(10).join("              " + b for b in action_btns).strip()}
+            </div>
+          </div>
         </div>"""
         partner_main = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
       <ol>
@@ -633,7 +680,7 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
         <h2 class="seo-section__title" id="partnerRulesHeading">合作审核红线与私密意向提交</h2>
       </div>
       <div class="prose-card">
-        <p><strong>合规红线</strong>：仅接受合法合规、真实可用的 AI 产品、大模型服务、开发工具与云基础设施合作；明确拒绝博彩、医疗夸大宣传、金融欺诈、盗版资源及强制诱导下载类产品。</p>{wechat_kf_block}
+        <p><strong>合规红线</strong>：仅接受合法合规、真实可用的 AI 产品、大模型服务、开发工具与云基础设施合作；明确拒绝博彩、医疗夸大宣传、金融欺诈、盗版资源及强制诱导下载类产品。</p>{direct_contact_block}
         <form class="submit-form partner-inquiry-form" id="partnerInquiryForm" action="../api/partner-inquiry" method="POST" novalidate>
           <input type="text" name="website_hp" tabindex="-1" aria-hidden="true" autocomplete="off" class="sr-only">
           <div class="form-field">
