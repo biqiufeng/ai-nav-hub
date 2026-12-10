@@ -159,7 +159,7 @@ def render_footer_html(cfg, rel_root="./"):
     brand = cfg["brand_name"]
     github = (cfg.get("contact") or {}).get("github") or "https://github.com/biqiufeng/ai-nav-hub"
     show_partner = bool(cfg.get("commercial", {}).get("enabled", True) and cfg.get("commercial", {}).get("show_partner_nav", True))
-    partner_link = f'\n        <a href="{rel_root}partner/">商务合作</a>' if show_partner else ""
+    partner_li = f'\n              <li><a href="{rel_root}partner/">商务合作</a></li>' if show_partner else ""
 
     icp_num = ((cfg.get("icp") or {}).get("number") or "").strip()
     icp_url = ((cfg.get("icp") or {}).get("url") or "https://beian.miit.gov.cn/").strip()
@@ -185,33 +185,73 @@ def render_footer_html(cfg, rel_root="./"):
         compliance_parts.append(
             f'<a href="{esc(psb_href)}" target="_blank" rel="noopener noreferrer">{esc(psb_num)}</a>'
         )
-    compliance_row = (
-        f'\n      <p class="site-footer__compliance">{" · ".join(compliance_parts)}</p>'
-        if compliance_parts
-        else ""
-    )
 
     return f"""  <footer class="site-footer">
-    <div class="site-footer__inner site-footer__bar">
-      <p class="site-footer__copy">{esc(brand)} · {esc(cfg["tagline"])}</p>
-      <nav class="site-footer__links" aria-label="站点底部导航">
-        <button class="footer-link-btn" id="installAppBtn" type="button" hidden>安装桌面应用</button>
-        <button class="footer-link-btn" type="button" command="show-modal" commandfor="submitToolDialog">免费提交工具收录</button>
-        <a href="{rel_root}scene/">场景专题</a>
-        <a href="{rel_root}vs/">VS对比库</a>
-        <a href="{rel_root}category/">分类专题</a>
-        <a href="{rel_root}tool/">热门工具库</a>
-        <a href="{rel_root}daily/">每日AI早报</a>
-        <a href="{rel_root}api/mcp">MCP服务</a>
-        <a href="{rel_root}llms.txt">llms.txt</a>
-        <a href="{rel_root}openapi.json">OpenAPI</a>
-        <a href="{rel_root}feed.xml">RSS订阅</a>
-        <a href="{rel_root}sitemap.xml">Sitemap</a>
-        <a href="{rel_root}about/">关于我们</a>
-        <a href="{rel_root}privacy/">隐私政策</a>
-        <a href="{rel_root}disclaimer/">免责声明</a>{partner_link}
-        <a href="{esc(github)}" target="_blank" rel="noopener noreferrer">GitHub</a>
-      </nav>{compliance_row}
+    <div class="site-footer__inner">
+      <div class="site-footer__grid">
+        <div class="site-footer__brand-col">
+          <a class="site-footer__brand" href="{rel_root}">
+            <img class="site-footer__logo" src="{rel_root}logo.jpg?v=5" alt="" width="24" height="24" loading="lazy" decoding="async">
+            <span class="site-footer__brand-name">{esc(brand)}</span>
+          </a>
+          <p class="site-footer__tagline">{esc(cfg["tagline"])}</p>
+          <div class="site-footer__actions">
+            <button class="footer-action-btn footer-action-btn--primary" type="button" command="show-modal" commandfor="submitToolDialog">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+              <span>免费提交工具</span>
+            </button>
+            <button class="footer-action-btn" id="installAppBtn" type="button" hidden>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m0 0-4-4m4 4 4-4"/>
+                <path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+              </svg>
+              <span>安装桌面应用</span>
+            </button>
+          </div>
+        </div>
+
+        <nav class="site-footer__nav" aria-label="站点底部导航">
+          <div class="site-footer__col">
+            <h2 class="site-footer__heading">探索频道</h2>
+            <ul class="site-footer__list">
+              <li><a href="{rel_root}scene/">场景专题</a></li>
+              <li><a href="{rel_root}vs/">VS 对比库</a></li>
+              <li><a href="{rel_root}category/">分类榜单</a></li>
+              <li><a href="{rel_root}tool/">热门工具库</a></li>
+              <li><a href="{rel_root}daily/">每日 AI 早报</a></li>
+              <li><a href="{rel_root}moyu/">全网实时热榜</a></li>
+            </ul>
+          </div>
+
+          <div class="site-footer__col">
+            <h2 class="site-footer__heading">开放与订阅</h2>
+            <ul class="site-footer__list">
+              <li><a href="{rel_root}api/mcp">MCP 服务</a></li>
+              <li><a href="{rel_root}llms.txt">llms.txt</a></li>
+              <li><a href="{rel_root}openapi.json">OpenAPI</a></li>
+              <li><a href="{rel_root}feed.xml">RSS 订阅</a></li>
+              <li><a href="{rel_root}sitemap.xml">Sitemap</a></li>
+            </ul>
+          </div>
+
+          <div class="site-footer__col">
+            <h2 class="site-footer__heading">关于与合规</h2>
+            <ul class="site-footer__list">
+              <li><a href="{rel_root}about/">关于我们</a></li>{partner_li}
+              <li><a href="{rel_root}privacy/">隐私政策</a></li>
+              <li><a href="{rel_root}disclaimer/">免责声明</a></li>
+              <li><a href="{esc(github)}" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+
+      <div class="site-footer__bottom">
+        <p class="site-footer__compliance">{" · ".join(compliance_parts)}</p>
+        <p class="site-footer__meta">每日 04:00 自动聚合更新 · 免登录纯净直达</p>
+      </div>
     </div>
   </footer>"""
 

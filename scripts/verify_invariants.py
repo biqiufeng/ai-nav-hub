@@ -511,10 +511,10 @@ def main():
         cnt = len(re.findall(r"<h1\b", txt, re.I))
         if cnt != 1:
             h1_bad.append((os.path.relpath(hp, web_dir), cnt))
-        if "styles.css?v=17" not in txt or "seo-geo.css?v=10" not in txt:
+        if "styles.css?v=18" not in txt or "seo-geo.css?v=11" not in txt:
             ver_bad.append(os.path.relpath(hp, web_dir))
     check("I10c Strictly 1 <h1> per page across hubs/subpages", len(h1_bad) == 0, str(h1_bad))
-    check("I10d Unified CSS asset versions (styles.css?v=17, seo-geo.css?v=10)", len(ver_bad) == 0, str(ver_bad))
+    check("I10d Unified CSS asset versions (styles.css?v=18, seo-geo.css?v=11)", len(ver_bad) == 0, str(ver_bad))
 
     if not args.skip_handwritten_assets:
         nav_bad = []
@@ -550,6 +550,8 @@ def main():
             css_bad.append(".cat-section must not use content-visibility:auto (breaks ScrollSpy geometry)")
         if re.search(r"\.cat-section\s*\{[^}]*scroll-margin-top\s*:\s*var\(--sticky-offset", styles_css):
             css_bad.append(".cat-section must not double-add scroll-margin-top on top of html scroll-padding-top")
+        if ".site-footer__actions [hidden]" not in styles_css:
+            css_bad.append("missing .site-footer__actions [hidden] display:none guard")
         if ".controls-mobile-only" not in styles_css or 'class="shortcuts-strip"' not in home_html:
             css_bad.append("missing single-row desktop sticky dock / non-sticky shortcuts-strip")
         check("I10f CSS cascade & homepage ScrollSpy/sticky guards", len(css_bad) == 0, str(css_bad))

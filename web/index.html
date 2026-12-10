@@ -34,8 +34,8 @@
   <meta name="twitter:image" content="https://dlzbkj-ai.pages.dev/og-cover.png?v=2">
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=5">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=5">
-  <link rel="stylesheet" href="./styles.css?v=17">
-  <link rel="stylesheet" href="./seo-geo.css?v=10">
+  <link rel="stylesheet" href="./styles.css?v=18">
+  <link rel="stylesheet" href="./seo-geo.css?v=11">
   <link rel="alternate" type="application/rss+xml" title="AI 导航聚合站 · 每日 AI 资讯 RSS" href="https://dlzbkj-ai.pages.dev/feed.xml">
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"AI 导航聚合站","alternateName":"AI Nav Hub","url":"https://dlzbkj-ai.pages.dev/","description":"纯净直连 · 国内外主流 AI 工具、每日早报与 Agent 开放检索平台（收录 7,878 款已清洗 AI 工具）。","inLanguage":"zh-CN","publisher":{"@type":"Organization","name":"AI 导航聚合站","url":"https://dlzbkj-ai.pages.dev/about/"},"potentialAction":{"@type":"SearchAction","target":"https://dlzbkj-ai.pages.dev/?q={search_term_string}","query-input":"required name=search_term_string"}},{"@type":"ItemList","name":"AI 工具 9 大核心分类专题","itemListElement":[{"@type":"ListItem","position":1,"name":"AI 对话写作工具大全","url":"https://dlzbkj-ai.pages.dev/category/chat-writing/"},{"@type":"ListItem","position":2,"name":"AI 编程开发工具大全","url":"https://dlzbkj-ai.pages.dev/category/coding/"},{"@type":"ListItem","position":3,"name":"AI 图像设计工具大全","url":"https://dlzbkj-ai.pages.dev/category/image-design/"},{"@type":"ListItem","position":4,"name":"AI 视频音频工具大全","url":"https://dlzbkj-ai.pages.dev/category/video-audio/"},{"@type":"ListItem","position":5,"name":"AI 办公效率工具大全","url":"https://dlzbkj-ai.pages.dev/category/office-productivity/"},{"@type":"ListItem","position":6,"name":"AI Agent与自动化工具大全","url":"https://dlzbkj-ai.pages.dev/category/agents-automation/"},{"@type":"ListItem","position":7,"name":"AI 学习知识库工具大全","url":"https://dlzbkj-ai.pages.dev/category/learning-knowledge/"},{"@type":"ListItem","position":8,"name":"AI 新品速递工具大全","url":"https://dlzbkj-ai.pages.dev/category/new-releases/"},{"@type":"ListItem","position":9,"name":"AI 其他工具大全","url":"https://dlzbkj-ai.pages.dev/category/other-tools/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"AI 导航聚合站收录了哪些 AI 工具？是否收费或有侵入式广告？","acceptedAnswer":{"@type":"Answer","text":"本站每日自动聚合国内外 9 大主流公开目录并去重校验，剔除非 AI 与失效链接，当前共收录 7,878 款纯净 AI 工具（含国内可直连工具 1,619 款、海外主流工具 6,259 款，并为 7,878 款工具提供独立平替对比页），核心检索全程免登录、零弹窗。"}},{"@type":"Question","name":"如何快速查找国内免翻墙可直连的免费 AI 工具或在浏览器地址栏直接搜索？","acceptedAnswer":{"@type":"Answer","text":"在首页切换「国内主流」标签或按「/」键即可秒级筛选；Chrome / Edge 用户还可在地址栏输入本站域名后按 Tab 键（OpenSearch）直接搜索全库，或点击页脚安装按钮将本站添加至电脑 Dock 栏 / 手机桌面。"}},{"@type":"Question","name":"如何通过 MCP 或 OpenAPI 在 Claude / Cursor / Cherry Studio 中直接检索本站工具库？","acceptedAnswer":{"@type":"Answer","text":"本站提供免鉴权 Streamable HTTP 远程 MCP 服务（https://dlzbkj-ai.pages.dev/api/mcp）与 OpenAPI 3.1.0 规范（https://dlzbkj-ai.pages.dev/openapi.json），支持大模型智能体实时调用 search_ai_tools 与 get_tool_alternatives 工具。"}}]}]}</script>
   <script type="module" src="./app.js?v=26"></script>
@@ -1607,28 +1607,72 @@
   </div>
 
   <footer class="site-footer">
-    <div class="site-footer__inner site-footer__bar">
-      <p class="site-footer__copy">AI 导航聚合站 · 纯净直连 · 国内外主流 AI 工具、每日早报与 Agent 开放检索平台</p>
-      <nav class="site-footer__links" aria-label="站点底部导航">
-        <button class="footer-link-btn" id="installAppBtn" type="button" hidden>安装桌面应用</button>
-        <button class="footer-link-btn" type="button" command="show-modal" commandfor="submitToolDialog">免费提交工具收录</button>
-        <a href="./scene/">场景专题</a>
-        <a href="./vs/">VS对比库</a>
-        <a href="./category/">分类专题</a>
-        <a href="./tool/">热门工具库</a>
-        <a href="./daily/">每日AI早报</a>
-        <a href="./api/mcp">MCP服务</a>
-        <a href="./llms.txt">llms.txt</a>
-        <a href="./openapi.json">OpenAPI</a>
-        <a href="./feed.xml">RSS订阅</a>
-        <a href="./sitemap.xml">Sitemap</a>
-        <a href="./about/">关于我们</a>
-        <a href="./privacy/">隐私政策</a>
-        <a href="./disclaimer/">免责声明</a>
-        <a href="./partner/">商务合作</a>
-        <a href="https://github.com/biqiufeng/ai-nav-hub" target="_blank" rel="noopener noreferrer">GitHub</a>
-      </nav>
-      <p class="site-footer__compliance"><span>© 2026 AI 导航聚合站</span></p>
+    <div class="site-footer__inner">
+      <div class="site-footer__grid">
+        <div class="site-footer__brand-col">
+          <a class="site-footer__brand" href="./">
+            <img class="site-footer__logo" src="./logo.jpg?v=5" alt="" width="24" height="24" loading="lazy" decoding="async">
+            <span class="site-footer__brand-name">AI 导航聚合站</span>
+          </a>
+          <p class="site-footer__tagline">纯净直连 · 国内外主流 AI 工具、每日早报与 Agent 开放检索平台</p>
+          <div class="site-footer__actions">
+            <button class="footer-action-btn footer-action-btn--primary" type="button" command="show-modal" commandfor="submitToolDialog">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+              <span>免费提交工具</span>
+            </button>
+            <button class="footer-action-btn" id="installAppBtn" type="button" hidden>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m0 0-4-4m4 4 4-4"/>
+                <path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+              </svg>
+              <span>安装桌面应用</span>
+            </button>
+          </div>
+        </div>
+
+        <nav class="site-footer__nav" aria-label="站点底部导航">
+          <div class="site-footer__col">
+            <h2 class="site-footer__heading">探索频道</h2>
+            <ul class="site-footer__list">
+              <li><a href="./scene/">场景专题</a></li>
+              <li><a href="./vs/">VS 对比库</a></li>
+              <li><a href="./category/">分类榜单</a></li>
+              <li><a href="./tool/">热门工具库</a></li>
+              <li><a href="./daily/">每日 AI 早报</a></li>
+              <li><a href="./moyu/">全网实时热榜</a></li>
+            </ul>
+          </div>
+
+          <div class="site-footer__col">
+            <h2 class="site-footer__heading">开放与订阅</h2>
+            <ul class="site-footer__list">
+              <li><a href="./api/mcp">MCP 服务</a></li>
+              <li><a href="./llms.txt">llms.txt</a></li>
+              <li><a href="./openapi.json">OpenAPI</a></li>
+              <li><a href="./feed.xml">RSS 订阅</a></li>
+              <li><a href="./sitemap.xml">Sitemap</a></li>
+            </ul>
+          </div>
+
+          <div class="site-footer__col">
+            <h2 class="site-footer__heading">关于与合规</h2>
+            <ul class="site-footer__list">
+              <li><a href="./about/">关于我们</a></li>
+              <li><a href="./partner/">商务合作</a></li>
+              <li><a href="./privacy/">隐私政策</a></li>
+              <li><a href="./disclaimer/">免责声明</a></li>
+              <li><a href="https://github.com/biqiufeng/ai-nav-hub" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+
+      <div class="site-footer__bottom">
+        <p class="site-footer__compliance"><span>© 2026 AI 导航聚合站</span></p>
+        <p class="site-footer__meta">每日 04:00 自动聚合更新 · 免登录纯净直达</p>
+      </div>
     </div>
   </footer>
 

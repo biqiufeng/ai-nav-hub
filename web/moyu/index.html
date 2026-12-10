@@ -33,8 +33,8 @@
   <meta name="twitter:image" content="https://dlzbkj-ai.pages.dev/og-cover.png?v=2">
   <link rel="icon" type="image/png" sizes="64x64" href="../favicon.png?v=5">
   <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png?v=5">
-  <link rel="stylesheet" href="../styles.css?v=17">
-  <link rel="stylesheet" href="../seo-geo.css?v=10">
+  <link rel="stylesheet" href="../styles.css?v=18">
+  <link rel="stylesheet" href="../seo-geo.css?v=11">
   <link rel="stylesheet" href="./moyu.css?v=5">
   <link rel="alternate" type="application/rss+xml" title="AI 导航聚合站 · 每日 AI 资讯 RSS" href="https://dlzbkj-ai.pages.dev/feed.xml">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":"全网实时热榜 · AI 导航聚合站","url":"https://dlzbkj-ai.pages.dev/moyu/","description":"聚合 36氪、少数派、掘金、CSDN、知乎、微博、B站等 14 大平台实时热榜。","inLanguage":"zh-CN","mainEntity":{"@type":"ItemList","numberOfItems":14,"itemListElement":[{"@type":"ListItem","position":1,"name":"哔哩哔哩实时热榜"},{"@type":"ListItem","position":2,"name":"微博实时热榜"},{"@type":"ListItem","position":3,"name":"知乎实时热榜"},{"@type":"ListItem","position":4,"name":"百度实时热榜"},{"@type":"ListItem","position":5,"name":"抖音实时热榜"},{"@type":"ListItem","position":6,"name":"豆瓣实时热榜"},{"@type":"ListItem","position":7,"name":"百度贴吧实时热榜"},{"@type":"ListItem","position":8,"name":"少数派实时热榜"},{"@type":"ListItem","position":9,"name":"IT之家实时热榜"},{"@type":"ListItem","position":10,"name":"澎湃新闻实时热榜"},{"@type":"ListItem","position":11,"name":"今日头条实时热榜"},{"@type":"ListItem","position":12,"name":"36氪实时热榜"},{"@type":"ListItem","position":13,"name":"掘金实时热榜"},{"@type":"ListItem","position":14,"name":"CSDN实时热榜"}]}}</script>
@@ -365,28 +365,72 @@
   </main>
 
   <footer class="site-footer">
-    <div class="site-footer__inner site-footer__bar">
-      <p class="site-footer__copy">AI 导航聚合站 · 纯净直连 · 国内外主流 AI 工具、每日早报与 Agent 开放检索平台</p>
-      <nav class="site-footer__links" aria-label="站点底部导航">
-        <button class="footer-link-btn" id="installAppBtn" type="button" hidden>安装桌面应用</button>
-        <button class="footer-link-btn" type="button" command="show-modal" commandfor="submitToolDialog">免费提交工具收录</button>
-        <a href="../scene/">场景专题</a>
-        <a href="../vs/">VS对比库</a>
-        <a href="../category/">分类专题</a>
-        <a href="../tool/">热门工具库</a>
-        <a href="../daily/">每日AI早报</a>
-        <a href="../api/mcp">MCP服务</a>
-        <a href="../llms.txt">llms.txt</a>
-        <a href="../openapi.json">OpenAPI</a>
-        <a href="../feed.xml">RSS订阅</a>
-        <a href="../sitemap.xml">Sitemap</a>
-        <a href="../about/">关于我们</a>
-        <a href="../privacy/">隐私政策</a>
-        <a href="../disclaimer/">免责声明</a>
-        <a href="../partner/">商务合作</a>
-        <a href="https://github.com/biqiufeng/ai-nav-hub" target="_blank" rel="noopener noreferrer">GitHub</a>
-      </nav>
-      <p class="site-footer__compliance"><span>© 2026 AI 导航聚合站</span></p>
+    <div class="site-footer__inner">
+      <div class="site-footer__grid">
+        <div class="site-footer__brand-col">
+          <a class="site-footer__brand" href="../">
+            <img class="site-footer__logo" src="../logo.jpg?v=5" alt="" width="24" height="24" loading="lazy" decoding="async">
+            <span class="site-footer__brand-name">AI 导航聚合站</span>
+          </a>
+          <p class="site-footer__tagline">纯净直连 · 国内外主流 AI 工具、每日早报与 Agent 开放检索平台</p>
+          <div class="site-footer__actions">
+            <button class="footer-action-btn footer-action-btn--primary" type="button" command="show-modal" commandfor="submitToolDialog">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14"/>
+              </svg>
+              <span>免费提交工具</span>
+            </button>
+            <button class="footer-action-btn" id="installAppBtn" type="button" hidden>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12m0 0-4-4m4 4 4-4"/>
+                <path d="M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+              </svg>
+              <span>安装桌面应用</span>
+            </button>
+          </div>
+        </div>
+
+        <nav class="site-footer__nav" aria-label="站点底部导航">
+          <div class="site-footer__col">
+            <h2 class="site-footer__heading">探索频道</h2>
+            <ul class="site-footer__list">
+              <li><a href="../scene/">场景专题</a></li>
+              <li><a href="../vs/">VS 对比库</a></li>
+              <li><a href="../category/">分类榜单</a></li>
+              <li><a href="../tool/">热门工具库</a></li>
+              <li><a href="../daily/">每日 AI 早报</a></li>
+              <li><a href="../moyu/">全网实时热榜</a></li>
+            </ul>
+          </div>
+
+          <div class="site-footer__col">
+            <h2 class="site-footer__heading">开放与订阅</h2>
+            <ul class="site-footer__list">
+              <li><a href="../api/mcp">MCP 服务</a></li>
+              <li><a href="../llms.txt">llms.txt</a></li>
+              <li><a href="../openapi.json">OpenAPI</a></li>
+              <li><a href="../feed.xml">RSS 订阅</a></li>
+              <li><a href="../sitemap.xml">Sitemap</a></li>
+            </ul>
+          </div>
+
+          <div class="site-footer__col">
+            <h2 class="site-footer__heading">关于与合规</h2>
+            <ul class="site-footer__list">
+              <li><a href="../about/">关于我们</a></li>
+              <li><a href="../partner/">商务合作</a></li>
+              <li><a href="../privacy/">隐私政策</a></li>
+              <li><a href="../disclaimer/">免责声明</a></li>
+              <li><a href="https://github.com/biqiufeng/ai-nav-hub" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+
+      <div class="site-footer__bottom">
+        <p class="site-footer__compliance"><span>© 2026 AI 导航聚合站</span></p>
+        <p class="site-footer__meta">每日 04:00 自动聚合更新 · 免登录纯净直达</p>
+      </div>
     </div>
   </footer>
 
