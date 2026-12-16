@@ -37,7 +37,7 @@ const MCP_TOOLS = [
   {
     name: "search_ai_tools",
     description:
-      `检索 ${SITE_CONFIG.brandName} 收录的国内外主流 AI 工具，支持多关键词同义词检索、9 大纯 AI 分类过滤、国内免翻墙直连筛选及免费/开源计费筛选。`,
+      `检索 ${SITE_CONFIG.brandName} 收录的国内外主流 AI 工具，支持多关键词同义词检索、9 大纯 AI 分类过滤、国内直连筛选及免费/开源计费筛选。`,
     inputSchema: {
       type: "object",
       properties: {
@@ -52,7 +52,7 @@ const MCP_TOOLS = [
         region: {
           type: "string",
           enum: ["all", "domestic", "overseas"],
-          description: "访问区域过滤：domestic 仅返回国内免代理直连工具，overseas 返回海外工具，默认 all",
+          description: "访问区域过滤：domestic 仅返回国内可直连工具，overseas 返回海外工具，默认 all",
         },
         pricing: {
           type: "string",
@@ -72,7 +72,7 @@ const MCP_TOOLS = [
   {
     name: "get_tool_alternatives",
     description:
-      "查询指定 AI 工具（如 ChatGPT、Midjourney、Cursor、Perplexity、Sora）的官方直达信息、网络可达性与计费模式，并推荐同赛道高口碑国内免翻墙平替与免费开源替代方案。",
+      "查询指定 AI 工具（如 ChatGPT、Midjourney、Cursor、Perplexity、Sora）的官方直达信息、网络可达性与计费模式，并推荐同赛道高口碑国内直连平替与免费开源替代方案。",
     inputSchema: {
       type: "object",
       properties: {
@@ -322,7 +322,7 @@ async function handleRpcMessage(msg, request, env, waitUntilFn) {
           version: "1.2.0",
         },
         instructions:
-          `${SITE_CONFIG.brandName}（${originBase}/）官方远程 MCP 服务：可按关键词/场景/计费/国内直连检索已清洗的国内外 AI 工具库、查询任意海外工具的国内免翻墙平替，以及获取最新 OpenAI / Hugging Face / Hacker News 一手 AI 动态。`,
+          `${SITE_CONFIG.brandName}（${originBase}/）官方远程 MCP 服务：可按关键词/场景/计费/国内直连检索已清洗的国内外 AI 工具库、查询任意海外工具的国内直连平替，以及获取最新 OpenAI / Hugging Face / Hacker News 一手 AI 动态。`,
       },
     };
   }

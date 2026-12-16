@@ -256,6 +256,153 @@ def render_footer_html(cfg, rel_root="./"):
   </footer>"""
 
 
+def build_featured_solutions_section(cfg, rel_root="./", scene_slug=""):
+    """Renders restrained, context-matched first-party tools & enterprise AI service cards.
+
+    Automatically hidden during personal ICP filing mode (commercial.show_partner_nav=false).
+    """
+    comm = cfg.get("commercial") or {}
+    if not comm.get("enabled", True) or not comm.get("show_partner_nav", True):
+        return ""
+
+    partner_contact = f"{rel_root}partner/#partnerContact"
+
+    if scene_slug == "academic-paper-ai":
+        return f"""      <section class="seo-section" id="research-kit" aria-labelledby="researchKitHeading">
+        <div class="seo-section__head">
+          <h2 class="seo-section__title" id="researchKitHeading">站长实测自研 · 高校科研论文 AI 实战工具包</h2>
+          <a class="cat-section__more" href="{partner_contact}">定制与科研咨询 →</a>
+        </div>
+        <div class="plan-grid">
+          <article class="plan-card">
+            <header class="plan-card__head">
+              <div class="plan-card__chips">
+                <span class="tag-chip tag-chip--freemium">WorkBuddy 已上架</span>
+                <span class="tag-chip">科研数据出图</span>
+              </div>
+              <h3 class="plan-card__title"><a class="card-link" href="https://www.workbuddy.cn/" target="_blank" rel="noopener noreferrer" data-track-source="scene-academic-wb-chart">科研论文与出版级数据图表</a></h3>
+            </header>
+            <p class="plan-card__desc">内置出版级 Python 绘图脚本与期刊 DPI / 色盲安全投稿校验，面向非 CS 硕博生与科研人员，开箱即出 Nature/Science 风格图表。</p>
+            <footer class="plan-card__foot">
+              <span class="region-hint">WorkBuddy 内搜全名直达</span>
+              <span class="compare-table__link">打开 WorkBuddy ↗</span>
+            </footer>
+          </article>
+
+          <article class="plan-card">
+            <header class="plan-card__head">
+              <div class="plan-card__chips">
+                <span class="tag-chip tag-chip--freemium">WorkBuddy 专家团</span>
+                <span class="tag-chip">顶刊与盲审</span>
+              </div>
+              <h3 class="plan-card__title"><a class="card-link" href="https://www.workbuddy.cn/" target="_blank" rel="noopener noreferrer" data-track-source="scene-academic-wb-team">毕业论文与顶刊攻坚团 · SCI 润色</a></h3>
+            </header>
+            <p class="plan-card__desc">覆盖开题论证、盲审排雷、SCI 英文学术母语润色与审稿返修（Rebuttal），配套《SCI英文学术润色主编》与《论文审稿模拟与返修回复信》。</p>
+            <footer class="plan-card__foot">
+              <span class="region-hint">搜「毕业论文与顶刊攻坚团」</span>
+              <span class="compare-table__link">打开 WorkBuddy ↗</span>
+            </footer>
+          </article>
+
+          <article class="plan-card">
+            <header class="plan-card__head">
+              <div class="plan-card__chips">
+                <span class="tag-chip tag-chip--oss">1 对 1 交付</span>
+                <span class="tag-chip">课题组提效</span>
+              </div>
+              <h3 class="plan-card__title"><a class="card-link" href="{partner_contact}" data-track-source="scene-academic-b2b">课题组 AI 文献与论文环境代配</a></h3>
+            </header>
+            <p class="plan-card__desc">面向高校课题组、青椒老师与硕博生：远程代配本地论文知识库、文献批量精读工作流与绘图脚本环境，一次配好直接可用。</p>
+            <footer class="plan-card__foot">
+              <span class="region-hint">企业微信扫码直连</span>
+              <span class="compare-table__link">预约配置咨询 →</span>
+            </footer>
+          </article>
+        </div>
+      </section>"""
+
+    if scene_slug in ("open-source-ai", "ai-agent-mcp", "indie-dev-stack"):
+        return f"""      <section class="seo-section" id="enterprise-deploy" aria-labelledby="enterpriseDeployHeading">
+        <div class="seo-section__head">
+          <h2 class="seo-section__title" id="enterpriseDeployHeading">企业私有化 AI 知识库与工作流落地支持</h2>
+          <a class="cat-section__more" href="{partner_contact}">预约架构师评估 →</a>
+        </div>
+        <div class="plan-grid">
+          <article class="plan-card">
+            <header class="plan-card__head">
+              <div class="plan-card__chips">
+                <span class="tag-chip tag-chip--oss">15 年企业架构交付</span>
+                <span class="tag-chip">私有化安全</span>
+              </div>
+              <h3 class="plan-card__title"><a class="card-link" href="{partner_contact}" data-track-source="scene-b2b-rag">企业 AI 知识库（WeKnora / Dify）与单据 OCR 落地</a></h3>
+            </header>
+            <p class="plan-card__desc">把企业内部 PDF、合同、财务发票、设备证书与制度文档沉淀为可溯源的私有化检索问答系统，支持内网隔离部署与业务系统 API 集成。</p>
+            <footer class="plan-card__foot">
+              <span class="region-hint">按里程碑验收 · 透明报价</span>
+              <span class="compare-table__link">联系洽谈方案 →</span>
+            </footer>
+          </article>
+
+          <article class="plan-card">
+            <header class="plan-card__head">
+              <div class="plan-card__chips">
+                <span class="tag-chip tag-chip--freemium">按需定制</span>
+                <span class="tag-chip">Agent 自动化</span>
+              </div>
+              <h3 class="plan-card__title"><a class="card-link" href="{partner_contact}" data-track-source="scene-b2b-agent">业务自动化 Agent、MCP 接入与 AI 导航私有部署</a></h3>
+            </header>
+            <p class="plan-card__desc">承接面向研发团队或垂直行业的 MCP Server 封装、多 Agent 自动化质检流水线以及企业专属内部 AI 工具门户定制部署。</p>
+            <footer class="plan-card__foot">
+              <span class="region-hint">微信扫码 / 表单私密提交</span>
+              <span class="compare-table__link">提交定制需求 →</span>
+            </footer>
+          </article>
+        </div>
+      </section>"""
+
+    if not scene_slug:
+        academic_href = f"{rel_root}scene/academic-paper-ai/#research-kit"
+        return f"""      <section class="seo-section" aria-labelledby="homeSolutionsHeading">
+        <div class="seo-section__head">
+          <h2 class="seo-section__title" id="homeSolutionsHeading">站长实测自研工具与企业 AI 落地服务</h2>
+          <a class="cat-section__more" href="{rel_root}partner/">查看全部合作方案 →</a>
+        </div>
+        <div class="plan-grid">
+          <article class="plan-card">
+            <header class="plan-card__head">
+              <div class="plan-card__chips">
+                <span class="tag-chip tag-chip--freemium">科研刚需 · WorkBuddy 已上架</span>
+                <span class="tag-chip">论文与顶刊</span>
+              </div>
+              <h3 class="plan-card__title"><a class="card-link" href="{academic_href}" data-track-source="home-solution-academic">高校科研论文 AI 提效包（出版级图表 / 盲审 / SCI 润色）</a></h3>
+            </header>
+            <p class="plan-card__desc">汇总真实已交付的《科研论文与出版级数据图表》《毕业论文与顶刊攻坚团》《SCI英文学术润色主编》与 200+ 清洗学术 AI 工具专题。</p>
+            <footer class="plan-card__foot">
+              <span class="region-hint">面向高校硕博 / 科研人员</span>
+              <span class="compare-table__link">进入科研工具包 →</span>
+            </footer>
+          </article>
+
+          <article class="plan-card">
+            <header class="plan-card__head">
+              <div class="plan-card__chips">
+                <span class="tag-chip tag-chip--oss">15 年大型企业架构经验</span>
+                <span class="tag-chip">私有化交付</span>
+              </div>
+              <h3 class="plan-card__title"><a class="card-link" href="{partner_contact}" data-track-source="home-solution-b2b">企业私有化 AI 知识库、OCR 识别与自动化工作流定制</a></h3>
+            </header>
+            <p class="plan-card__desc">承接企业内部知识库（WeKnora / Dify）、财务单据/证书 AI 智能录入、老系统智能化改造与垂直行业 AI 导航定制部署。</p>
+            <footer class="plan-card__foot">
+              <span class="region-hint">微信扫码 / Telegram 直连</span>
+              <span class="compare-table__link">预约方案沟通 →</span>
+            </footer>
+          </article>
+        </div>
+      </section>"""
+
+    return ""
+
+
 def build_featured_sponsored_section(cfg, rel_root="./", category_filter="", track_source="sponsored"):
     """Renders non-intrusive sponsored featured tools ONLY when explicitly configured in site.config.json."""
     comm = cfg.get("commercial") or {}
@@ -396,7 +543,7 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
         </article>
         <article class="plan-card">
           <h3 class="plan-card__title">多源共识 · 持续死链巡检</h3>
-          <p class="plan-card__desc">基于国内外 9 大公开 AI 目录交叉校验共识度，自动区分国内免翻墙直连、免费/开源模式，并定期剔除失效与停泊域名。</p>
+          <p class="plan-card__desc">基于国内外 9 大公开 AI 目录交叉校验共识度，自动区分国内直连、免费/开源模式，并定期剔除失效与停泊域名。</p>
         </article>
         <article class="plan-card">
           <h3 class="plan-card__title">Agent 原生 · 机器可读开放</h3>
@@ -673,7 +820,7 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
 
     <section class="seo-section" aria-labelledby="partnerPlansHeading">
       <div class="seo-section__head">
-        <h2 class="seo-section__title" id="partnerPlansHeading">三种轻量合作方式（零弹窗、不打扰普通用户）</h2>
+        <h2 class="seo-section__title" id="partnerPlansHeading">四种轻量合作与企业落地方式（零弹窗、不打扰普通用户）</h2>
         <p class="seo-section__sub">全部商业链接规范标注 rel=&quot;sponsored&quot;，保障长期 SEO 与用户体验</p>
       </div>
       <div class="plan-grid">
@@ -711,7 +858,7 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
           </div>
           <footer class="plan-card__foot">
             <span class="stat-pill">周期 <strong>按月 / 按季灵活合作</strong></span>
-            <a class="compare-table__link" href="#partnerContact">联系洽谈 ↓</a>
+            <a class="compare-table__link" href="#partnerContact">联系洽谈<span class="sr-only">精选赞助位</span> ↓</a>
           </footer>
         </article>
 
@@ -730,7 +877,26 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
           </div>
           <footer class="plan-card__foot">
             <span class="stat-pill">形式 <strong>实测评测 / 生态联名</strong></span>
-            <a class="compare-table__link" href="#partnerContact">联系洽谈 ↓</a>
+            <a class="compare-table__link" href="#partnerContact">联系洽谈<span class="sr-only">深度评测与生态联名</span> ↓</a>
+          </footer>
+        </article>
+
+        <article class="plan-card">
+          <header class="plan-card__head">
+            <span class="tag-chip tag-chip--oss">方案四 · 企业级私有化落地</span>
+            <h3 class="plan-card__title">企业 AI 知识库与业务工作流定制</h3>
+          </header>
+          <div>
+            <p class="plan-card__desc">依托 15 年大型企业复杂系统架构与数字化落地经验，为中小及传统行业企业提供可验收的私有化 AI 能力建设与老系统智能化集成。</p>
+            <ul class="plan-card__list">
+              <li>私有化知识库（WeKnora / Dify）与制度文档问答</li>
+              <li>发票、单据、证书附件 AI OCR 识别与自动录入</li>
+              <li>专属 AI 导航门户、MCP 工具封装与自动化流水线</li>
+            </ul>
+          </div>
+          <footer class="plan-card__foot">
+            <span class="stat-pill">交付 <strong>单点试点 / 按里程碑验收</strong></span>
+            <a class="compare-table__link" href="#partnerContact">联系洽谈<span class="sr-only">企业 AI 知识库与工作流定制</span> ↓</a>
           </footer>
         </article>
       </div>
@@ -758,7 +924,7 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
               <option value="featured_slot">垂直分类 / 场景专题精选赞助位</option>
               <option value="fast_track">新品极速审核与官方校准</option>
               <option value="review_mcp">深度评测专栏 &amp; MCP 生态联名</option>
-              <option value="white_label">私有化 AI 导航站定制部署</option>
+              <option value="white_label">企业 AI 知识库 / 工作流 / 导航站私有化定制部署</option>
               <option value="other">其他合作咨询</option>
             </select>
           </div>

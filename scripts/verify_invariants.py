@@ -484,6 +484,28 @@ def main():
           and 'data-track-source="category-table"' in cat_html
           and 'data-track-source="scene-table"' in scene_html)
 
+    # E01 + E03 Guardrails: compliance wording + academic scene purity + conversion CTAs
+    acad_html = open(os.path.join(web_dir, "scene", "academic-paper-ai", "index.html"), encoding="utf-8").read()
+    china_html = open(os.path.join(web_dir, "scene", "china-direct-ai", "index.html"), encoding="utf-8").read()
+    llms_txt = open(os.path.join(web_dir, "llms.txt"), encoding="utf-8").read()
+    openapi_txt = open(os.path.join(web_dir, "openapi.json"), encoding="utf-8").read()
+    home_txt = open(os.path.join(web_dir, "index.html"), encoding="utf-8").read() if os.path.isfile(os.path.join(web_dir, "index.html")) else ""
+    banned_hits = [
+        name for name, blob in [
+            ("index.html", home_txt),
+            ("academic-paper-ai", acad_html),
+            ("china-direct-ai", china_html),
+            ("llms.txt", llms_txt),
+            ("openapi.json", openapi_txt),
+        ]
+        if "免翻墙" in blob
+    ]
+    check("E01a Zero '免翻墙' compliance wording across core pages/feeds", len(banned_hits) == 0, str(banned_hits))
+    check("E01b /scene/academic-paper-ai/ excludes misclassified non-academic tools (Replit/Voicemod)",
+          ">Replit<" not in acad_html and ">Voicemod<" not in acad_html and "GPTZero" in acad_html and "Consensus" in acad_html)
+    check("E03 Conversion CTAs live on /scene/academic-paper-ai/ and /partner/",
+          'id="research-kit"' in acad_html and "科研论文与出版级数据图表" in acad_html and "企业 AI 知识库与业务工作流定制" in partner_html)
+
     # Check single H1 & unified CSS versions on generated pages + handwritten HTML if enabled
     h1_pages = [
         os.path.join(web_dir, "category", "index.html"),

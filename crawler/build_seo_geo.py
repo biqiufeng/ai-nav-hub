@@ -36,6 +36,7 @@ from seo_geo_phase3 import (
     write_tool_slugs_index,
 )
 from site_pages import (
+    build_featured_solutions_section,
     build_featured_sponsored_section,
     build_trust_and_partner_pages,
     load_site_config,
@@ -945,7 +946,7 @@ def build_flagship_tool_pages(
         faqs = [
             (f"{name} 官网入口地址是什么？国内可以直接访问吗？", access_answer),
             (f"{name} 主要有哪些核心功能与适用人群？", f"{desc} 在分类体系中属于「{disp}」赛道，{consensus_desc}"),
-            (f"2026 年有哪些好用的 {name} 同类平替或国内替代工具？", f"在「{disp}」领域，与 {name} 定位相近且口碑较高的热门替代或互补工具包括：{alt_names_top5}。其中支持国内免翻墙直连的代表方案有：{dom_alt_names}。"),
+            (f"2026 年有哪些好用的 {name} 同类平替或国内替代工具？", f"在「{disp}」领域，与 {name} 定位相近且口碑较高的热门替代或互补工具包括：{alt_names_top5}。其中支持国内直连的代表方案有：{dom_alt_names}。"),
         ]
         faq_html = "\n".join(
             f"""        <details class="faq-item" name="tool-faq"{' open' if i == 0 else ''}>
@@ -1807,7 +1808,7 @@ def update_homepage_prerender(web_dir, base_url, sorted_by_cat, sorted_dates, to
             f"本站每日自动聚合国内外 9 大主流公开目录并去重校验，剔除非 AI 与失效链接，当前共收录 {total_items:,} 款纯净 AI 工具（含国内可直连工具 {dom_total:,} 款、海外主流工具 {ovs_total:,} 款，并为 {len(slug_by_id):,} 款工具提供独立平替对比页），核心检索全程免登录、零弹窗。",
         ),
         (
-            "如何快速查找国内免翻墙可直连的免费 AI 工具或在浏览器地址栏直接搜索？",
+            "如何快速查找国内可直连的免费 AI 工具或在浏览器地址栏直接搜索？",
             "在首页切换「国内主流」标签或按「/」键即可秒级筛选；Chrome / Edge 用户还可在地址栏输入本站域名后按 Tab 键（OpenSearch）直接搜索全库，或点击页脚安装按钮将本站添加至电脑 Dock 栏 / 手机桌面。",
         ),
         (
@@ -1829,12 +1830,14 @@ def update_homepage_prerender(web_dir, base_url, sorted_by_cat, sorted_dates, to
         for sc in SCENE_CONFIGS
     )
     bottom_sponsored = "" if has_top_slot else sponsored_block
+    home_solutions = build_featured_solutions_section(SITE_CFG, rel_root="./", scene_slug="")
+    home_solutions_block = f"\n{home_solutions}\n" if home_solutions else ""
     hub_block = f"""      <!-- SEO_GEO_HUB_START -->
-{bottom_sponsored}
+{bottom_sponsored}{home_solutions_block}
       <section class="home-seo-hub" aria-labelledby="hubTopicHeading">
         <div class="seo-section__head">
           <h2 class="seo-section__title" id="hubSceneHeading">12 大高频 AI 工作流场景包 · <a href="./vs/" style="color:var(--accent);font-size:14px;">热门工具两两 VS 横评库 →</a></h2>
-          <p class="seo-section__sub">按具体工作任务精选三步黄金搭配与免翻墙平替</p>
+          <p class="seo-section__sub">按具体工作任务精选三步黄金搭配与国内直连平替</p>
         </div>
         <div class="topic-links-grid">
 {scene_cards}
@@ -2022,7 +2025,7 @@ def write_llms_files(web_dir, base_url, by_cat, news_data, sorted_dates, total_i
         f"- [实时工具检索 JSON API (免鉴权 CORS)]({base_url}/api/search?q=AI搜索&region=domestic&limit=10): 支持参数 `q`、`category`、`region=domestic|overseas`、`pricing=完全免费|开源免费`、`limit`",
         f"- [近 7 日真实访客热门点击榜 API]({base_url}/api/trending): 返回基于真实用户访问的近 7 日高热飙升 AI 工具统计",
         f"- [OpenAPI 3.1.0 工具规范描述]({base_url}/openapi.json): 供外部 AI Agent / GPT Actions / Dify / Coze 直接挂载调用",
-        f"- [12 大 AI 场景工作流专题]({base_url}/scene/): 覆盖完全免费、开源本地部署、国内免翻墙、写论文、独立开发、短视频、PPT 与电商抠图",
+        f"- [12 大 AI 场景工作流专题]({base_url}/scene/): 覆盖完全免费、开源本地部署、国内直连、写论文、独立开发、短视频、PPT 与电商抠图",
         f"- [热门 AI 工具两两 VS 对比库]({base_url}/vs/): 同赛道同意图国内外主流大模型与工具同屏横评选型",
         f"- [分类专题大全]({base_url}/category/): {cat_count} 大 AI 垂直赛道多源共识对比排行榜",
         f"- [热门工具详情与平替库]({base_url}/tool/): {len(slug_by_id):,} 款 AI 工具官网直达与国内替代推荐",
@@ -2502,6 +2505,9 @@ def main():
         brand_name=brand,
         sponsored_html_fn=lambda rel_root="../../", track_source="scene-sponsored": build_featured_sponsored_section(
             SITE_CFG, rel_root=rel_root, track_source=track_source
+        ),
+        solution_html_fn=lambda rel_root="../../", scene_slug="": build_featured_solutions_section(
+            SITE_CFG, rel_root=rel_root, scene_slug=scene_slug
         ),
     )
     cat_urls = build_category_pages(

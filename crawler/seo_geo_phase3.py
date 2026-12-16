@@ -26,6 +26,25 @@ _SC_ACADEMIC_RE = re.compile(
     r"(论文|文献|学术|科研|引文|知网|降重|学术润色|查重|aigc检测|ai检测|scholar|academic|citation|literature|consensus|elicit|scispace|connectedpapers|semanticscholar|copyleaks|effidit|arxiv|gptzero)",
     re.I,
 )
+_SC_ACADEMIC_BOILERPLATE_RE = re.compile(
+    r"(?:专注于AI\s*知识库检索、学术研究与技能学习的\s*AI\s*工具[：:，,]?|适用于文献精读、结构化笔记与深度学习辅导[^。]*)"
+)
+_SC_ACADEMIC_EXCLUDE_DOMAINS = frozenset({
+    "deepmind.google", "huggingface.co", "pytorch.org", "github.com",
+    "replit.com", "voicemod.net", "codesandbox.io", "mixo.io",
+    "riverside.fm", "rose.ai", "simplified.com", "quizgecko.com",
+    "syllaby.io", "bufancv.com", "diabrowser.com", "convai.com",
+})
+
+
+def _match_academic_scene(it):
+    if it.get("category") in ("图像设计", "视频音频", "编程开发"):
+        return False
+    dom = (it.get("domain") or "").lower()
+    if dom in _SC_ACADEMIC_EXCLUDE_DOMAINS:
+        return False
+    clean_desc = _SC_ACADEMIC_BOILERPLATE_RE.sub("", str(it.get("description") or ""))
+    return bool(_SC_ACADEMIC_RE.search(f"{it.get('name', '')} {clean_desc} {dom}"))
 _SC_INDIE_RE = re.compile(r"(零代码|无代码|建站|全栈|cursor|copilot|windsurf|ide\b)", re.I)
 _SC_VIDEO_RE = re.compile(r"(视频|剪辑|数字人|字幕|切片|短片|口播|video|sora|runway|kling|synthesia)", re.I)
 _SC_PPT_RE = re.compile(r"(\bppt\b|幻灯片|演示文稿|会议纪要|公文|周报|电子表格|excel|slides|gamma)", re.I)
@@ -42,7 +61,7 @@ SCENE_CONFIGS = [
         "short_title": "完全免费精选",
         "eyebrow": "零付费门槛 · 实测可用",
         "desc": "严选全库标记为「完全免费」的高口碑国内外 AI 工具，涵盖智能搜索、大模型对话、文档处理、在线修图与效率百宝箱，无需绑定信用卡即可直接上手。",
-        "keywords": "完全免费AI工具,免费AI网站,白嫖AI神器,免登录免费AI,零成本AI工具",
+        "keywords": "完全免费AI工具,免费AI网站,免费AI实用工具,免登录免费AI,零成本AI工具",
         "query_hint": "完全免费",
         "workflow_steps": [
             "日常检索与问答优先使用「秘塔AI搜索」「问小白」「DeepSeek」等零广告免费大模型入口；",
@@ -72,11 +91,11 @@ SCENE_CONFIGS = [
     },
     {
         "slug": "china-direct-ai",
-        "title": "国内免翻墙直连 AI 工具排行榜 Top 100",
-        "short_title": "国内免代理直连",
+        "title": "国内直连 AI 工具排行榜 Top 100",
+        "short_title": "国内直连精选",
         "eyebrow": "国产原生 · 国内网络秒开",
-        "desc": "精选国内团队自研及服务器原生部署的优质 AI 产品，无需任何国际网络代理即可在电脑与手机端高速直连访问，覆盖中文公文、编程、设计、视频与办公全场景。",
-        "keywords": "国内AI工具,免翻墙AI网站,国产大模型排行榜,国内直连AI,中文AI导航",
+        "desc": "精选国内团队自研及服务器原生部署的优质 AI 产品，国内网络环境即可在电脑与手机端高速直连访问，覆盖中文公文、编程、设计、视频与办公全场景。",
+        "keywords": "国内AI工具,国内直连AI网站,国产大模型排行榜,国内直连AI,中文AI导航",
         "query_hint": "国内直连",
         "workflow_steps": [
             "中文深度推理与联网调研推荐组合 DeepSeek、秘塔AI搜索、Kimi 与豆包；",
@@ -98,8 +117,7 @@ SCENE_CONFIGS = [
             "精读与笔记阶段：将核心英文 PDF 导入阅读总结工具，提炼实验方法、创新点与公式推导；",
             "成稿与合规自查：使用文涌 Effidit 等学术润色工具优化中英表达，并用 CopyLeaks 校验原创合规性。",
         ],
-        "filter_fn": lambda it: it.get("category") not in ("图像设计", "视频音频")
-        and bool(_SC_ACADEMIC_RE.search(f"{it.get('name','')} {it.get('description','')} {it.get('domain','')}")),
+        "filter_fn": _match_academic_scene,
     },
     {
         "slug": "indie-dev-stack",
@@ -402,6 +420,7 @@ def build_scene_pages(
     render_static_card_fn,
     brand_name="AI 导航聚合站",
     sponsored_html_fn=None,
+    solution_html_fn=None,
 ):
     scene_root = os.path.join(web_dir, "scene")
     os.makedirs(scene_root, exist_ok=True)
@@ -490,7 +509,7 @@ def build_scene_pages(
                 f"结合国内外 9 大权威 AI 目录交叉共识评分，该场景综合口碑最高的前 5 款工具依次为：{top5_all}（全场景共筛出 {len(matched)} 款匹配工具）。",
             ),
             (
-                f"在「{sc['short_title']}」方向有哪些支持国内免翻墙直连或完全免费的方案？",
+                f"在「{sc['short_title']}」方向有哪些支持国内直连或完全免费的方案？",
                 f"支持国内网络直接访问的代表工具有：{top5_dom}（共 {dom_cnt} 款）；其中提供完全免费或开源免费模式的代表方案有：{top5_free}（共 {free_cnt} 款）。",
             ),
             (
@@ -508,6 +527,8 @@ def build_scene_pages(
 
         sponsored_sec = sponsored_html_fn(rel_root="../../", track_source=f"scene-{slug}") if sponsored_html_fn else ""
         sponsored_block = f"\n{sponsored_sec}\n" if sponsored_sec else ""
+        solution_sec = solution_html_fn(rel_root="../../", scene_slug=slug) if solution_html_fn else ""
+        solution_block = f"\n{solution_sec}\n" if solution_sec else ""
         q_link = f"../../?q={urllib.parse.quote(sc['query_hint'])}"
         main_html = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
       <ol>
@@ -531,7 +552,7 @@ def build_scene_pages(
 
     <nav class="seo-cat-strip" aria-label="切换其他高频 AI 应用场景">
       {chr(10).join("      " + p for p in pills)}
-    </nav>{sponsored_block}
+    </nav>{sponsored_block}{solution_block}
 
     <section class="seo-section" aria-labelledby="wf-heading" style="margin-block-start:18px;">
       <div class="seo-hero" style="margin-block-end:0;padding:18px 22px;">
@@ -654,7 +675,7 @@ def build_scene_pages(
     <section class="seo-hero">
       <span class="seo-hero__eyebrow">按真实任务找工具 · 告别选择困难</span>
       <h1 class="seo-hero__title">12 大高频 AI 工作流与人群选型专题</h1>
-      <p class="seo-hero__desc">围绕「完全免费」「开源本地部署」「国内免翻墙直连」「学术论文」「独立开发」「短视频自媒体」「PPT 办公」「电商设计」等真实业务痛点整理的一站式组合清单与三步上手指南。</p>
+      <p class="seo-hero__desc">围绕「完全免费」「开源本地部署」「国内直连精选」「学术论文」「独立开发」「短视频自媒体」「PPT 办公」「电商设计」等真实业务痛点整理的一站式组合清单与三步上手指南。</p>
       <div class="seo-hero__stats">
         <a class="btn-primary" href="../vs/" style="padding:6px 14px;font-size:13px;">查看热门 AI 工具两两 VS 对比榜 →</a>
         <a class="btn-secondary" href="../category/" style="padding:6px 14px;font-size:13px;">按 9 大 AI 垂直分类浏览</a>
@@ -1364,7 +1385,7 @@ def write_openapi_spec(web_dir, base_url, total_items, brand_name="AI 导航聚�
             "version": "1.3.0",
             "description": (
                 f"面向大模型智能体（AI Agents）、研究助手与开发者的零认证只读检索接口。"
-                f"支持按中英文关键词、9 大纯净 AI 分类、国内免翻墙直连属性及免费/开源模式实时检索全库 {total_items} 款已清洗 AI 工具。"
+                f"支持按中英文关键词、9 大纯净 AI 分类、国内直连属性及免费/开源模式实时检索全库 {total_items} 款已清洗 AI 工具。"
             ),
         },
         "servers": [{"url": base_url}],
