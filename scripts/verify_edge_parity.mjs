@@ -828,6 +828,23 @@ async function run() {
   assert.equal(patchCatJson.category, "办公效率");
   assert.equal(d1Sec.state.submissions[0].category, "办公效率", "D1 submission category MUST persist");
 
+  // Non-AI spam submissions MUST be rejected with HTTP 400 before writing to D1
+  const spamRes = await submitPost({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "cf-connecting-ip": "198.51.100.77" },
+      body: JSON.stringify({
+        name: "GTA Cheats 6",
+        url: "https://gtacheats6.com/",
+        category: "其他工具",
+        description: "Fast verified reference hub for GTA 6 cheat codes across PS5 and Xbox.",
+      }),
+    }),
+    env: { DB: d1Sec.db },
+  });
+  assert.equal(spamRes.status, 400, "Non-AI spam submission MUST be rejected with 400");
+  assert.equal(d1Sec.state.submissions.length, 1, "Rejected spam MUST NOT insert into D1");
+
   const inqPatchNoAuth = await inquiryPatch({
     request: new Request("https://dlzbkj-ai.pages.dev/api/partner-inquiry", {
       method: "PATCH",

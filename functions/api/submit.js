@@ -70,6 +70,10 @@ async function triggerCatalogSyncWorkflow(env) {
 const PRIVATE_HOST_RE =
   /^(?:localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|169\.254\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|0\.0\.0\.0|\[?::1\]?|.*\.(?:local|internal|localhost))$/i;
 
+// Reject obvious non-AI bulk-submitted spam sites (game cheats, media rippers, non-AI calculators/utilities)
+const NON_AI_SPAM_RE =
+  /\b(?:gta\s*(?:v|5|6)?\s*cheats?|cheat\s*codes?|bah\s+calculators?|housing\s+allowance\s+calculators?|printable\s+(?:lined|graph|dot)\s+paper|multiplication\s+chart|color\s*invert(?:er)?|negative\s+photo\s+converter|stories\s*download(?:er)?|instagram\s+story\s+saver|reels\s+hd\s+mp4\s+downloader|soundcloud\s+(?:track|playlist|mp3|downloader)|tiktok\s+(?:video\s+)?downloader|mp3\s+downloader)\b/i;
+
 function isSafeExternalHostname(hostname) {
   const h = String(hostname || "").trim().toLowerCase();
   if (!h || !h.includes(".")) return false;
@@ -484,6 +488,13 @@ export async function onRequestPost({ request, env }) {
   const cleanDomain = parsedUrl.hostname.toLowerCase().replace(/^www\./, "");
   const cleanUrl = parsedUrl.toString();
 
+  if (NON_AI_SPAM_RE.test(`${name} ${cleanDomain} ${description}`)) {
+    return Response.json(
+      { ok: false, error: "本站仅收录 AI 工具、大模型应用、Agent 与开发者基础设施，暂不收录非 AI 通用小工具、下载器或游戏作弊码站。" },
+      { status: 400, headers: CORS_HEADERS }
+    );
+  }
+
   if (!env?.DB) {
     return Response.json({ ok: false, error: "存储服务暂未就绪，请稍后重试。" }, { status: 503, headers: CORS_HEADERS });
   }
@@ -497,9 +508,9 @@ export async function onRequestPost({ request, env }) {
   )
     .bind(ipHash)
     .first();
-  if (Number(rateCheck?.cnt || 0) >= 6) {
+  if (Number(rateCheck?.cnt || 0) >= 3) {
     return Response.json(
-      { ok: false, error: "今日提交次数已达上限（每日最多 6 款），请明日再试。" },
+      { ok: false, error: "今日提交次数已达上限（每日最多 3 款），请明日再试。" },
       { status: 429, headers: CORS_HEADERS }
     );
   }

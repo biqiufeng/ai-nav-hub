@@ -323,6 +323,10 @@ CURATED_FIXES = {
         "Cursor",
         "全球领先的 AI 原生代码编辑器（AI IDE），深度集成多模型代码补全、跨文件智能体重构（Agent/Composer）与代码库语义检索。",
     ),
+    "windsurf.com": (
+        "Windsurf",
+        "Codeium 推出的新一代 AI 原生智能体代码编辑器（Agentic IDE），支持 Cascade 多文件深度协作、代码补全与工程级重构。",
+    ),
     "bolt.new": (
         "Bolt.new",
         "StackBlitz 推出的浏览器端全栈 AI 应用生成与即时预览平台，一句话即可在 WebContainer 中编写、运行并部署完整 Web 项目。",
@@ -394,7 +398,7 @@ DOMAIN_ALIAS_RULES = [
     (re.compile(r"^https?://(?:www\.)?chanjing\.cc/refc(?:/.*)?$", re.I), "https://www.chanjing.cc"),
     (re.compile(r"^https?://(?:www\.)?codeflying\.net/api/tenant/acceptSignUpCode(?:/.*)?$", re.I), "https://www.codeflying.net"),
     (re.compile(r"^https?://(?:www\.)?cursor\.sh(?:/.*)?$", re.I), "https://www.cursor.com"),
-    (re.compile(r"^https?://(?:www\.)?codeium\.com/windsurf(?:/.*)?$", re.I), "https://windsurf.com"),
+    (re.compile(r"^https?://(?:www\.)?codeium\.com(?:/.*)?$", re.I), "https://windsurf.com"),
 ]
 
 ALIAS_HOSTS = frozenset({
@@ -665,9 +669,9 @@ EN_TAG_TO_ZH = {
 EN_CONCEPT_RULES = [
     (r"\b(no[- ]code|low[- ]code)\b", "零代码/低代码开发"),
     (r"\b(build|create|generate)\s+(websites?|landing pages?|web apps?)\b", "快速生成网站与 Web 应用"),
-    (r"\b(text[- ]to[- ]video|generate videos?|video generator)\b", "文生视频与动态短片创作"),
+    (r"\b(text[- ]to[- ]video|image[- ]to[- ]video|generate videos?|video generator|ai\s+videos?)\b", "文生视频与动态短片创作"),
     (r"\b(video editing|edit videos?|short clips?|reels|shorts|tiktok)\b", "短视频智能剪辑与高光切片"),
-    (r"\b(text[- ]to[- ]image|image generator|generate images?|ai art)\b", "高精度文生图与视觉创意生成"),
+    (r"\b(text[- ]to[- ]image|image generator|generate images?|ai\s+image\s+editor|photo\s+editor|edit\s+photos?|ai\s+art)\b", "高精度文生图与智能修图创作"),
     (r"\b(background remov\w+|remove background)\b", "一键智能抠图与背景替换"),
     (r"\b(upscal\w+|enhance\s+(?:photo|image|video))\b", "画质无损超分放大与清晰度修复"),
     (r"\b(headshots?|portraits?|avatars?)\b", "AI 职业形象照与个性化数字人头像生成"),
@@ -701,7 +705,7 @@ EN_CONCEPT_RULES = [
     (r"\b(flashcards?|quizzes|tutor\w*|study|learning|courses?|students?)\b", "个性化学习辅导、知识卡片生成与备考训练"),
     (r"\b(mind\s*maps?|brainstorm\w*|whiteboard|notes?|note[- ]taking|knowledge\s+base)\b", "思维导图构建、笔记整理与第二大脑知识库"),
     (r"\b(detect\w*\s+ai|plagiarism|humaniz\w*)\b", "AIGC 文本检测、原创性校验与表达自然化"),
-    (r"\b(prompts?|prompt\s+engineering)\b", "提示词（Prompt）工程调优与灵感库"),
+    (r"\b(prompt\s+(?:engineering|library|templates?|guides?|optimizer|marketplace)|ai\s+prompts?)\b", "提示词（Prompt）工程调优与灵感库"),
     (r"\b(interior\s+design|architecture|floor\s+plans?|real\s+estate|staging)\b", "室内家装效果图渲染与建筑空间设计"),
     (r"\b(fashion|virtual\s+try[- ]on|outfits?|clothing)\b", "AI 虚拟试衣与服装时尚设计"),
     (r"\b(health|fitness|mental\s+health|nutrition|medical|therapy)\b", "健康营养管理与身心状态辅助分析"),

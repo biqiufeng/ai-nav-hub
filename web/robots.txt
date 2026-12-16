@@ -26,6 +26,18 @@ Allow: /
 User-agent: DuckAssistBot
 Allow: /
 
+User-agent: Bingbot
+Allow: /
+
+User-agent: Amazonbot
+Allow: /
+
+User-agent: MistralAI-User
+Allow: /
+
+User-agent: DeepSeekBot
+Allow: /
+
 User-agent: Bytespider
 Allow: /
 
