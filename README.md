@@ -4,7 +4,7 @@
 
 > **Live Site**：https://dlzbkj-ai.pages.dev/（零广告 · 免登录 · 7,700+ 款已清洗国内外 AI 工具）
 > **Free Remote MCP Server (Streamable HTTP, No Auth)**：`https://dlzbkj-ai.pages.dev/api/mcp`
-> **核心入口**：[9 大纯 AI 分类](https://dlzbkj-ai.pages.dev/category/) · [12 大场景工作流](https://dlzbkj-ai.pages.dev/scene/) · [80 组同赛道 VS 对比](https://dlzbkj-ai.pages.dev/vs/) · [每日 AI 早报](https://dlzbkj-ai.pages.dev/daily/) · [OpenAPI 3.1](https://dlzbkj-ai.pages.dev/openapi.json) · [llms.txt](https://dlzbkj-ai.pages.dev/llms.txt) · [RSS](https://dlzbkj-ai.pages.dev/feed.xml)
+> **核心入口**：[9 大纯 AI 分类](https://dlzbkj-ai.pages.dev/category/) · [12 大场景工作流](https://dlzbkj-ai.pages.dev/scene/) · [90 组同赛道 VS 对比](https://dlzbkj-ai.pages.dev/vs/) · [每日 AI 早报](https://dlzbkj-ai.pages.dev/daily/) · [OpenAPI 3.1](https://dlzbkj-ai.pages.dev/openapi.json) · [llms.txt](https://dlzbkj-ai.pages.dev/llms.txt) · [RSS](https://dlzbkj-ai.pages.dev/feed.xml)
 
 A curated directory of **7,700+ global and China-accessible AI tools** powered by Cloudflare Pages & Edge Functions, featuring a **free, zero-auth stateless remote Model Context Protocol (MCP) server** (`Streamable HTTP 2025-06-18 / 2025-03-26 / 2024-11-05`), OpenAPI 3.1 specification, `llms.txt`, and daily AI news briefs.
 
@@ -25,11 +25,11 @@ Compatible with **Claude Desktop, Cursor, Windsurf, Cherry Studio, Antigravity, 
 
 ### Exposed MCP Tools
 
-| Tool | Description |
-| :--- | :--- |
-| `search_ai_tools` | Search 7,700+ cleaned global & China-direct AI tools by keyword, 9 AI categories, region (`domestic` / `overseas`), and pricing (`free` / `open-source` / `freemium` / `paid`). |
-| `get_tool_alternatives` | Look up official URL, China reachability, pricing, and curated domestic/open-source alternatives for popular tools (e.g., ChatGPT, Cursor, Midjourney, Perplexity, Sora). |
-| `get_latest_ai_news` | Fetch curated daily AI news aggregated from OpenAI, Hugging Face Daily Papers, Hacker News, and Chinese AI outlets. |
+| Tool | Parameters (Live Verified) | Description |
+| :--- | :--- | :--- |
+| `search_ai_tools` | `query`, `category`, `region` (`all` \| `domestic` \| `overseas`), `pricing` (`all` \| `free` \| `完全免费` \| `开源免费` \| `免费额度` \| `付费订阅`), `limit` (`1–30`) | Search 7,600+ cleaned global & China-direct AI tools with synonym expansion, 9 AI categories, region & pricing filters. |
+| `get_tool_alternatives` | `tool` *(required: name / domain / slug)*, `prefer_domestic` *(default `true`)*, `limit` (`1–20`) | Look up official URL, China reachability, pricing, and curated domestic/open-source alternatives for popular tools (e.g., ChatGPT, Cursor, Midjourney, Perplexity, Sora). |
+| `get_latest_ai_news` | `keyword` *(optional)*, `limit` (`1–25`) | Fetch curated daily AI news aggregated from OpenAI, Hugging Face Daily Papers, Hacker News, and Chinese AI outlets. |
 
 ## 核心特性
 
