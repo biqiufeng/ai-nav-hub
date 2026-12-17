@@ -152,10 +152,10 @@ export const AFFILIATE_MAP = Object.freeze({
   },
   "immersivetranslate": {
     targetUrl: "https://immersivetranslate.com",
-    affiliateUrl: "",
+    affiliateUrl: "https://immersivetranslate.com/zh-Hans/?via=9d5e89",
     partnerName: "沉浸式翻译",
     region: "domestic",
-    program: "20%-30% affiliate",
+    program: "20% 全额返佣（365天归因 / 支付宝结算）",
     disclosure: DEFAULT_DISCLOSURE,
     enabled: true,
   },
