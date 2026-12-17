@@ -6,6 +6,7 @@ for AI Nav Hub (strictly following modern-web-guidance: html, card, content-firs
 import html
 import json
 import os
+import re
 import urllib.parse
 
 
@@ -254,6 +255,87 @@ def render_footer_html(cfg, rel_root="./"):
       </div>
     </div>
   </footer>"""
+
+
+def _norm_host(raw_url_or_domain):
+    val = str(raw_url_or_domain or "").strip().lower()
+    if not val:
+        return ""
+    if "://" in val:
+        val = urllib.parse.urlsplit(val).netloc.lower()
+    val = val.split("/", 1)[0].split(":", 1)[0]
+    if val.startswith("www."):
+        val = val[4:]
+    return val
+
+
+def load_active_affiliates(repo_root):
+    """Parse edge-lib/affiliate-map.js and return active affiliate lookup tables.
+
+    Only entries with `enabled: true` AND a valid `https://` `affiliateUrl` are activated.
+    Returns {"by_slug": {slug: entry}, "by_host": {host: entry}, "total_slots": int}.
+    """
+    map_path = os.path.join(repo_root, "edge-lib", "affiliate-map.js")
+    by_slug = {}
+    by_host = {}
+    total_slots = 0
+    if not os.path.isfile(map_path):
+        return {"by_slug": by_slug, "by_host": by_host, "total_slots": total_slots}
+
+    raw = open(map_path, "r", encoding="utf-8").read()
+    entry_re = re.compile(r'"([a-z0-9][a-z0-9-]{0,62})"\s*:\s*\{([^}]*)\}', re.S)
+    for m in entry_re.finditer(raw):
+        slug, body = m.group(1), m.group(2)
+        total_slots += 1
+        en_m = re.search(r'\benabled\s*:\s*(true|false)', body)
+        if not en_m or en_m.group(1) != "true":
+            continue
+        aff_m = re.search(r'\baffiliateUrl\s*:\s*"([^"]*)"', body)
+        aff_url = (aff_m.group(1) if aff_m else "").strip()
+        if not aff_url.startswith("https://"):
+            continue
+        tgt_m = re.search(r'\btargetUrl\s*:\s*"([^"]*)"', body)
+        tgt_url = (tgt_m.group(1) if tgt_m else "").strip()
+        disc_m = re.search(r'\bdisclosure\s*:\s*"([^"]*)"', body)
+        disclosure = (disc_m.group(1) if disc_m else "官方合作通道 · 直达官网不加价").strip()
+        entry = {"slug": slug, "targetUrl": tgt_url, "affiliateUrl": aff_url, "disclosure": disclosure}
+        by_slug[slug] = entry
+        host = _norm_host(tgt_url)
+        if host and host not in by_host:
+            by_host[host] = entry
+    return {"by_slug": by_slug, "by_host": by_host, "total_slots": total_slots}
+
+
+def resolve_outbound_link(item, slug_by_id=None, active_affiliates=None, rel_root="", source_path=""):
+    """Resolve outbound CTA href/rel/title for static HTML pages.
+
+    - Inactive or non-partner tools: pure canonical official URL (`rel="noopener noreferrer"`).
+    - Active affiliate tools (enabled=true & non-empty https affiliateUrl):
+      routes via `{rel_root}go/{aff_slug}` with `rel="sponsored noopener noreferrer"` and disclosure title.
+    """
+    url = (item.get("url") or "#").strip()
+    if not active_affiliates:
+        return url, "noopener noreferrer", "", False
+
+    by_slug = active_affiliates.get("by_slug") or {}
+    by_host = active_affiliates.get("by_host") or {}
+    if not by_slug and not by_host:
+        return url, "noopener noreferrer", "", False
+
+    tid = item.get("id") or ""
+    tslug = ((slug_by_id or {}).get(tid) or item.get("slug") or "").strip().lower()
+    entry = by_slug.get(tslug)
+    if not entry:
+        host = _norm_host(item.get("domain") or url)
+        entry = by_host.get(host)
+    if not entry:
+        return url, "noopener noreferrer", "", False
+
+    go_href = f"{rel_root}go/{entry['slug']}"
+    if source_path and source_path.startswith("/"):
+        go_href += f"?src={urllib.parse.quote(source_path[:80], safe='/')}"
+    title_attr = f' title="{esc(entry["disclosure"])}"' if entry.get("disclosure") else ""
+    return go_href, "sponsored noopener noreferrer", title_attr, True
 
 
 def build_featured_solutions_section(cfg, rel_root="./", scene_slug=""):

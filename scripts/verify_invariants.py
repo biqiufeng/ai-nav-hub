@@ -506,6 +506,22 @@ def main():
     check("E03 Conversion CTAs live on /scene/academic-paper-ai/ and /partner/",
           'id="research-kit"' in acad_html and "科研论文与出版级数据图表" in acad_html and "企业 AI 知识库与业务工作流定制" in partner_html)
 
+    # E02-Engine + E03b Guardrails: /go/:slug affiliate auto-router + /vs/ contextual CTAs
+    from site_pages import load_active_affiliates, resolve_outbound_link
+    aff_loaded = load_active_affiliates(REPO_ROOT)
+    mock_active = {
+        "by_slug": {"n8n": {"slug": "n8n", "targetUrl": "https://n8n.io", "affiliateUrl": "https://partner.example/n8n", "disclosure": "官方合作通道 · 直达官网不加价"}},
+        "by_host": {"n8n.io": {"slug": "n8n", "targetUrl": "https://n8n.io", "affiliateUrl": "https://partner.example/n8n", "disclosure": "官方合作通道 · 直达官网不加价"}},
+    }
+    h_on, r_on, t_on, s_on = resolve_outbound_link({"id": "t1", "url": "https://n8n.io", "domain": "n8n.io"}, {"t1": "n8n"}, mock_active, "../../", "/vs/dify-vs-coze/")
+    h_off, r_off, _, s_off = resolve_outbound_link({"id": "t2", "url": "https://deepseek.com", "domain": "deepseek.com"}, {"t2": "deepseek"}, mock_active, "../../", "/")
+    check("E02-Engine Affiliate /go/:slug auto-router (active=sponsored /go/, inactive=canonical)",
+          aff_loaded["total_slots"] >= 30 and s_on and h_on == "../../go/n8n?src=/vs/dify-vs-coze/" and r_on == "sponsored noopener noreferrer" and "官方合作通道" in t_on and not s_off and h_off == "https://deepseek.com" and r_off == "noopener noreferrer")
+    vs_b2b_path = os.path.join(vs_root, "dify-vs-coze", "index.html")
+    vs_b2b_html = open(vs_b2b_path, encoding="utf-8").read() if os.path.isfile(vs_b2b_path) else ""
+    check("E03b High-intent /vs/dify-vs-coze/ renders #enterprise-deploy CTA",
+          'id="enterprise-deploy"' in vs_b2b_html and "企业 AI 知识库" in vs_b2b_html)
+
     # Check single H1 & unified CSS versions on generated pages + handwritten HTML if enabled
     h1_pages = [
         os.path.join(web_dir, "category", "index.html"),

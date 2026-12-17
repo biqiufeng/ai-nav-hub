@@ -39,15 +39,19 @@ from site_pages import (
     build_featured_solutions_section,
     build_featured_sponsored_section,
     build_trust_and_partner_pages,
+    load_active_affiliates,
     load_site_config,
     render_footer_html,
     render_verification_meta_tags,
+    resolve_outbound_link,
     sync_edge_site_config,
     write_if_changed,
 )
 
 CST = datetime.timezone(datetime.timedelta(hours=8))
-SITE_CFG = load_site_config(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SITE_CFG = load_site_config(_REPO_ROOT)
+ACTIVE_AFFILIATES = load_active_affiliates(_REPO_ROOT)
 
 
 def cat_tool_label(display):
@@ -615,9 +619,12 @@ def render_static_card(item, cat_display, rel_root="", slug_by_id=None, track_so
     reg = region_label(item)
     p_chip = pricing_chip_html(item.get("pricing"))
     tslug = (slug_by_id or {}).get(tid)
+    out_href, out_rel, out_title, _ = resolve_outbound_link(
+        item, slug_by_id=slug_by_id, active_affiliates=ACTIVE_AFFILIATES, rel_root=rel_root
+    )
     track_attrs = f' data-track-tool="{esc(tid)}" data-track-source="{esc(track_source)}"' if tid else ""
-    title_href = f"{rel_root}tool/{tslug}/" if tslug else url
-    title_target = "" if tslug else f' target="_blank" rel="noopener noreferrer"{track_attrs}'
+    title_href = f"{rel_root}tool/{tslug}/" if tslug else out_href
+    title_target = "" if tslug else f' target="_blank" rel="{out_rel}"{out_title}{track_attrs}'
     detail_hint = (
         f'<a class="compare-table__link" style="font-size:12px;" href="{rel_root}tool/{tslug}/">详情与平替 →</a>'
         if tslug
@@ -634,7 +641,7 @@ def render_static_card(item, cat_display, rel_root="", slug_by_id=None, track_so
               </div>
             </div>
             <div class="tool-card__quick">
-              <a class="icon-btn" href="{esc(url)}" target="_blank" rel="noopener noreferrer"{track_attrs} aria-label="直接访问 {esc(name)} 官网">
+              <a class="icon-btn" href="{esc(out_href)}" target="_blank" rel="{out_rel}"{out_title}{track_attrs} aria-label="直接访问 {esc(name)} 官网">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
               </a>
             </div>
@@ -978,6 +985,9 @@ def build_flagship_tool_pages(
       <a class="btn-secondary" href="../../partner/?{esc(claim_qs)}#partnerContact">官方认领 / 精选推广 →</a>
     </aside>"""
 
+        hero_out_href, hero_out_rel, hero_out_title, _ = resolve_outbound_link(
+            it, slug_by_id=slug_by_id, active_affiliates=ACTIVE_AFFILIATES, rel_root="../../", source_path=f"/tool/{tslug}/"
+        )
         main_html = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
       <ol>
         <li><a href="../../">首页</a></li>
@@ -996,7 +1006,7 @@ def build_flagship_tool_pages(
       </div>
       <p class="seo-hero__desc">{esc(desc)}</p>
       <div class="seo-hero__stats">
-        <a class="btn-primary" href="{esc(url)}" target="_blank" rel="noopener noreferrer" data-track-tool="{esc(tid)}" data-track-source="tool-hero">
+        <a class="btn-primary" href="{esc(hero_out_href)}" target="_blank" rel="{hero_out_rel}"{hero_out_title} data-track-tool="{esc(tid)}" data-track-source="tool-hero">
           直达 {esc(name)} 官方网站 ({esc(domain)})
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
         </a>
@@ -1239,12 +1249,15 @@ def build_category_pages(web_dir, base_url, sorted_by_cat, today_str, slug_by_id
                 if tslug
                 else esc(it["name"])
             )
+            cat_out_href, cat_out_rel, cat_out_title, _ = resolve_outbound_link(
+                it, slug_by_id=slug_by_id, active_affiliates=ACTIVE_AFFILIATES, rel_root="../../", source_path=f"/category/{slug}/"
+            )
             rows_html.append(f"""          <tr>
             <th scope="row">{name_cell}</th>
             <td>{esc(region_label(it))}</td>
             <td>{src_cnt} 大导航站共识收录</td>
             <td class="compare-table__desc">{esc(desc_short)}</td>
-            <td><a class="compare-table__link" href="{esc(it['url'])}" target="_blank" rel="noopener noreferrer" data-track-tool="{esc(it['id'])}" data-track-source="category-table">{esc(it.get('domain') or '访问官网')} ↗</a></td>
+            <td><a class="compare-table__link" href="{esc(cat_out_href)}" target="_blank" rel="{cat_out_rel}"{cat_out_title} data-track-tool="{esc(it['id'])}" data-track-source="category-table">{esc(it.get('domain') or '访问官网')} ↗</a></td>
           </tr>""")
 
         cards_html = "\n".join(
@@ -1267,7 +1280,7 @@ def build_category_pages(web_dir, base_url, sorted_by_cat, today_str, slug_by_id
                 f"根据国内外 9 大公开 AI 目录交叉共识评分，当前「{disp}」赛道综合推荐度最高的前 5 款工具依次为：{top5_all}。本站共收录该分类工具 {total_cnt} 款，其中被多个权威榜单共同推荐的高热度工具有 {len(hot_items)} 款。",
             ),
             (
-                f"国内可免代理直连的「{disp}」AI 工具推荐哪几个？",
+                f"国内可直连的「{disp}」AI 工具推荐哪几个？",
                 f"针对国内网络环境，可直接访问且体验成熟的代表性「{disp}」工具包括：{top5_dom}（共收录 {len(dom_items)} 款国内主流工具）；若需对比海外前沿方案，也可参考 {top5_ovs} 等 {len(ovs_items)} 款海外工具。",
             ),
             (
@@ -2476,6 +2489,9 @@ def main():
     edge_cnt, edge_bytes = build_edge_pack(web_dir, catalog)
     ensure_trending_seed(web_dir)
     entities = write_tool_slugs_index(web_dir, flagship_items, flagship_slug_by_id)
+    outbound_resolver = lambda it, rel_root="../../", source_path="": resolve_outbound_link(
+        it, slug_by_id=all_slug_by_id, active_affiliates=ACTIVE_AFFILIATES, rel_root=rel_root, source_path=source_path
+    )
     vs_urls, vs_links_by_cat, vs_links_by_tool_id = build_vs_pages(
         web_dir,
         base_url,
@@ -2489,6 +2505,10 @@ def main():
         page_shell_html,
         render_static_card,
         brand_name=brand,
+        outbound_resolver=outbound_resolver,
+        solution_html_fn=lambda rel_root="../../", scene_slug="": build_featured_solutions_section(
+            SITE_CFG, rel_root=rel_root, scene_slug=scene_slug
+        ),
     )
     tier1_tool_urls, _, _, written_tools = build_flagship_tool_pages(
         web_dir,
@@ -2525,6 +2545,7 @@ def main():
         solution_html_fn=lambda rel_root="../../", scene_slug="": build_featured_solutions_section(
             SITE_CFG, rel_root=rel_root, scene_slug=scene_slug
         ),
+        outbound_resolver=outbound_resolver,
     )
     cat_urls = build_category_pages(
         web_dir,

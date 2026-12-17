@@ -421,6 +421,7 @@ def build_scene_pages(
     brand_name="AI 导航聚合站",
     sponsored_html_fn=None,
     solution_html_fn=None,
+    outbound_resolver=None,
 ):
     scene_root = os.path.join(web_dir, "scene")
     os.makedirs(scene_root, exist_ok=True)
@@ -478,12 +479,17 @@ def build_scene_pages(
             if len(it.get("description") or "") > 90:
                 desc_short += "…"
             reg_price = f"{region_label_fn(it)} · {it.get('pricing') or '免费额度'}"
+            sc_href, sc_rel, sc_title, _ = (
+                outbound_resolver(it, rel_root="../../", source_path=f"/scene/{slug}/")
+                if outbound_resolver
+                else (it["url"], "noopener noreferrer", "", False)
+            )
             rows_html.append(f"""          <tr>
             <th scope="row">{name_cell}</th>
             <td>{esc(reg_price)}</td>
             <td>{len(it.get('sources') or [])} 大目录推荐</td>
             <td class="compare-table__desc">{esc(desc_short)}</td>
-            <td><a class="compare-table__link" href="{esc(it['url'])}" target="_blank" rel="noopener noreferrer" data-track-tool="{esc(it['id'])}" data-track-source="scene-table">{esc(it.get('domain') or '访问官网')} ↗</a></td>
+            <td><a class="compare-table__link" href="{esc(sc_href)}" target="_blank" rel="{sc_rel}"{sc_title} data-track-tool="{esc(it['id'])}" data-track-source="scene-table">{esc(it.get('domain') or '访问官网')} ↗</a></td>
           </tr>""")
 
         cards_html = "\n".join(
@@ -829,6 +835,8 @@ def build_vs_pages(
     page_shell_html_fn,
     render_static_card_fn,
     brand_name="AI 导航聚合站",
+    outbound_resolver=None,
+    solution_html_fn=None,
 ):
     vs_root = os.path.join(web_dir, "vs")
     os.makedirs(vs_root, exist_ok=True)
@@ -1017,6 +1025,24 @@ def build_vs_pages(
             for p in peers
         )
 
+        a_href, a_rel, a_title, _ = (
+            outbound_resolver(a, rel_root="../../", source_path=f"/vs/{pair_slug}/")
+            if outbound_resolver
+            else (a["url"], "noopener noreferrer", "", False)
+        )
+        b_href, b_rel, b_title, _ = (
+            outbound_resolver(b, rel_root="../../", source_path=f"/vs/{pair_slug}/")
+            if outbound_resolver
+            else (b["url"], "noopener noreferrer", "", False)
+        )
+        vs_solution_sec = ""
+        if solution_html_fn:
+            if cfg["cat"] in ("Agent与自动化", "编程开发"):
+                vs_solution_sec = solution_html_fn(rel_root="../../", scene_slug="ai-agent-mcp")
+            elif cfg["cat"] == "学习知识库" or _SC_ACADEMIC_RE.search(f"{na} {nb}"):
+                vs_solution_sec = solution_html_fn(rel_root="../../", scene_slug="academic-paper-ai")
+        vs_solution_block = f"\n{vs_solution_sec}\n" if vs_solution_sec else ""
+
         main_html = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
       <ol>
         <li><a href="../../">首页</a></li>
@@ -1031,8 +1057,8 @@ def build_vs_pages(
       <h1 class="seo-hero__title">{esc(na)} vs {esc(nb)}：功能定位、免费额度与国内直连深度对比</h1>
       <p class="seo-hero__desc"><strong>30 秒选型结论：</strong>{esc(verdict)}</p>
       <div class="seo-hero__stats">
-        <a class="btn-primary" href="{esc(a['url'])}" target="_blank" rel="noopener noreferrer" data-track-tool="{esc(a['id'])}" data-track-source="vs-hero">访问 {esc(na)} 官网 ↗</a>
-        <a class="btn-primary" href="{esc(b['url'])}" target="_blank" rel="noopener noreferrer" data-track-tool="{esc(b['id'])}" data-track-source="vs-hero">访问 {esc(nb)} 官网 ↗</a>
+        <a class="btn-primary" href="{esc(a_href)}" target="_blank" rel="{a_rel}"{a_title} data-track-tool="{esc(a['id'])}" data-track-source="vs-hero">访问 {esc(na)} 官网 ↗</a>
+        <a class="btn-primary" href="{esc(b_href)}" target="_blank" rel="{b_rel}"{b_title} data-track-tool="{esc(b['id'])}" data-track-source="vs-hero">访问 {esc(nb)} 官网 ↗</a>
         <a class="btn-secondary" href="../../tool/{sa}/" style="padding:7px 14px;font-size:13px;">{esc(na)} 更多平替</a>
         <a class="btn-secondary" href="../../tool/{sb}/" style="padding:7px 14px;font-size:13px;">{esc(nb)} 更多平替</a>
       </div>
@@ -1055,8 +1081,8 @@ def build_vs_pages(
           <tbody>
             <tr>
               <th scope="row">官方主域名</th>
-              <td><a class="compare-table__link" href="{esc(a['url'])}" target="_blank" rel="noopener noreferrer" data-track-tool="{esc(a['id'])}" data-track-source="vs-table">{esc(a['domain'])} ↗</a></td>
-              <td><a class="compare-table__link" href="{esc(b['url'])}" target="_blank" rel="noopener noreferrer" data-track-tool="{esc(b['id'])}" data-track-source="vs-table">{esc(b['domain'])} ↗</a></td>
+              <td><a class="compare-table__link" href="{esc(a_href)}" target="_blank" rel="{a_rel}"{a_title} data-track-tool="{esc(a['id'])}" data-track-source="vs-table">{esc(a['domain'])} ↗</a></td>
+              <td><a class="compare-table__link" href="{esc(b_href)}" target="_blank" rel="{b_rel}"{b_title} data-track-tool="{esc(b['id'])}" data-track-source="vs-table">{esc(b['domain'])} ↗</a></td>
             </tr>
             <tr>
               <th scope="row">所属核心赛道</th>
@@ -1086,7 +1112,7 @@ def build_vs_pages(
           </tbody>
         </table>
       </div>
-    </section>
+    </section>{vs_solution_block}
 
     <section class="seo-section" aria-labelledby="vs-peers-heading">
       <div class="seo-section__head">
