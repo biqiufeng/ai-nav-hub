@@ -820,7 +820,7 @@ CURATED_VS_ANCHOR_DOMAINS = [
     ("manus.im", "fellou.ai"),
     ("coursera.org", "deeplearning.ai"),
     # E02b high-commercial-intent buying-decision pairs (live CPS & top recurring affiliates)
-    ("cloud.siliconflow.cn", "aliyun.com/minisite/goods"),
+    ("cloud.siliconflow.cn", "aliyun.com"),
     ("cloud.siliconflow.cn", "cloud.tencent.com"),
     ("workbuddy.ai", "coze.cn"),
     ("n8n.io", "dify.ai"),
