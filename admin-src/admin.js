@@ -3,7 +3,7 @@ import {
   initTopBarScrollHide,
   createToast,
   setRefreshBusy,
-} from "../nav.js?v=10";
+} from "../nav.js?v=11";
 
 const SOURCE_URLS = {
   "ai-bot": "https://ai-bot.cn/",

@@ -6,7 +6,7 @@ import {
   initSubmitToolDialog,
   queueToolClickBeacon,
   safeHttpUrl,
-} from "./nav.js?v=10";
+} from "./nav.js?v=11";
 
 const topBar = document.getElementById("topBar");
 const themeToggle = document.getElementById("themeToggle");
@@ -53,6 +53,31 @@ function initPartnerInquiryForm() {
   const msgInput = form.querySelector('[name="message"]');
   const hpInput = form.querySelector('[name="website_hp"]');
   const submitBtn = form.querySelector('button[type="submit"]');
+
+  // Auto-prefill partner form from query params (e.g. from post-submit upsell or /tool/<slug>/ official claim CTA)
+  try {
+    const params = new URLSearchParams(location.search);
+    const qTool = (params.get("tool") || "").trim().slice(0, 80);
+    const qUrl = safeHttpUrl((params.get("url") || "").trim().slice(0, 300));
+    const qType = (params.get("type") || "").trim();
+    if (qTool && nameInput && !nameInput.value) nameInput.value = qTool;
+    if (qUrl && urlInput && !urlInput.value) urlInput.value = qUrl;
+    if (qType && typeSelect && [...typeSelect.options].some((o) => o.value === qType)) {
+      typeSelect.value = qType;
+    }
+    if (qTool && msgInput && !msgInput.value) {
+      msgInput.value = `咨询「${qTool}」的精选赞助位 / 官方认领置顶合作方案，期望了解档期与效果。`;
+    }
+  } catch {}
+
+  document.addEventListener("click", (event) => {
+    const planTrigger = event.target instanceof Element ? event.target.closest("[data-partner-plan]") : null;
+    if (!planTrigger) return;
+    const planVal = (planTrigger.getAttribute("data-partner-plan") || "").trim();
+    if (planVal && typeSelect && [...typeSelect.options].some((o) => o.value === planVal)) {
+      typeSelect.value = planVal;
+    }
+  });
 
   let statusEl = form.querySelector("#partnerFormStatus, #partnerFormError, [data-partner-status]");
   if (!statusEl) {

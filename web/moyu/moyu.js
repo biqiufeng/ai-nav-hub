@@ -7,7 +7,7 @@ import {
   setRefreshBusy,
   safeHttpUrl,
   initSubmitToolDialog,
-} from "../nav.js?v=10";
+} from "../nav.js?v=11";
 
 const GROUP_MAP = {
   tech: new Set(["36kr", "sspai", "ithome", "juejin", "csdn"]),

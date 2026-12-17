@@ -826,58 +826,61 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
       <div class="plan-grid">
         <article class="plan-card">
           <header class="plan-card__head">
-            <span class="tag-chip tag-chip--free">方案一 · 免费优先 / 极速审核</span>
-            <h3 class="plan-card__title">官方收录校准与徽章互换</h3>
+            <span class="tag-chip tag-chip--free">方案一 · 免费收录 / 徽章互换</span>
+            <h3 class="plan-card__title">官方收录校准与徽章置顶</h3>
+            <div class="plan-price">¥0 <small>/ 永久免费</small></div>
           </header>
           <div>
-            <p class="plan-card__desc">面向独立开发者与初创 AI 产品：永久免费开放提交。若在贵站页脚或 GitHub README 挂入本站 SVG 徽章，系统自动检测并进入优先审核与展示通道。</p>
+            <p class="plan-card__desc">面向独立开发者与初创 AI 产品：永久免费开放提交。若在贵站页脚或 GitHub README 挂入本站 SVG 徽章，系统自动检测并加权 <strong>+80 分</strong>进入优先展示队列。</p>
             <ul class="plan-card__list">
-              <li>生成独立工具详情与国内平替对比页</li>
+              <li>生成独立 Tier-1 工具详情与国内平替对比页</li>
               <li>同步进入全站搜索、OpenAPI 与远程 MCP 索引</li>
-              <li>可选当日加急人工核验与简介精修</li>
+              <li>挂徽章免排队自动加权置顶</li>
             </ul>
           </div>
           <footer class="plan-card__foot">
-            <span class="stat-pill">费用 <strong>免费互换 / 加急按需</strong></span>
-            <button class="btn-secondary" type="button" command="show-modal" commandfor="submitToolDialog">立即提交收录</button>
+            <span class="stat-pill">适合 <strong>独立开发者 / 开源项目</strong></span>
+            <button class="btn-secondary" type="button" command="show-modal" commandfor="submitToolDialog">立即免费提交</button>
+          </footer>
+        </article>
+
+        <article class="plan-card plan-card--featured">
+          <header class="plan-card__head">
+            <span class="tag-chip tag-chip--freemium">方案二 · 限时早鸟主推</span>
+            <h3 class="plan-card__title">首页 / 垂直分类精选赞助位</h3>
+            <div class="plan-price">¥99 <small>/ 周 · 早鸟月付 ¥299/月</small></div>
+          </header>
+          <div>
+            <p class="plan-card__desc">在首页首屏或对应垂直赛道（AI 编程、图像设计、AI 搜索、PPT 办公、AI 视频）前排以原生卡片样式展示，精准触达主动选型用户。</p>
+            <ul class="plan-card__list">
+              <li>显式标注「精选赞助」并规范 <code>rel="sponsored"</code>，无弹窗</li>
+              <li>支持 7 天早鸟试投，上线后可查真实去重点击数据</li>
+              <li>每个垂直分类限 2 席，保证曝光密度与转化率</li>
+            </ul>
+          </div>
+          <footer class="plan-card__foot">
+            <span class="stat-pill">名额 <strong>每分类限 2 席 · 先到先得</strong></span>
+            <a class="btn-primary btn-compact" href="#partnerContact" data-partner-plan="featured_slot">锁定早鸟赞助位 ↓</a>
           </footer>
         </article>
 
         <article class="plan-card">
           <header class="plan-card__head">
-            <span class="tag-chip tag-chip--freemium">方案二 · 高意图精准曝光</span>
-            <h3 class="plan-card__title">垂直分类 / 场景专题精选赞助位</h3>
+            <span class="tag-chip tag-chip--oss">方案三 · 内容种草与 GEO 引流</span>
+            <h3 class="plan-card__title">深度实测专栏 &amp; VS 对比联名</h3>
+            <div class="plan-price">¥199 <small>/ 篇起（永久留存）</small></div>
           </header>
           <div>
-            <p class="plan-card__desc">在对应垂直赛道（如 AI 编程、PPT 办公、电商设计、AI 视频）或首页「精选合作伙伴」区以与原生卡片一致的克制样式展示，精准触达主动选型用户。</p>
+            <p class="plan-card__desc">围绕真实工作流输出客观评测、国内可用性对比与上手指南，定制高搜索意图两两 <code>/vs/</code> 对比页并同步校准 <code>llms.txt</code> 与 MCP 语料，兼顾搜索引擎与大模型推荐。</p>
             <ul class="plan-card__list">
-              <li>全站显式标注「精选赞助」，无闪烁横幅与弹窗</li>
-              <li>支持按月试投，上线前提供页面效果预览</li>
-              <li>每个分类限额展示，保证信息密度与点击质量</li>
-            </ul>
-          </div>
-          <footer class="plan-card__foot">
-            <span class="stat-pill">周期 <strong>按月 / 按季灵活合作</strong></span>
-            <a class="compare-table__link" href="#partnerContact">联系洽谈<span class="sr-only">精选赞助位</span> ↓</a>
-          </footer>
-        </article>
-
-        <article class="plan-card">
-          <header class="plan-card__head">
-            <span class="tag-chip tag-chip--oss">方案三 · 内容与开发者生态</span>
-            <h3 class="plan-card__title">深度实测专栏 &amp; Agent 生态联名</h3>
-          </header>
-          <div>
-            <p class="plan-card__desc">围绕真实业务工作流输出客观对比实测、国内可用性评测与上手指南，并同步优化结构化 Schema 与 llms.txt 语料覆盖，兼顾自然搜索与 AI 搜索发现。</p>
-            <ul class="plan-card__list">
-              <li>基于真实实测数据撰写，拒绝虚假夸大宣传</li>
-              <li>配套两两 VS 对比页与场景工作流推荐位</li>
+              <li>基于真实实测撰写，保留永久可索引静态页与 IndexNow 推送</li>
+              <li>配套两两 VS 对比页与对应场景工作流推荐位</li>
               <li>支持 MCP Server / OpenAPI 开发者工具联合推广</li>
             </ul>
           </div>
           <footer class="plan-card__foot">
-            <span class="stat-pill">形式 <strong>实测评测 / 生态联名</strong></span>
-            <a class="compare-table__link" href="#partnerContact">联系洽谈<span class="sr-only">深度评测与生态联名</span> ↓</a>
+            <span class="stat-pill">交付 <strong>实测评测 + VS 对比页</strong></span>
+            <a class="compare-table__link" href="#partnerContact" data-partner-plan="review_mcp">预约深度评测 ↓</a>
           </footer>
         </article>
 
@@ -885,6 +888,7 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
           <header class="plan-card__head">
             <span class="tag-chip tag-chip--oss">方案四 · 企业级私有化落地</span>
             <h3 class="plan-card__title">企业 AI 知识库与业务工作流定制</h3>
+            <div class="plan-price">按里程碑 <small>/ 单点试点可验收</small></div>
           </header>
           <div>
             <p class="plan-card__desc">依托 15 年大型企业复杂系统架构与数字化落地经验，为中小及传统行业企业提供可验收的私有化 AI 能力建设与老系统智能化集成。</p>
@@ -896,7 +900,7 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
           </div>
           <footer class="plan-card__foot">
             <span class="stat-pill">交付 <strong>单点试点 / 按里程碑验收</strong></span>
-            <a class="compare-table__link" href="#partnerContact">联系洽谈<span class="sr-only">企业 AI 知识库与工作流定制</span> ↓</a>
+            <a class="compare-table__link" href="#partnerContact" data-partner-plan="white_label">联系定制方案 ↓</a>
           </footer>
         </article>
       </div>

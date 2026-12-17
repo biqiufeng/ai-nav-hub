@@ -836,6 +836,64 @@ function wireSubmitToolDialog(dialog, onToast) {
     onToast?.("已打开 GitHub 提交页，感谢推荐！", { force: true });
   };
 
+  const ensureSuccessPanel = () => {
+    const surface = dialog.querySelector(".submit-dialog__surface") || dialog;
+    let panel = surface.querySelector("#submitSuccessPanel");
+    if (panel) return panel;
+    panel = document.createElement("div");
+    panel.id = "submitSuccessPanel";
+    panel.className = "submit-success-panel";
+    panel.hidden = true;
+    panel.innerHTML = `
+      <div class="submit-success__head">
+        <span class="submit-success__badge" aria-hidden="true">✓</span>
+        <div>
+          <h3 class="submit-success__title" id="submitSuccessTitle" tabindex="-1">提交成功，已进入站长收录队列</h3>
+          <p class="submit-success__desc" id="submitSuccessDesc"></p>
+        </div>
+      </div>
+      <div class="submit-success__upsell">
+        <div class="submit-success__upsell-head">
+          <span class="tag-chip tag-chip--freemium">限时早鸟 · 加速获客</span>
+          <strong>想跳过排队，直接置顶展示或做专属深度对比？</strong>
+        </div>
+        <p class="submit-success__upsell-desc">
+          开放首页 / 垂直分类「精选赞助位」（早鸟试投 <strong>¥99/周 · ¥299/月</strong>）与深度评测联名，显式标注 <code>rel="sponsored"</code>，支持 7 天试投看真实点击。
+        </p>
+        <div class="submit-success__upsell-actions">
+          <a class="btn-primary btn-compact" id="submitUpsellPartnerLink" href="/partner/#partnerContact">锁定早鸟精选赞助位 →</a>
+          <button class="btn-secondary btn-compact" id="submitUpsellCopyBadgeBtn" type="button">复制免费徽章代码（+80 权重）</button>
+        </div>
+      </div>
+      <div class="submit-success__footer">
+        <button class="btn-secondary btn-compact" id="submitAnotherBtn" type="button">继续提交其他工具</button>
+        <button class="btn-secondary btn-compact" id="submitDoneCloseBtn" type="button">完成并关闭</button>
+      </div>
+    `;
+    surface.appendChild(panel);
+
+    const anotherBtn = panel.querySelector("#submitAnotherBtn");
+    const doneBtn = panel.querySelector("#submitDoneCloseBtn");
+    const copyBadgeBtn = panel.querySelector("#submitUpsellCopyBadgeBtn");
+    anotherBtn?.addEventListener("click", () => {
+      panel.hidden = true;
+      form.hidden = false;
+      nameInput?.focus();
+    });
+    doneBtn?.addEventListener("click", () => closeAnimatedDialog(dialog));
+    copyBadgeBtn?.addEventListener("click", async () => {
+      const origin = location.origin && location.origin !== "null" ? location.origin : "https://dlzbkj-ai.pages.dev";
+      const code = `<a href="${origin}/" target="_blank" rel="noopener"><img src="${origin}/badge.svg" alt="已收录于 AI 导航聚合站" width="212" height="36"></a>`;
+      try {
+        await navigator.clipboard?.writeText(code);
+      } catch {
+        legacySyncCopy(code);
+      }
+      onToast?.("已复制 SVG 徽章代码，挂入官网后自动加权置顶！", { force: true });
+    });
+    return panel;
+  };
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!checkAllValid()) return;
@@ -864,7 +922,29 @@ function wireSubmitToolDialog(dialog, onToast) {
       }
       form.reset();
       syncSnippet();
-      closeAnimatedDialog(dialog);
+      const panel = ensureSuccessPanel();
+      const titleEl = panel.querySelector("#submitSuccessTitle");
+      const descEl = panel.querySelector("#submitSuccessDesc");
+      const partnerLink = panel.querySelector("#submitUpsellPartnerLink");
+      if (titleEl) {
+        titleEl.textContent = out.has_badge
+          ? `「${name}」已提交并自动置顶审核`
+          : `「${name}」已进入收录审核队列`;
+      }
+      if (descEl) {
+        descEl.textContent = out.message || "审核通过后将自动同步至全站搜索、单品对比页与远程 MCP 索引。";
+      }
+      if (partnerLink instanceof HTMLAnchorElement) {
+        const partnerUrl = new URL("/partner/", location.origin && location.origin !== "null" ? location.origin : "https://dlzbkj-ai.pages.dev");
+        partnerUrl.searchParams.set("tool", name);
+        partnerUrl.searchParams.set("url", url);
+        partnerUrl.searchParams.set("type", "featured_slot");
+        partnerUrl.hash = "partnerContact";
+        partnerLink.href = `${partnerUrl.pathname}${partnerUrl.search}${partnerUrl.hash}`;
+      }
+      form.hidden = true;
+      panel.hidden = false;
+      titleEl?.focus();
       onToast?.(out.message || "提交成功！已进入收录审核队列。", { force: true });
     } catch (err) {
       if (errEl) {
@@ -912,6 +992,9 @@ function wireSubmitToolDialog(dialog, onToast) {
 
   dialog.addEventListener("close", () => {
     dialog.returnValue = "";
+    const panel = dialog.querySelector("#submitSuccessPanel");
+    if (panel) panel.hidden = true;
+    form.hidden = false;
   });
 
   const outside = (e) => {

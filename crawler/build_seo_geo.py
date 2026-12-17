@@ -508,10 +508,10 @@ def page_shell_html(
   <meta name="twitter:image" content="{esc(base_url)}/og-cover.png?v=2">
   <link rel="icon" type="image/png" sizes="64x64" href="{rel_root}favicon.png?v=5">
   <link rel="apple-touch-icon" sizes="180x180" href="{rel_root}apple-touch-icon.png?v=5">
-  <link rel="stylesheet" href="{rel_root}styles.css?v=18">
-  <link rel="stylesheet" href="{rel_root}seo-geo.css?v=11">
+  <link rel="stylesheet" href="{rel_root}styles.css?v=19">
+  <link rel="stylesheet" href="{rel_root}seo-geo.css?v=12">
   <script type="application/ld+json">{ld_json}</script>
-  <script type="module" src="{rel_root}subpage.js?v=5"></script>
+  <script type="module" src="{rel_root}subpage.js?v=6"></script>
 </head>
 <body>
   <header class="top-bar site-header" id="topBar">
@@ -966,6 +966,18 @@ def build_flagship_tool_pages(
             else f"{disp} · 官方直连已核验"
         )
 
+        claim_banner_html = ""
+        if is_tier1:
+            claim_qs = urllib.parse.urlencode({"tool": name, "url": url, "type": "featured_slot"})
+            claim_banner_html = f"""
+    <aside class="claim-banner" aria-label="官方认领与精选推广">
+      <div class="claim-banner__body">
+        <p class="claim-banner__title">你是 {esc(name)} 的开发团队或官方运营？</p>
+        <p class="claim-banner__desc">可免费认领更新产品介绍与直连图标，或申请首页 / 同赛道分类精选赞助位（早鸟 ¥99/周起）。</p>
+      </div>
+      <a class="btn-secondary" href="../../partner/?{esc(claim_qs)}#partnerContact">官方认领 / 精选推广 →</a>
+    </aside>"""
+
         main_html = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
       <ol>
         <li><a href="../../">首页</a></li>
@@ -1027,7 +1039,7 @@ def build_flagship_tool_pages(
       <div class="faq-list">
 {faq_html}
       </div>
-    </section>"""
+    </section>{claim_banner_html}"""
 
         sw_app = {
             "@type": "SoftwareApplication",
@@ -1721,8 +1733,8 @@ def update_homepage_prerender(web_dir, base_url, sorted_by_cat, sorted_dates, to
         raw,
         count=1,
     )
-    raw = re.sub(r'href="./styles\.css(?:\?v=\d+)?"', 'href="./styles.css?v=18"', raw)
-    raw = re.sub(r'href="./seo-geo\.css(?:\?v=\d+)?"', 'href="./seo-geo.css?v=11"', raw)
+    raw = re.sub(r'href="./styles\.css(?:\?v=\d+)?"', 'href="./styles.css?v=19"', raw)
+    raw = re.sub(r'href="./seo-geo\.css(?:\?v=\d+)?"', 'href="./seo-geo.css?v=12"', raw)
 
     # Sync search-engine verification meta tags cleanly from site.config.json
     raw = re.sub(
@@ -1969,8 +1981,8 @@ def update_homepage_prerender(web_dir, base_url, sorted_by_cat, sorted_dates, to
             count=1,
         )
         sraw = re.sub(r'<span class="brand__name">[^<]*</span>', f'<span class="brand__name">{esc(brand)}</span>', sraw, count=1)
-        sraw = re.sub(r'href="\.\./styles\.css(?:\?v=\d+)?"', 'href="../styles.css?v=18"', sraw)
-        sraw = re.sub(r'href="\.\./seo-geo\.css(?:\?v=\d+)?"', 'href="../seo-geo.css?v=11"', sraw)
+        sraw = re.sub(r'href="\.\./styles\.css(?:\?v=\d+)?"', 'href="../styles.css?v=19"', sraw)
+        sraw = re.sub(r'href="\.\./seo-geo\.css(?:\?v=\d+)?"', 'href="../seo-geo.css?v=12"', sraw)
         sraw = re.sub(
             r'<footer class="site-footer">[\s\S]*?</footer>',
             render_footer_html(SITE_CFG, rel_root="../").strip(),

@@ -1741,8 +1741,101 @@ mark.search-mark {
 }
 
 .site-footer__actions [hidden],
-.footer-action-btn[hidden] {
+.footer-action-btn[hidden],
+.submit-dialog__surface [hidden] {
   display: none;
+}
+
+.submit-success-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-block-start: 6px;
+}
+
+.submit-success__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.submit-success__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--success) 16%, transparent);
+  color: var(--success);
+  font-size: 16px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.submit-success__title {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.35;
+}
+
+.submit-success__title:focus {
+  outline: none;
+}
+
+.submit-success__title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.submit-success__desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.submit-success__upsell {
+  padding: 15px 16px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface-subtle));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.submit-success__upsell-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.submit-success__upsell-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.submit-success__upsell-actions,
+.submit-success__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.submit-success__footer {
+  justify-content: flex-end;
+  padding-block-start: 4px;
+  border-block-start: 1px solid var(--border);
 }
 
 .footer-action-btn {
