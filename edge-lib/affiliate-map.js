@@ -217,10 +217,10 @@ export const AFFILIATE_MAP = Object.freeze({
   },
   "originality": {
     targetUrl: "https://originality.ai",
-    affiliateUrl: "",
+    affiliateUrl: "https://originality.ai/?via=qiufeng",
     partnerName: "Originality.AI",
     region: "overseas",
-    program: "25% recurring",
+    program: "Rewardful 25% 循环佣金（12个月）",
     disclosure: DEFAULT_DISCLOSURE,
     enabled: true,
   },
