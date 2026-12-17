@@ -1855,7 +1855,9 @@ def update_homepage_prerender(web_dir, base_url, sorted_by_cat, sorted_dates, to
         for sc in SCENE_CONFIGS
     )
     bottom_sponsored = "" if has_top_slot else sponsored_block
-    home_solutions = build_featured_solutions_section(SITE_CFG, rel_root="./", scene_slug="")
+    home_solutions = build_featured_solutions_section(
+        SITE_CFG, rel_root="./", scene_slug="", active_affiliates=ACTIVE_AFFILIATES
+    )
     home_solutions_block = f"\n{home_solutions}\n" if home_solutions else ""
     hub_block = f"""      <!-- SEO_GEO_HUB_START -->
 {bottom_sponsored}{home_solutions_block}
@@ -2507,7 +2509,7 @@ def main():
         brand_name=brand,
         outbound_resolver=outbound_resolver,
         solution_html_fn=lambda rel_root="../../", scene_slug="": build_featured_solutions_section(
-            SITE_CFG, rel_root=rel_root, scene_slug=scene_slug
+            SITE_CFG, rel_root=rel_root, scene_slug=scene_slug, active_affiliates=ACTIVE_AFFILIATES
         ),
     )
     tier1_tool_urls, _, _, written_tools = build_flagship_tool_pages(
@@ -2543,7 +2545,7 @@ def main():
             SITE_CFG, rel_root=rel_root, track_source=track_source
         ),
         solution_html_fn=lambda rel_root="../../", scene_slug="": build_featured_solutions_section(
-            SITE_CFG, rel_root=rel_root, scene_slug=scene_slug
+            SITE_CFG, rel_root=rel_root, scene_slug=scene_slug, active_affiliates=ACTIVE_AFFILIATES
         ),
         outbound_resolver=outbound_resolver,
     )

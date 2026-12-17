@@ -338,7 +338,7 @@ def resolve_outbound_link(item, slug_by_id=None, active_affiliates=None, rel_roo
     return go_href, "sponsored noopener noreferrer", title_attr, True
 
 
-def build_featured_solutions_section(cfg, rel_root="./", scene_slug=""):
+def build_featured_solutions_section(cfg, rel_root="./", scene_slug="", active_affiliates=None):
     """Renders restrained, context-matched first-party tools & enterprise AI service cards.
 
     Automatically hidden during personal ICP filing mode (commercial.show_partner_nav=false).
@@ -350,6 +350,21 @@ def build_featured_solutions_section(cfg, rel_root="./", scene_slug=""):
     partner_contact = f"{rel_root}partner/#partnerContact"
 
     if scene_slug == "academic-paper-ai":
+        wb_item = {"id": "", "slug": "workbuddy", "url": "https://www.workbuddy.cn/", "domain": "workbuddy.cn"}
+        wb_chart_href, wb_chart_rel, _, wb_chart_aff = resolve_outbound_link(
+            wb_item,
+            active_affiliates=active_affiliates,
+            rel_root=rel_root,
+            source_path="/scene/academic-paper-ai/wb-chart",
+        )
+        wb_team_href, wb_team_rel, _, wb_team_aff = resolve_outbound_link(
+            wb_item,
+            active_affiliates=active_affiliates,
+            rel_root=rel_root,
+            source_path="/scene/academic-paper-ai/wb-team",
+        )
+        wb_chart_hint = "WorkBuddy 搜全名 · 官方合作通道" if wb_chart_aff else "WorkBuddy 内搜全名直达"
+        wb_team_hint = "搜「毕业论文与顶刊攻坚团」· 官方合作通道" if wb_team_aff else "搜「毕业论文与顶刊攻坚团」"
         return f"""      <section class="seo-section" id="research-kit" aria-labelledby="researchKitHeading">
         <div class="seo-section__head">
           <h2 class="seo-section__title" id="researchKitHeading">站长实测自研 · 高校科研论文 AI 实战工具包</h2>
@@ -362,11 +377,11 @@ def build_featured_solutions_section(cfg, rel_root="./", scene_slug=""):
                 <span class="tag-chip tag-chip--freemium">WorkBuddy 已上架</span>
                 <span class="tag-chip">科研数据出图</span>
               </div>
-              <h3 class="plan-card__title"><a class="card-link" href="https://www.workbuddy.cn/" target="_blank" rel="noopener noreferrer" data-track-source="scene-academic-wb-chart">科研论文与出版级数据图表</a></h3>
+              <h3 class="plan-card__title"><a class="card-link" href="{esc(wb_chart_href)}" target="_blank" rel="{wb_chart_rel}" data-track-source="scene-academic-wb-chart">科研论文与出版级数据图表</a></h3>
             </header>
             <p class="plan-card__desc">内置出版级 Python 绘图脚本与期刊 DPI / 色盲安全投稿校验，面向非 CS 硕博生与科研人员，开箱即出 Nature/Science 风格图表。</p>
             <footer class="plan-card__foot">
-              <span class="region-hint">WorkBuddy 内搜全名直达</span>
+              <span class="region-hint">{wb_chart_hint}</span>
               <span class="compare-table__link">打开 WorkBuddy ↗</span>
             </footer>
           </article>
@@ -377,11 +392,11 @@ def build_featured_solutions_section(cfg, rel_root="./", scene_slug=""):
                 <span class="tag-chip tag-chip--freemium">WorkBuddy 专家团</span>
                 <span class="tag-chip">顶刊与盲审</span>
               </div>
-              <h3 class="plan-card__title"><a class="card-link" href="https://www.workbuddy.cn/" target="_blank" rel="noopener noreferrer" data-track-source="scene-academic-wb-team">毕业论文与顶刊攻坚团 · SCI 润色</a></h3>
+              <h3 class="plan-card__title"><a class="card-link" href="{esc(wb_team_href)}" target="_blank" rel="{wb_team_rel}" data-track-source="scene-academic-wb-team">毕业论文与顶刊攻坚团 · SCI 润色</a></h3>
             </header>
             <p class="plan-card__desc">覆盖开题论证、盲审排雷、SCI 英文学术母语润色与审稿返修（Rebuttal），配套《SCI英文学术润色主编》与《论文审稿模拟与返修回复信》。</p>
             <footer class="plan-card__foot">
-              <span class="region-hint">搜「毕业论文与顶刊攻坚团」</span>
+              <span class="region-hint">{wb_team_hint}</span>
               <span class="compare-table__link">打开 WorkBuddy ↗</span>
             </footer>
           </article>
