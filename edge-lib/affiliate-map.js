@@ -33,6 +33,15 @@ export const AFFILIATE_MAP = Object.freeze({
     disclosure: DEFAULT_DISCLOSURE,
     enabled: true,
   },
+  "bailian-console-aliyun": {
+    targetUrl: "https://bailian.console.aliyun.com",
+    affiliateUrl: "https://www.aliyun.com/minisite/goods?userCode=omrv4sm5",
+    partnerName: "阿里云百炼",
+    region: "domestic",
+    program: "阿里云大使 20%-35% 首单返佣",
+    disclosure: DEFAULT_DISCLOSURE,
+    enabled: true,
+  },
   "cloud-tencent": {
     targetUrl: "https://cloud.tencent.com",
     affiliateUrl: "https://cloud.tencent.com/act/cps/redirect?redirect=2446&cps_key=2d22f97c1f945adf061453d43eb8a7fd&from=console",
