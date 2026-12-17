@@ -62,7 +62,7 @@ export const AFFILIATE_MAP = Object.freeze({
   },
   "cloud-siliconflow": {
     targetUrl: "https://cloud.siliconflow.cn",
-    affiliateUrl: "",
+    affiliateUrl: "https://cloud.siliconflow.cn/i/I4oWEd0l",
     partnerName: "硅基流动 SiliconCloud",
     region: "domestic",
     program: "API 邀请返佣 / 算力分销",
