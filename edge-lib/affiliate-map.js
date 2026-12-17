@@ -26,7 +26,7 @@ export const AFFILIATE_MAP = Object.freeze({
   },
   "aliyun": {
     targetUrl: "https://www.aliyun.com",
-    affiliateUrl: "",
+    affiliateUrl: "https://www.aliyun.com/minisite/goods?userCode=omrv4sm5",
     partnerName: "阿里云 / 百炼",
     region: "domestic",
     program: "阿里云大使 20%-35% 首单返佣",
