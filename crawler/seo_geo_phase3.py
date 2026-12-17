@@ -819,6 +819,16 @@ CURATED_VS_ANCHOR_DOMAINS = [
     ("dify.ai", "coze.cn"),
     ("manus.im", "fellou.ai"),
     ("coursera.org", "deeplearning.ai"),
+    # E02b high-commercial-intent buying-decision pairs (live CPS & top recurring affiliates)
+    ("cloud.siliconflow.cn", "aliyun.com/minisite/goods"),
+    ("cloud.siliconflow.cn", "cloud.tencent.com"),
+    ("workbuddy.ai", "coze.cn"),
+    ("n8n.io", "dify.ai"),
+    ("n8n.io", "make.com"),
+    ("n8n.io", "coze.cn"),
+    ("immersivetranslate.com", "deepl.com"),
+    ("originality.ai", "gptzero.me"),
+    ("copyleaks.com", "originality.ai"),
 ]
 
 
@@ -946,7 +956,7 @@ def build_vs_pages(
     vs_links_by_tool_id = {}
     active_vs_slugs = set()
 
-    for a, b, cfg in pairs[:80]:
+    for a, b, cfg in pairs[:90]:
         sa = slug_by_id[a["id"]]
         sb = slug_by_id[b["id"]]
         pair_slug = f"{sa}-vs-{sb}"
@@ -994,6 +1004,21 @@ def build_vs_pages(
                 f"均支持 {ra if ra == rb else f'{ra} / {rb}'}，建议点击下方官网同时实测同一组提示词对比输出质感。"
             )
 
+        a_href, a_rel, a_title, a_is_aff = (
+            outbound_resolver(a, rel_root="../../", source_path=f"/vs/{pair_slug}/")
+            if outbound_resolver
+            else (a["url"], "noopener noreferrer", "", False)
+        )
+        b_href, b_rel, b_title, b_is_aff = (
+            outbound_resolver(b, rel_root="../../", source_path=f"/vs/{pair_slug}/")
+            if outbound_resolver
+            else (b["url"], "noopener noreferrer", "", False)
+        )
+        link_transparency_note = (
+            "两款产品均可通过下方直达入口访问官网核验最新权益（含官方合作通道，直达官网不加价）。"
+            if (a_is_aff or b_is_aff)
+            else "两款产品均可通过本站提供的纯净官网直链直接访问验证最新权益。"
+        )
         faqs = [
             (
                 f"{na} 和 {nb} 哪个更好用？核心区别是什么？",
@@ -1005,7 +1030,7 @@ def build_vs_pages(
             ),
             (
                 f"{na} 与 {nb} 的免费额度和收费模式对比如何？",
-                f"计费门槛方面：{na} 属于「{pa}」，{nb} 属于「{pb}」。两款产品均可通过本站提供的纯净无追踪官网链接直接访问验证最新权益。",
+                f"计费门槛方面：{na} 属于「{pa}」，{nb} 属于「{pb}」。{link_transparency_note}",
             ),
         ]
         faq_html = "\n".join(
@@ -1023,17 +1048,6 @@ def build_vs_pages(
         peer_cards = "\n".join(
             render_static_card_fn(p, disp, rel_root="../../", slug_by_id=slug_by_id, track_source="vs-peer")
             for p in peers
-        )
-
-        a_href, a_rel, a_title, _ = (
-            outbound_resolver(a, rel_root="../../", source_path=f"/vs/{pair_slug}/")
-            if outbound_resolver
-            else (a["url"], "noopener noreferrer", "", False)
-        )
-        b_href, b_rel, b_title, _ = (
-            outbound_resolver(b, rel_root="../../", source_path=f"/vs/{pair_slug}/")
-            if outbound_resolver
-            else (b["url"], "noopener noreferrer", "", False)
         )
         vs_solution_sec = ""
         if solution_html_fn:
