@@ -379,6 +379,15 @@ export const AFFILIATE_MAP = Object.freeze({
     disclosure: "合作推广通道",
     enabled: true,
   },
+  "gamsgo": {
+    targetUrl: "https://www.gamsgo.com",
+    affiliateUrl: "https://www.gamsgo.com/share/yfMjc",
+    partnerName: "GamsGo",
+    region: "overseas",
+    program: "Refer-a-Friend 邀友赚积分（每单 3 积分，可随时无缝升级官方现金联盟）",
+    disclosure: "合作推广通道",
+    enabled: true,
+  },
 });
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
