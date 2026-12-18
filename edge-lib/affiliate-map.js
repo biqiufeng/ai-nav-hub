@@ -368,6 +368,17 @@ export const AFFILIATE_MAP = Object.freeze({
     disclosure: DEFAULT_DISCLOSURE,
     enabled: false,
   },
+
+  // --- Overseas Channel Tracked Redirects (off-catalog; for X/TG attribution without polluting domestic pages) ---
+  "goingbus": {
+    targetUrl: "https://goingbus.com",
+    affiliateUrl: "https://goingbus.com/?ref=VQ5XXSGA",
+    partnerName: "GoingBus",
+    region: "overseas",
+    program: "Share-Reward 最高 15% 首单+续费返佣",
+    disclosure: "合作推广通道",
+    enabled: true,
+  },
 });
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
