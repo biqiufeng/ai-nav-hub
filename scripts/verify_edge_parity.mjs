@@ -995,7 +995,39 @@ async function run() {
   assert.equal(goValid.headers.get("x-robots-tag"), "noindex, nofollow");
   assert.match(goValid.headers.get("cache-control") || "", /no-store/);
   assert.equal(d1Go.state.goClicks.length, 1, "Enabled /go/ click must log to D1 via waitUntil");
-  console.log("[PASS 5] /go/[slug] whitelist redirector (404 unknown/disabled/open-redirect, 302 + noindex + D1 log)");
+
+  // Bot, HEAD, and prefetch requests must redirect cleanly (302) WITHOUT polluting D1 go_clicks
+  const nonHumanReqs = [
+    new Request("https://dlzbkj-ai.pages.dev/go/elevenlabs?src=/vs/test/", {
+      method: "GET",
+      headers: { "User-Agent": "Mozilla/5.0 Chrome/130.0", "Sec-Purpose": "prefetch" },
+    }),
+    new Request("https://dlzbkj-ai.pages.dev/go/elevenlabs?src=/vs/test/", {
+      method: "HEAD",
+      headers: { "User-Agent": "Mozilla/5.0 Chrome/130.0" },
+    }),
+    new Request("https://dlzbkj-ai.pages.dev/go/elevenlabs?src=/vs/test/", {
+      method: "GET",
+      headers: { "User-Agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)" },
+    }),
+    new Request("https://dlzbkj-ai.pages.dev/go/elevenlabs?src=/vs/test/", {
+      method: "GET",
+      headers: { "User-Agent": "Mozilla/5.0 Chrome/130.0", "Sec-Fetch-Mode": "cors" },
+    }),
+  ];
+  for (const nhReq of nonHumanReqs) {
+    const nhPromises = [];
+    const nhRes = await goGet({
+      request: nhReq,
+      env: { DB: d1Go.db },
+      params: { slug: "elevenlabs" },
+      waitUntil: (p) => nhPromises.push(p),
+    });
+    await Promise.all(nhPromises);
+    assert.equal(nhRes.status, 302, "Non-human/prefetch /go/ request should still 302");
+  }
+  assert.equal(d1Go.state.goClicks.length, 1, "Non-human/prefetch/HEAD /go/ requests must NOT pollute D1 go_clicks");
+  console.log("[PASS 5] /go/[slug] whitelist redirector (404 unknown/disabled/open-redirect, 302 + noindex + bot/prefetch filtered D1 log)");
 
   // =========================================================================
   // TEST 6: og.js Zero Duplicate Alternatives in 4-Slot Poster Grid

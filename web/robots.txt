@@ -1,53 +1,86 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /go/
 
 User-agent: OAI-SearchBot
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 User-agent: ChatGPT-User
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 User-agent: PerplexityBot
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 User-agent: ClaudeBot
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 User-agent: Google-Extended
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 User-agent: Applebot-Extended
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 User-agent: Meta-ExternalAgent
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 User-agent: DuckAssistBot
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 User-agent: Bingbot
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 User-agent: Amazonbot
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 User-agent: MistralAI-User
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 User-agent: DeepSeekBot
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 User-agent: Bytespider
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 User-agent: Baiduspider
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 User-agent: Sogou web spider
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 User-agent: YisouSpider
 Allow: /
+Disallow: /admin
+Disallow: /go/
 
 Sitemap: https://dlzbkj-ai.pages.dev/sitemap.xml

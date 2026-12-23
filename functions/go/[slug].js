@@ -12,8 +12,29 @@
 
 import { resolveAffiliateTarget } from "../../edge-lib/affiliate-map.js";
 
-const BOT_UA_RE = /bot|spider|crawler|headless|curl|python|wget|lighthouse/i;
+const BOT_UA_RE =
+  /bot|spider|crawler|headless|webdriver|phantom|playwright|puppeteer|selenium|curl|wget|python|node-fetch|axios|undici|go-http-client|okhttp|apache-httpclient|java\/|libwww|scrapy|lighthouse|bingpreview|preview|checker|monitor|uptime|facebookexternalhit|whatsapp|slackbot|telegrambot|discordbot|ahrefs|semrush|mj12bot|dotbot|petalbot|yandex|gptbot|claudebot|perplexity|amazonbot|meta-externalagent|deepseekbot|applebot|duckassistbot|mistralai-user/i;
+const PREFETCH_RE = /prefetch|prerender|preview/i;
 const SAFE_PATH_RE = /^\/[a-z0-9/_\-.]{0,79}$/i;
+
+function isLikelyNonHumanOrPrefetch(request) {
+  if (request.method && request.method.toUpperCase() !== "GET") return true;
+  const ua = (request.headers.get("user-agent") || "").slice(0, 160);
+  if (!ua || BOT_UA_RE.test(ua)) return true;
+
+  for (const h of ["sec-purpose", "purpose", "x-purpose", "x-moz"]) {
+    const v = request.headers.get(h) || "";
+    if (v && PREFETCH_RE.test(v)) return true;
+  }
+
+  const fetchMode = (request.headers.get("sec-fetch-mode") || "").toLowerCase();
+  if (fetchMode && fetchMode !== "navigate") return true;
+
+  const fetchDest = (request.headers.get("sec-fetch-dest") || "").toLowerCase();
+  if (fetchDest && fetchDest !== "document") return true;
+
+  return false;
+}
 
 function todayCstDate() {
   return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
@@ -75,8 +96,7 @@ export async function onRequestGet(context) {
     });
   }
 
-  const ua = (request.headers.get("user-agent") || "").slice(0, 96);
-  if (env?.DB && !BOT_UA_RE.test(ua)) {
+  if (env?.DB && !isLikelyNonHumanOrPrefetch(request)) {
     const sourcePath = sanitizeSourcePath(request);
     const day = todayCstDate();
     const task = logGoClick(env.DB, resolved.slug, sourcePath, day);

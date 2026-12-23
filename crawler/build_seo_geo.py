@@ -2277,10 +2277,13 @@ def write_robots_and_sitemap(web_dir, base_url, core_extra_urls, longtail_tool_u
         "Sogou web spider",
         "YisouSpider",
     ]
-    bot_blocks = "\n\n".join(f"User-agent: {b}\nAllow: /" for b in ai_bots)
+    bot_blocks = "\n\n".join(
+        f"User-agent: {b}\nAllow: /\nDisallow: /admin\nDisallow: /go/" for b in ai_bots
+    )
     robots = f"""User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /go/
 
 {bot_blocks}
 
