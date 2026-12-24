@@ -12,6 +12,7 @@ const SOURCE_URLS = {
   "ai-zhiku": "https://ai-zhiku.com/",
   "waytoagi": "https://www.waytoagi.com/zh",
   "baoboxs": "https://www.baoboxs.com/",
+  "novatools": "https://www.novatools.cn/",
   "producthunt": "https://www.producthunt.com/",
   "futuretools": "https://www.futuretools.io/",
   "futurepedia": "https://www.futurepedia.io/",

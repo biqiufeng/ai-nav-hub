@@ -76,7 +76,7 @@ MALFORMED_PATH_TRACKING_RE = re.compile(
 PROMO_VALUE_PREFIXES = (
     "aibot", "ai-bot", "aigj", "aigjj", "botrm", "dlz_aibot", "futuretools", "futurepedia",
     "matt", "xftj932", "g5dp", "lksadjknxzc812ad", "sdwvmytium", "aizhiku", "ai-zhiku",
-    "codefather", "waytoagi", "baoboxs",
+    "codefather", "waytoagi", "baoboxs", "novatools", "novatoolscn",
 )
 
 
@@ -100,6 +100,7 @@ SKIP_DOMAINS = {
     "ai-zhiku.com", "www.ai-zhiku.com",
     "baoboxs.com", "www.baoboxs.com",
     "waytoagi.com", "www.waytoagi.com", "assets.waytoagi.com",
+    "novatools.cn", "www.novatools.cn", "pics.novatools.cn",
     "beian.miit.gov.cn", "www.beian.gov.cn", "beian.mps.gov.cn",
     "googletagmanager.com", "www.googletagmanager.com",
     "pagead2.googlesyndication.com", "googlesyndication.com",
@@ -1523,6 +1524,210 @@ def fetch_and_write_news(news_path, max_pages=4):
     return len(items)
 
 
+NOVATOOLS_CACHE_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "novatools_cache.json"
+)
+NOVATOOLS_CPS_RE = re.compile(
+    r"(?:^|\.)(cgref\.cn|pxf\.io|paluai\.com|grsm\.io|sjv\.io|bit\.ly|go\.functorz\.com|"
+    r"thrivecart\.com|try\.gamma\.app|try\.quillbot\.com|try\.wegic\.ai|try\.creately\.com|"
+    r"try\.flowith\.io|dis\.csqixiang\.cn|dis\.chatdesks\.cn|cgaff\.link|idevaffiliate\.com)$",
+    re.I,
+)
+_LD_JSON_RE = re.compile(
+    r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', re.I | re.S
+)
+
+
+def _extract_novatools_ld(raw_html):
+    sw = None
+    cat_name = ""
+    for m in _LD_JSON_RE.finditer(raw_html):
+        blob = m.group(1).strip()
+        if not blob:
+            continue
+        try:
+            parsed = json.loads(blob)
+        except Exception:
+            continue
+        nodes = []
+        if isinstance(parsed, dict):
+            if isinstance(parsed.get("@graph"), list):
+                nodes.extend(n for n in parsed["@graph"] if isinstance(n, dict))
+            else:
+                nodes.append(parsed)
+        elif isinstance(parsed, list):
+            nodes.extend(n for n in parsed if isinstance(n, dict))
+        for obj in nodes:
+            otype = obj.get("@type")
+            if otype == "SoftwareApplication" and sw is None:
+                sw = obj
+            elif otype == "BreadcrumbList" and not cat_name:
+                els = obj.get("itemListElement") or []
+                if len(els) >= 3 and isinstance(els[2], dict):
+                    cat_name = strip_tags(str(els[2].get("name") or ""))
+    return sw, cat_name
+
+
+def _fetch_novatools_detail(slug, lastmod):
+    time.sleep(0.05)
+    page_url = f"https://www.novatools.cn/tools/{slug}"
+    body = fetch_text(page_url, timeout=10, retries=0)
+    sw, cat_name = _extract_novatools_ld(body)
+    if not isinstance(sw, dict):
+        return None
+    raw_url = str(sw.get("url") or "").strip()
+    url = normalize_url(raw_url)
+    dom = domain_of(url) if url else ""
+    if not url or not dom or dom in SKIP_DOMAINS or NOVATOOLS_CPS_RE.search(dom):
+        return None
+    name = strip_tags(str(sw.get("name") or ""))
+    if not name:
+        return None
+    desc = re.sub(r"\s+", " ", strip_tags(str(sw.get("description") or ""))).strip()
+    icon = ""
+    lm = re.search(r'"logo_url":"(https://pics\.novatools\.cn/[^"]+)"', next_f_join(body))
+    if lm:
+        icon = safe_icon_url(lm.group(1))
+    offers = sw.get("offers") if isinstance(sw.get("offers"), dict) else {}
+    pricing_cat = str(offers.get("category") or "").strip().lower()
+    if pricing_cat == "free" and desc and not any(k in desc for k in ("免费", "付费", "订阅", "¥", "$")):
+        desc = f"{desc}（免费使用）"
+    return {
+        "lastmod": lastmod,
+        "name": name[:60],
+        "url": url,
+        "description": desc[:180] or f"NovaTools 收录 AI 工具：{name}",
+        "icon": icon,
+        "raw_cat": cat_name,
+        "pricing_category": pricing_cat,
+    }
+
+
+def parse_novatools():
+    """
+    Polite incremental crawler for https://www.novatools.cn/.
+    Strictly respects robots.txt (Allow: /tools/, Sitemap: /sitemap.xml, zero /api/ calls),
+    extracts clean official URLs from SoftwareApplication JSON-LD (never CPS affiliate links),
+    and persists fetched metadata in crawler/novatools_cache.json.
+    """
+    max_fetch = int(os.environ.get("NOVATOOLS_MAX_FETCH", "60"))
+    sm = fetch_text("https://www.novatools.cn/sitemap.xml", timeout=20)
+    entries = {}
+    for m in re.finditer(
+        r"<url>\s*<loc>https://www\.novatools\.cn/tools/([a-z0-9-]+)</loc>"
+        r"(?:\s*<lastmod>([^<]+)</lastmod>)?",
+        sm,
+    ):
+        slug = m.group(1).strip()
+        lm = (m.group(2) or "").strip()
+        if slug and (slug not in entries or lm > entries[slug]):
+            entries[slug] = lm
+    if not entries:
+        raise RuntimeError("novatools sitemap yielded 0 /tools/ entries")
+
+    featured_slugs = []
+    featured_set = set()
+    try:
+        fhtml = fetch_text("https://www.novatools.cn/tools/featured", timeout=18)
+        for m in re.finditer(r'href="/tools/([a-z0-9-]+)"', fhtml):
+            sl = m.group(1).strip()
+            if sl and sl not in featured_set:
+                featured_set.add(sl)
+                featured_slugs.append(sl)
+    except Exception:
+        pass
+
+    cache = {}
+    if os.path.isfile(NOVATOOLS_CACHE_PATH):
+        try:
+            with open(NOVATOOLS_CACHE_PATH, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                cache = loaded
+        except Exception:
+            cache = {}
+
+    # Priority order: curated featured slugs first, then newest sitemap lastmod descending
+    ordered_slugs = []
+    seen_ord = set()
+    for sl in featured_slugs:
+        if sl in entries and sl not in seen_ord:
+            seen_ord.add(sl)
+            ordered_slugs.append(sl)
+    for sl, _lm in sorted(entries.items(), key=lambda kv: (kv[1], kv[0]), reverse=True):
+        if sl not in seen_ord:
+            seen_ord.add(sl)
+            ordered_slugs.append(sl)
+
+    to_fetch = []
+    for sl in ordered_slugs:
+        lm = entries[sl]
+        cached = cache.get(sl)
+        if not isinstance(cached, dict) or (lm and lm > str(cached.get("lastmod") or "")):
+            to_fetch.append((sl, lm))
+            if len(to_fetch) >= max_fetch:
+                break
+
+    dirty = False
+    if to_fetch:
+        stop_flag = threading.Event()
+
+        def _worker(pair):
+            if stop_flag.is_set():
+                return pair[0], None
+            sl, lm = pair
+            try:
+                return sl, _fetch_novatools_detail(sl, lm)
+            except RateLimitError:
+                stop_flag.set()
+                return sl, None
+            except Exception:
+                return sl, None
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
+            for idx_done, (sl, rec) in enumerate(ex.map(_worker, to_fetch), 1):
+                if isinstance(rec, dict):
+                    cache[sl] = rec
+                    dirty = True
+                if idx_done % 40 == 0:
+                    print(f"[novatools] fetched {idx_done}/{len(to_fetch)} (cached={len(cache)})", flush=True)
+
+    if dirty:
+        tmp = NOVATOOLS_CACHE_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(cache, f, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, NOVATOOLS_CACHE_PATH)
+
+    items = []
+    seen_urls = set()
+    rank = 0
+    for sl in ordered_slugs:
+        rec = cache.get(sl)
+        if not isinstance(rec, dict):
+            continue
+        url = normalize_url(rec.get("url") or "")
+        dom = domain_of(url) if url else ""
+        name = strip_tags(rec.get("name") or "")
+        if not url or not name or not dom or dom in SKIP_DOMAINS or NOVATOOLS_CPS_RE.search(dom):
+            continue
+        if url in seen_urls:
+            continue
+        seen_urls.add(url)
+        rank += 1
+        items.append({
+            "name": name[:60],
+            "url": url,
+            "description": strip_tags(rec.get("description") or "") or f"NovaTools 收录 AI 工具：{name}",
+            "icon": safe_icon_url(rec.get("icon") or ""),
+            "raw_cat": strip_tags(rec.get("raw_cat") or ""),
+            "source": "novatools",
+            "region": "domestic",
+            "source_rank": rank,
+        })
+    return items
+
+
 SOURCES = [
     ("ai-bot", "AI 工具集", "domestic", parse_aibot),
     ("aibase", "AIbase 基地", "domestic", parse_aibase),
@@ -1530,6 +1735,7 @@ SOURCES = [
     ("ai-zhiku", "AI 智库", "domestic", parse_aizhiku),
     ("waytoagi", "WaytoAGI", "domestic", parse_waytoagi),
     ("baoboxs", "程序员宝盒", "domestic", parse_baoboxs),
+    ("novatools", "NovaTools", "domestic", parse_novatools),
     ("producthunt", "Product Hunt", "overseas", parse_producthunt),
     ("futuretools", "FutureTools", "overseas", parse_futuretools),
     ("futurepedia", "Futurepedia", "overseas", parse_futurepedia),

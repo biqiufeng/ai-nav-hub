@@ -1277,7 +1277,7 @@ def build_category_pages(web_dir, base_url, sorted_by_cat, today_str, slug_by_id
         faqs = [
             (
                 f"2026 年最值得推荐的「{disp}」AI 工具有哪些？",
-                f"根据国内外 9 大公开 AI 目录交叉共识评分，当前「{disp}」赛道综合推荐度最高的前 5 款工具依次为：{top5_all}。本站共收录该分类工具 {total_cnt} 款，其中被多个权威榜单共同推荐的高热度工具有 {len(hot_items)} 款。",
+                f"根据国内外 10 大公开 AI 目录交叉共识评分，当前「{disp}」赛道综合推荐度最高的前 5 款工具依次为：{top5_all}。本站共收录该分类工具 {total_cnt} 款，其中被多个权威榜单共同推荐的高热度工具有 {len(hot_items)} 款。",
             ),
             (
                 f"国内可直连的「{disp}」AI 工具推荐哪几个？",
@@ -1327,7 +1327,7 @@ def build_category_pages(web_dir, base_url, sorted_by_cat, today_str, slug_by_id
     <section class="seo-hero">
       <span class="seo-hero__eyebrow">2026 每日自动同步 · 零广告精选榜单</span>
       <h1 class="seo-hero__title">{esc(cat_tool_label(disp))}推荐与对比大全（共 {total_cnt} 款）</h1>
-      <p class="seo-hero__desc">{esc(cfg['short_desc'])}。基于国内外 9 大主流 AI 导航目录自动去重与多源共识加权排序，免注册一键直达各产品官网。</p>
+      <p class="seo-hero__desc">{esc(cfg['short_desc'])}。基于国内外 10 大主流 AI 导航目录自动去重与多源共识加权排序，免注册一键直达各产品官网。</p>
       <div class="seo-hero__stats">
         <span class="stat-pill">收录总数 <strong>{total_cnt}</strong></span>
         <span class="stat-pill">国内直连 <strong>{len(dom_items)}</strong></span>
@@ -1830,7 +1830,7 @@ def update_homepage_prerender(web_dir, base_url, sorted_by_cat, sorted_dates, to
     home_faqs = [
         (
             f"{brand}收录了哪些 AI 工具？是否收费或有侵入式广告？",
-            f"本站每日自动聚合国内外 9 大主流公开目录并去重校验，剔除非 AI 与失效链接，当前共收录 {total_items:,} 款纯净 AI 工具（含国内可直连工具 {dom_total:,} 款、海外主流工具 {ovs_total:,} 款，并为 {len(slug_by_id):,} 款工具提供独立平替对比页），核心检索全程免登录、零弹窗。",
+            f"本站每日自动聚合国内外 10 大主流公开目录并去重校验，剔除非 AI 与失效链接，当前共收录 {total_items:,} 款纯净 AI 工具（含国内可直连工具 {dom_total:,} 款、海外主流工具 {ovs_total:,} 款，并为 {len(slug_by_id):,} 款工具提供独立平替对比页），核心检索全程免登录、零弹窗。",
         ),
         (
             "如何快速查找国内可直连的免费 AI 工具或在浏览器地址栏直接搜索？",

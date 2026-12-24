@@ -1381,7 +1381,7 @@ def _matches_domain_set(dom, domain_set):
     return False
 
 
-DOMESTIC_SOURCES = {"ai-bot", "aibase", "yupi-ai", "ai-zhiku", "waytoagi", "baoboxs"}
+DOMESTIC_SOURCES = {"ai-bot", "aibase", "yupi-ai", "ai-zhiku", "waytoagi", "baoboxs", "novatools"}
 OVERSEAS_SOURCES = {"futuretools", "futurepedia", "producthunt"}
 
 

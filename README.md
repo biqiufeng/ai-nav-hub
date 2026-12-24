@@ -34,7 +34,7 @@ Compatible with **Claude Desktop, Cursor, Windsurf, Cherry Studio, Antigravity, 
 ## 核心特性
 
 - **纯净 AI 检索与三大频道**：基于响应式自适应顶栏（`首页` 全库 9 大纯 AI 分类与场景/VS 精选，`AI资讯` 前沿 AI 行业动态，`热榜` 14 大平台实时热榜），无盗版影视/灰产噪声、自动剥离推广追踪参数。
-- **全量多源聚合与两阶段去重**：全量遍历国内外 9 大公开 AI/开发导航目录与 RSS 订阅，统一去除追踪参数与多语言路径前缀并按规范化域名/路径合并，再将聚合页包装条目归并至官方主域名。
+- **全量多源聚合与两阶段去重**：全量遍历国内外 10 大公开 AI/开发导航目录与 RSS 订阅，统一去除追踪参数与多语言路径前缀并按规范化域名/路径合并，再将聚合页包装条目归并至官方主域名。
 - **零灰色地球 / 三层图标回退**：自动识别并过滤源站懒加载默认占位图（如出现频次 `>= 4` 的默认图标），前端按「真实图标 → 高清 Favicon → 域名哈希质感首字母 Monogram」平滑降级。
 - **每日全量 + 每小时热榜工作流**：通过 `flock` 防并发锁 + `crontab` 每日 `04:00` 定时爬取全库、`每小时 15 分` 刷新热榜；抓取总数低于安全阈值时自动保留线上旧版 `catalog.json`，并通过拷贝备份 + 单次 `os.replace` 实现零停机原子更新。
 - **桌面端快速侧栏 + 移动端手势抽屉**：
@@ -62,7 +62,7 @@ Compatible with **Claude Desktop, Cursor, Windsurf, Cherry Studio, Antigravity, 
 
 | 区域 | 站点 | 接入方式 |
 |---|---|---|
-| 国内主流 | [AI 工具集](https://ai-bot.cn/) · [鱼皮 AI 导航](https://ai.codefather.cn/) · [AI 智库](https://ai-zhiku.com/) · [AIbase 基地](https://www.aibase.com/zh/tools) · [WaytoAGI](https://www.waytoagi.com/zh) · [程序员宝盒](https://www.baoboxs.com/) | 每日全量 + 每小时热榜 |
+| 国内主流 | [AI 工具集](https://ai-bot.cn/) · [鱼皮 AI 导航](https://ai.codefather.cn/) · [AI 智库](https://ai-zhiku.com/) · [AIbase 基地](https://www.aibase.com/zh/tools) · [WaytoAGI](https://www.waytoagi.com/zh) · [程序员宝盒](https://www.baoboxs.com/) · [NovaTools](https://www.novatools.cn/) | 每日全量 + 每小时热榜 |
 | 海外主流 | [Product Hunt](https://www.producthunt.com/)（官方 RSS）· [FutureTools](https://www.futuretools.io/) · [Futurepedia](https://www.futurepedia.io/) | 每日自动聚合 |
 
 > **前后台分离**：公开首页 `/` 仅面向访客展示工具检索与导航，不包含后台统计与友链明细；独立运维后台源码存放于 `admin-src/`，部署时按 GitHub Secret `ADMIN_PATH` 挂载至私有路径并注入 `X-Robots-Tag: noindex, nofollow` 与 `Cache-Control: no-store`。
@@ -161,7 +161,7 @@ CF_CUSTOM_DOMAIN=ai.example.com npx cf deploy ./web
 ### 自动定时爬取与同步到 Cloudflare Pages（GitHub Actions）
 
 仓库已内置 [scheduled-cloudflare-deploy.yml](./.github/workflows/scheduled-cloudflare-deploy.yml)，零服务器依赖自动保持线上数据新鲜：
-- 每日 `04:00 (UTC+8)` 全量抓取 9 大来源工具索引、14 平台热榜与最新 AI 资讯并部署至 Cloudflare Pages；
+- 每日 `04:00 (UTC+8)` 全量抓取 10 大来源工具索引、14 平台热榜与最新 AI 资讯并部署至 Cloudflare Pages；
 - 每 `2` 小时第 `15` 分增量刷新 `hotlist.json` 与 `news.json` 并发布（月度部署次数约 390 次，安全控制在 Pages 免费版 500 次/月上限内）。
 
 如需手动在自有仓库启用，在 GitHub 仓库的 **Settings → Secrets and variables → Actions** 中添加：
