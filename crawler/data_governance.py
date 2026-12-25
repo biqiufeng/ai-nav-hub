@@ -1382,7 +1382,7 @@ def _matches_domain_set(dom, domain_set):
 
 
 DOMESTIC_SOURCES = {"ai-bot", "aibase", "yupi-ai", "ai-zhiku", "waytoagi", "baoboxs", "novatools"}
-OVERSEAS_SOURCES = {"futuretools", "futurepedia", "producthunt"}
+OVERSEAS_SOURCES = {"futuretools", "futurepedia", "producthunt", "hf-spaces", "awesome-mcp"}
 
 
 def classify_origin_and_access(item):

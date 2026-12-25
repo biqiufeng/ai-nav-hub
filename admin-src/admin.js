@@ -16,6 +16,8 @@ const SOURCE_URLS = {
   "producthunt": "https://www.producthunt.com/",
   "futuretools": "https://www.futuretools.io/",
   "futurepedia": "https://www.futurepedia.io/",
+  "hf-spaces": "https://huggingface.co/spaces",
+  "awesome-mcp": "https://github.com/wong2/awesome-mcp-servers",
 };
 
 const PARTNER_TYPE_LABELS = {

@@ -620,7 +620,7 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
     <section class="seo-hero">
       <span class="seo-hero__eyebrow">纯净 AI 检索底座 · 开源透明治理</span>
       <h1 class="seo-hero__title">关于 {esc(brand)}（{esc(brand_en)}）</h1>
-      <p class="seo-hero__desc">{esc(brand)}是一个面向中文开发者、创作者与企业团队的纯净 AI 工具聚合与 Agent 开放检索平台。我们每日自动同步并清洗全网 10 大公开 AI 目录，去除死链、跟踪参数与非 AI 噪声，当前收录 {total_items:,} 款已校验 AI 工具（含 {flagship_count:,} 款多源共识精选工具，并为全库提供独立平替对比页）。</p>
+      <p class="seo-hero__desc">{esc(brand)}是一个面向中文开发者、创作者与企业团队的纯净 AI 工具聚合与 Agent 开放检索平台。我们每日自动同步并清洗全网 12 大公开 AI 目录，去除死链、跟踪参数与非 AI 噪声，当前收录 {total_items:,} 款已校验 AI 工具（含 {flagship_count:,} 款多源共识精选工具，并为全库提供独立平替对比页）。</p>
       <div class="seo-hero__stats">
         <span class="stat-pill">已清洗 AI 工具 <strong>{total_items:,} 款</strong></span>
         <span class="stat-pill">多源共识精选 <strong>{flagship_count:,} 款</strong></span>
@@ -640,7 +640,7 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
         </article>
         <article class="plan-card">
           <h3 class="plan-card__title">多源共识 · 持续死链巡检</h3>
-          <p class="plan-card__desc">基于国内外 10 大公开 AI 目录交叉校验共识度，自动区分国内直连、免费/开源模式，并定期剔除失效与停泊域名。</p>
+          <p class="plan-card__desc">基于国内外 12 大公开 AI 目录交叉校验共识度，自动区分国内直连、免费/开源模式，并定期剔除失效与停泊域名。</p>
         </article>
         <article class="plan-card">
           <h3 class="plan-card__title">Agent 原生 · 机器可读开放</h3>

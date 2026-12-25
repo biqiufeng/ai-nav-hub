@@ -870,6 +870,45 @@ def _extract_futuretools_page(page):
             continue
         if isinstance(tool, dict) and tool.get("name"):
             extracted.append(tool)
+    # 4. There's An AI For That (TAAFT) Official Beehiiv Newsletter RSS
+    try:
+        taaft_xml = fetch_text("https://rss.beehiiv.com/feeds/22I6c0vJXV.xml", timeout=10, retries=1)
+        troot = ET.fromstring(taaft_xml)
+        for item_el in troot.findall("./channel/item")[:8]:
+            title = strip_tags(item_el.findtext("title") or "")
+            link = normalize_url(item_el.findtext("link") or "")
+            desc = re.sub(r"\s+", " ", strip_tags(item_el.findtext("description") or "")).strip()
+            pub_raw = strip_tags(item_el.findtext("pubDate") or "")
+            if not title or not link:
+                continue
+            try:
+                import email.utils as _eu
+                dt = _eu.parsedate_to_datetime(pub_raw).astimezone(tz8)
+                ts_ms = int(dt.timestamp() * 1000)
+                pub_str, d_str = dt.strftime("%Y-%m-%d %H:%M"), dt.strftime("%Y-%m-%d")
+            except Exception:
+                now_dt = datetime.datetime.now(tz8)
+                ts_ms = int(now_dt.timestamp() * 1000)
+                pub_str, d_str = now_dt.strftime("%Y-%m-%d %H:%M"), now_dt.strftime("%Y-%m-%d")
+            tid = "taaft-" + hashlib.sha1(link.encode("utf-8")).hexdigest()[:12]
+            extra.append({
+                "id": tid,
+                "title": f"[TAAFT] {title}",
+                "summary": f"[TAAFT 每日简报] {desc or title}"[:220],
+                "cover": "",
+                "url": f"/news/?id={tid}",
+                "source_url": link,
+                "source_name": "TAAFT 日报",
+                "topic": classify_news_topic(title, desc),
+                "published_ts": ts_ms,
+                "published_at": pub_str,
+                "date": d_str,
+                "views": 0,
+                "paragraphs": [{"type": "text", "text": (desc or title)[:1600]}],
+            })
+    except Exception as e:
+        print(f"[WARN] taaft-rss skipped: {e}")
+
     return extracted
 
 
@@ -1242,6 +1281,8 @@ def _source_label_from_url(ext_url):
     if not ext_url:
         return "AI 快讯"
     h = domain_of(ext_url)
+    if "theresanaiforthat.com" in h:
+        return "TAAFT 日报"
     if "openai.com" in h:
         return "OpenAI 官方"
     if "huggingface.co" in h:
@@ -1387,6 +1428,45 @@ def _fetch_extra_authoritative_news(tz8):
             })
     except Exception as e:
         print(f"[WARN] hn-ai skipped: {e}")
+
+    # 4. There's An AI For That (TAAFT) Official Beehiiv Newsletter RSS
+    try:
+        taaft_xml = fetch_text("https://rss.beehiiv.com/feeds/22I6c0vJXV.xml", timeout=10, retries=1)
+        troot = ET.fromstring(taaft_xml)
+        for item_el in troot.findall("./channel/item")[:8]:
+            title = strip_tags(item_el.findtext("title") or "")
+            link = normalize_url(item_el.findtext("link") or "")
+            desc = re.sub(r"\s+", " ", strip_tags(item_el.findtext("description") or "")).strip()
+            pub_raw = strip_tags(item_el.findtext("pubDate") or "")
+            if not title or not link:
+                continue
+            try:
+                import email.utils as _eu
+                dt = _eu.parsedate_to_datetime(pub_raw).astimezone(tz8)
+                ts_ms = int(dt.timestamp() * 1000)
+                pub_str, d_str = dt.strftime("%Y-%m-%d %H:%M"), dt.strftime("%Y-%m-%d")
+            except Exception:
+                now_dt = datetime.datetime.now(tz8)
+                ts_ms = int(now_dt.timestamp() * 1000)
+                pub_str, d_str = now_dt.strftime("%Y-%m-%d %H:%M"), now_dt.strftime("%Y-%m-%d")
+            tid = "taaft-" + hashlib.sha1(link.encode("utf-8")).hexdigest()[:12]
+            extra.append({
+                "id": tid,
+                "title": f"[TAAFT] {title}",
+                "summary": f"[TAAFT 每日简报] {desc or title}"[:220],
+                "cover": "",
+                "url": f"/news/?id={tid}",
+                "source_url": link,
+                "source_name": "TAAFT 日报",
+                "topic": classify_news_topic(title, desc),
+                "published_ts": ts_ms,
+                "published_at": pub_str,
+                "date": d_str,
+                "views": 0,
+                "paragraphs": [{"type": "text", "text": (desc or title)[:1600]}],
+            })
+    except Exception as e:
+        print(f"[WARN] taaft-rss skipped: {e}")
 
     return extra
 
@@ -1728,6 +1808,133 @@ def parse_novatools():
     return items
 
 
+def parse_hf_spaces():
+    """
+    Official public Hugging Face Spaces API (zero anti-bot, single GET request).
+    Ingests top trending live public AI Spaces with clean Chinese summaries.
+    """
+    api_url = "https://huggingface.co/api/spaces?sort=trendingScore&direction=-1&limit=80"
+    raw = fetch_text(api_url, timeout=15, retries=2, extra_headers={"Accept": "application/json"})
+    arr = json.loads(raw)
+    if not isinstance(arr, list):
+        raise RuntimeError("hf-spaces returned non-list payload")
+
+    items = []
+    seen = set()
+    rank = 0
+    for sp in arr:
+        if not isinstance(sp, dict) or sp.get("private"):
+            continue
+        sid = str(sp.get("id") or "").strip()
+        if not sid or "/" not in sid:
+            continue
+        url = f"https://huggingface.co/spaces/{sid}"
+        if url in seen:
+            continue
+        seen.add(url)
+        rank += 1
+        repo_name = sid.split("/", 1)[1].strip()
+        name = repo_name.replace("_", " ").replace("-", " ").strip()[:54] or sid[:54]
+        sdk = str(sp.get("sdk") or "web").strip()
+        likes = int(sp.get("likes") or 0)
+        trend = int(sp.get("trendingScore") or 0)
+        tags = [str(t).strip() for t in (sp.get("tags") or []) if isinstance(t, str) and not t.startswith("region:")][:6]
+        tag_low = " ".join(tags).lower() + " " + repo_name.lower()
+        if any(k in tag_low for k in ("video", "i2v", "t2v", "tts", "audio", "voice", "music", "speech", "wan", "sora")):
+            raw_cat = "视频音频 video audio"
+        elif any(k in tag_low for k in ("image", "flux", "diffusion", "lora", "3d", "mesh", "4d", "art", "design", "edit")):
+            raw_cat = "图像设计 image design 3d"
+        elif any(k in tag_low for k in ("mcp", "agent", "workflow", "automation")):
+            raw_cat = "Agent与自动化 mcp agent"
+        elif any(k in tag_low for k in ("leaderboard", "eval", "code", "coding", "llm", "benchmark", "rag", "ocr")):
+            raw_cat = "编程开发 code llm"
+        else:
+            raw_cat = "新品速递 huggingface"
+        tag_str = " / ".join(tags[:4]) if tags else sdk
+        desc = (
+            f"Hugging Face 热门开源 AI 应用（{sid}，{sdk}，点赞 {likes}，趋势 {trend}），"
+            f"标签：{tag_str}，支持在线试玩与开源复用。"
+        )[:175]
+        items.append({
+            "name": f"{name} (HF)" if len(name) <= 49 else name,
+            "url": url,
+            "description": desc,
+            "icon": "",
+            "raw_cat": raw_cat,
+            "source": "hf-spaces",
+            "region": "overseas",
+            "source_rank": rank,
+        })
+    return items
+
+
+_AWESOME_MCP_LINE_RE = re.compile(
+    r"^\s*[-*]\s+(?:\[([^\]]+)\]\((https?://[^)\s]+)\)|\*\*\[([^\]]+)\]\((https?://[^)\s]+)\)\*\*)\s*[-–—:]\s*(.+)$"
+)
+
+
+def parse_awesome_mcp():
+    """
+    Authoritative GitHub curated MCP server registry (wong2/awesome-mcp-servers).
+    Skips the `## Sponsors` section to avoid importing paid promotions.
+    """
+    raw_url = "https://raw.githubusercontent.com/wong2/awesome-mcp-servers/main/README.md"
+    md = fetch_text(raw_url, timeout=16, retries=2)
+    items = []
+    seen = set()
+    rank = 0
+    current_section = ""
+    allowed_sections = {"reference servers", "official servers", "community servers", "clients", "frameworks"}
+
+    for line in md.splitlines():
+        sec_m = re.match(r"^##+\s+(.+?)\s*$", line)
+        if sec_m:
+            current_section = sec_m.group(1).strip().lower()
+            continue
+        if current_section not in allowed_sections:
+            continue
+        m = _AWESOME_MCP_LINE_RE.match(line)
+        if not m:
+            continue
+        raw_name = strip_tags(m.group(1) or m.group(3) or "").strip()
+        raw_link = (m.group(2) or m.group(4) or "").strip()
+        raw_desc = re.sub(r"\s+", " ", strip_tags(m.group(5) or "")).strip().rstrip(".")
+        url = normalize_url(raw_link)
+        dom = domain_of(url) if url else ""
+        if (
+            not raw_name
+            or not url
+            or not dom
+            or dom in SKIP_DOMAINS
+            or NOVATOOLS_CPS_RE.search(dom)
+            or dom == "gov.cn"
+            or dom.endswith(".gov.cn")
+            or url in seen
+        ):
+            continue
+        seen.add(url)
+        rank += 1
+        disp_name = raw_name if "mcp" in raw_name.lower() else f"{raw_name} MCP"
+        is_oss = dom in ("github.com", "gitlab.com")
+        prefix = "开源 MCP 服务" if is_oss else "官方 MCP 服务"
+        if current_section == "clients":
+            prefix = "MCP 客户端"
+        elif current_section == "frameworks":
+            prefix = "MCP 开发框架"
+        desc = f"{prefix}（{raw_desc[:140]}）" if raw_desc else f"{prefix}：{raw_name}"
+        items.append({
+            "name": disp_name[:60],
+            "url": url,
+            "description": desc[:175],
+            "icon": "",
+            "raw_cat": "Agent与自动化 mcp server" if current_section != "frameworks" else "编程开发 mcp framework",
+            "source": "awesome-mcp",
+            "region": "overseas",
+            "source_rank": rank,
+        })
+    return items
+
+
 SOURCES = [
     ("ai-bot", "AI 工具集", "domestic", parse_aibot),
     ("aibase", "AIbase 基地", "domestic", parse_aibase),
@@ -1739,6 +1946,8 @@ SOURCES = [
     ("producthunt", "Product Hunt", "overseas", parse_producthunt),
     ("futuretools", "FutureTools", "overseas", parse_futuretools),
     ("futurepedia", "Futurepedia", "overseas", parse_futurepedia),
+    ("hf-spaces", "HF 热门 Spaces", "overseas", parse_hf_spaces),
+    ("awesome-mcp", "Awesome MCP", "overseas", parse_awesome_mcp),
 ]
 
 
