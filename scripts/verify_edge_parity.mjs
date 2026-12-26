@@ -1014,6 +1014,10 @@ async function run() {
       method: "GET",
       headers: { "User-Agent": "Mozilla/5.0 Chrome/130.0", "Sec-Fetch-Mode": "cors" },
     }),
+    new Request("https://dlzbkj-ai.pages.dev/go/elevenlabs", {
+      method: "GET",
+      headers: { "User-Agent": "Mozilla/5.0 Chrome/130.0" },
+    }),
   ];
   for (const nhReq of nonHumanReqs) {
     const nhPromises = [];
@@ -1026,8 +1030,28 @@ async function run() {
     await Promise.all(nhPromises);
     assert.equal(nhRes.status, 302, "Non-human/prefetch /go/ request should still 302");
   }
-  assert.equal(d1Go.state.goClicks.length, 1, "Non-human/prefetch/HEAD /go/ requests must NOT pollute D1 go_clicks");
-  console.log("[PASS 5] /go/[slug] whitelist redirector (404 unknown/disabled/open-redirect, 302 + noindex + bot/prefetch filtered D1 log)");
+  assert.equal(d1Go.state.goClicks.length, 1, "Non-human/prefetch/HEAD/naked /go/ requests must NOT pollute D1 go_clicks");
+
+  // Browser navigation without Referer or ?src= must log "(direct)" rather than polluting "/"
+  const directPromises = [];
+  const goDirect = await goGet({
+    request: new Request("https://dlzbkj-ai.pages.dev/go/elevenlabs", {
+      method: "GET",
+      headers: {
+        "User-Agent": "Mozilla/5.0 Chrome/130.0",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Dest": "document",
+      },
+    }),
+    env: { DB: d1Go.db },
+    params: { slug: "elevenlabs" },
+    waitUntil: (p) => directPromises.push(p),
+  });
+  await Promise.all(directPromises);
+  assert.equal(goDirect.status, 302);
+  assert.equal(d1Go.state.goClicks.length, 2);
+  assert.equal(d1Go.state.goClicks[1].bound[1], "(direct)", "Direct /go/ navigation must log (direct), never /");
+  console.log("[PASS 5] /go/[slug] whitelist redirector (404 unknown/disabled/open-redirect, 302 + noindex + bot/prefetch/naked filtered D1 log)");
 
   // =========================================================================
   // TEST 6: og.js Zero Duplicate Alternatives in 4-Slot Poster Grid

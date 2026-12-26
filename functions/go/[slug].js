@@ -33,6 +33,12 @@ function isLikelyNonHumanOrPrefetch(request) {
   const fetchDest = (request.headers.get("sec-fetch-dest") || "").toLowerCase();
   if (fetchDest && fetchDest !== "document") return true;
 
+  // Naked probes/crawlers with spoofed browser UA typically omit both Sec-Fetch-* and Referer/?src=
+  const reqUrl = new URL(request.url);
+  const hasExplicitSrc = Boolean((reqUrl.searchParams.get("src") || "").trim());
+  const hasReferer = Boolean((request.headers.get("referer") || "").trim());
+  if (!fetchMode && !fetchDest && !hasExplicitSrc && !hasReferer) return true;
+
   return false;
 }
 
@@ -55,7 +61,7 @@ function sanitizeSourcePath(request) {
       }
     } catch {}
   }
-  return "/";
+  return "(direct)";
 }
 
 let goTableEnsured = false;

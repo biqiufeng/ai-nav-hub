@@ -80,7 +80,9 @@ const els = {
   d1SubmissionsBody: document.getElementById("d1SubmissionsBody"),
   partnerLeadsDesc: document.getElementById("partnerLeadsDesc"),
   partnerLeadsBody: document.getElementById("partnerLeadsBody"),
+  analyticsPanel: document.getElementById("analyticsPanel"),
   analyticsDesc: document.getElementById("analyticsDesc"),
+  analyticsSpinner: document.getElementById("analyticsSpinner"),
   analyticsDaysBar: document.getElementById("analyticsDaysBar"),
   statTodayClicks: document.getElementById("statTodayClicks"),
   statYesterdayHint: document.getElementById("statYesterdayHint"),
@@ -101,6 +103,7 @@ const showToast = createToast(els.toast);
 const d1State = {
   filter: "all",
   analyticsDays: 14,
+  analyticsReqSeq: 0,
   analytics: null,
   catalogById: new Map(),
   submissions: [],
@@ -1273,6 +1276,50 @@ async function loadD1OpsData(focusRowId = "") {
   }
 }
 
+async function loadAnalyticsOnly(nextDays) {
+  const reqId = ++d1State.analyticsReqSeq;
+  if (els.analyticsPanel) {
+    els.analyticsPanel.setAttribute("aria-busy", "true");
+    els.analyticsPanel.dataset.loading = "true";
+  }
+  if (els.analyticsSpinner) els.analyticsSpinner.hidden = false;
+  if (els.analyticsDesc) {
+    els.analyticsDesc.textContent = `正在切换至近 ${nextDays} 日统计口径…`;
+  }
+  try {
+    const res = await fetch(
+      `../api/analytics?days=${nextDays}&t=${Date.now()}`,
+      buildAdminFetchOpts({ priority: "low" })
+    );
+    if (reqId !== d1State.analyticsReqSeq) return;
+    if (res.status === 401 || res.status === 403) {
+      d1State.unlocked = false;
+      ephemeralAdminToken = "";
+      syncLockButton();
+      renderD1AuthGateRow(true);
+      return;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (reqId !== d1State.analyticsReqSeq) return;
+    d1State.analytics = data;
+    renderAnalyticsPanel(data);
+  } catch {
+    if (reqId === d1State.analyticsReqSeq) {
+      showToast("切换统计周期失败，请稍后重试");
+      if (d1State.analytics) renderAnalyticsPanel(d1State.analytics);
+    }
+  } finally {
+    if (reqId === d1State.analyticsReqSeq) {
+      if (els.analyticsPanel) {
+        els.analyticsPanel.removeAttribute("aria-busy");
+        delete els.analyticsPanel.dataset.loading;
+      }
+      if (els.analyticsSpinner) els.analyticsSpinner.hidden = true;
+    }
+  }
+}
+
 if (els.analyticsDaysBar) {
   els.analyticsDaysBar.addEventListener("click", (e) => {
     const btn = e.target.closest(".ops-filter-btn[data-days]");
@@ -1283,7 +1330,7 @@ if (els.analyticsDaysBar) {
     for (const b of els.analyticsDaysBar.querySelectorAll(".ops-filter-btn")) {
       b.setAttribute("aria-pressed", String(Number(b.dataset.days) === nextDays));
     }
-    if (d1State.unlocked) loadD1OpsData();
+    if (d1State.unlocked) loadAnalyticsOnly(nextDays);
   });
 }
 

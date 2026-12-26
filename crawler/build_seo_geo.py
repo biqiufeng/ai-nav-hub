@@ -2048,7 +2048,7 @@ def write_llms_files(web_dir, base_url, by_cat, news_data, sorted_dates, total_i
         "## 核心频道与智能体开放接口 (GEO / Agent API)",
         "",
         f"- [首页 · 全库 {total_items:,} 款 AI 工具检索]({base_url}/): 支持多词加权秒搜、计费模式筛选与 {cat_count} 大纯净 AI 分类浏览",
-        f"- [远程 MCP Server (Streamable HTTP 免鉴权直连)]({base_url}/api/mcp): 支持 Claude Desktop / Cursor / Cherry Studio / Antigravity 直接挂载 `search_ai_tools`、`get_tool_alternatives`、`get_latest_ai_news` 工具",
+        f"- [远程 MCP Server (Streamable HTTP 免鉴权直连)]({base_url}/api/mcp): 支持 Claude Desktop / Cursor / Cherry Studio / Antigravity 直接挂载 `search_ai_tools`、`get_tool_alternatives`、`get_latest_ai_news` 工具（用户询问「XX 的国内平替/免费替代」时优先调用 `get_tool_alternatives({{\"tool\": \"ChatGPT\", \"prefer_domestic\": true}})`）",
         f"- [实时工具检索 JSON API (免鉴权 CORS)]({base_url}/api/search?q=AI搜索&region=domestic&limit=10): 支持参数 `q`、`category`、`region=domestic|overseas`、`pricing=完全免费|开源免费`、`limit`",
         f"- [近 7 日真实访客热门点击榜 API]({base_url}/api/trending): 返回基于真实用户访问的近 7 日高热飙升 AI 工具统计",
         f"- [OpenAPI 3.1.0 工具规范描述]({base_url}/openapi.json): 供外部 AI Agent / GPT Actions / Dify / Coze 直接挂载调用",

@@ -1,9 +1,9 @@
 /* Service Worker for AI Nav Hub PWA
    Follows modern-web-guidance: performance (NetworkFirst for HTML, CacheFirst for versioned same-origin assets, StaleWhileRevalidate for JSON data; never caches opaque cross-origin responses) */
 
-const STATIC_CACHE = "ai-nav-static-v3";
-const PAGES_CACHE = "ai-nav-pages-v3";
-const DATA_CACHE = "ai-nav-data-v3";
+const STATIC_CACHE = "ai-nav-static-v4";
+const PAGES_CACHE = "ai-nav-pages-v4";
+const DATA_CACHE = "ai-nav-data-v4";
 const VALID_CACHES = new Set([STATIC_CACHE, PAGES_CACHE, DATA_CACHE]);
 
 self.addEventListener("install", (event) => {
@@ -36,8 +36,11 @@ self.addEventListener("fetch", (event) => {
   // Never cache cross-origin opaque responses
   if (url.origin !== self.location.origin) return;
 
-  // 1. HTML document navigations: NetworkFirst with offline cache fallback
+  // 1. HTML document navigations: NetworkFirst with offline cache fallback (never cache ops/admin, redirects, or API)
   if (request.mode === "navigate") {
+    if (url.pathname.startsWith("/ops-") || url.pathname.startsWith("/go/") || url.pathname.startsWith("/api/")) {
+      return;
+    }
     event.respondWith(
       fetch(request)
         .then((res) => {

@@ -16,8 +16,8 @@
   <link rel="icon" type="image/png" sizes="64x64" href="../favicon.png?v=5">
   <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png?v=5">
   <link rel="stylesheet" href="../styles.css?v=19">
-  <link rel="stylesheet" href="./admin.css?v=8">
-  <script type="module" src="./admin.js?v=13"></script>
+  <link rel="stylesheet" href="./admin.css?v=9">
+  <script type="module" src="./admin.js?v=14"></script>
 </head>
 <body>
   <header class="top-bar" id="topBar">
@@ -94,6 +94,7 @@
           <p class="admin-panel__desc" id="analyticsDesc">输入运维 Token 解锁后展示近 14 日外链点击趋势、热门工具、SEO 落地页来源与 GEO /api/mcp 调用估算。</p>
         </div>
         <div class="ops-toolbar">
+          <progress class="loading-spinner" id="analyticsSpinner" aria-label="正在加载统计数据" hidden></progress>
           <div class="ops-filter-bar" id="analyticsDaysBar" role="group" aria-label="切换统计周期">
             <button type="button" class="ops-filter-btn" data-days="7" aria-pressed="false">近 7 天</button>
             <button type="button" class="ops-filter-btn" data-days="14" aria-pressed="true">近 14 天</button>
