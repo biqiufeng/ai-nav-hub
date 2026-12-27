@@ -33,11 +33,20 @@ function isLikelyNonHumanOrPrefetch(request) {
   const fetchDest = (request.headers.get("sec-fetch-dest") || "").toLowerCase();
   if (fetchDest && fetchDest !== "document") return true;
 
-  // Naked probes/crawlers with spoofed browser UA typically omit both Sec-Fetch-* and Referer/?src=
-  const reqUrl = new URL(request.url);
-  const hasExplicitSrc = Boolean((reqUrl.searchParams.get("src") || "").trim());
-  const hasReferer = Boolean((request.headers.get("referer") || "").trim());
-  if (!fetchMode && !fetchDest && !hasExplicitSrc && !hasReferer) return true;
+  // Require real browser document navigation headers (Sec-Fetch-Mode: navigate + Sec-Fetch-Dest: document)
+  // OR a same-origin Referer (covers legacy WebViews lacking Sec-Fetch-*).
+  // Crawlers with spoofed browser UA following static ?src= links omit both and are excluded from D1 telemetry.
+  const hasBrowserNavHeaders = fetchMode === "navigate" && fetchDest === "document";
+  let hasSameOriginReferer = false;
+  const referer = (request.headers.get("referer") || "").trim();
+  if (referer) {
+    try {
+      const reqUrl = new URL(request.url);
+      const refUrl = new URL(referer);
+      hasSameOriginReferer = refUrl.host === reqUrl.host;
+    } catch {}
+  }
+  if (!hasBrowserNavHeaders && !hasSameOriginReferer) return true;
 
   return false;
 }

@@ -983,7 +983,11 @@ async function run() {
   const waitPromises = [];
   const goValid = await goGet({
     request: new Request("https://dlzbkj-ai.pages.dev/go/elevenlabs?src=/vs/elevenlabs-vs-moyin/", {
-      headers: { "User-Agent": "Mozilla/5.0 Chrome/130.0" },
+      headers: {
+        "User-Agent": "Mozilla/5.0 Chrome/130.0",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Dest": "document",
+      },
     }),
     env: { DB: d1Go.db },
     params: { slug: "elevenlabs" },
@@ -996,15 +1000,25 @@ async function run() {
   assert.match(goValid.headers.get("cache-control") || "", /no-store/);
   assert.equal(d1Go.state.goClicks.length, 1, "Enabled /go/ click must log to D1 via waitUntil");
 
-  // Bot, HEAD, and prefetch requests must redirect cleanly (302) WITHOUT polluting D1 go_clicks
+  // Bot, HEAD, prefetch, and spoofed-UA crawler requests (even with ?src= or cross-origin Referer)
+  // must redirect cleanly (302) WITHOUT polluting D1 go_clicks
   const nonHumanReqs = [
     new Request("https://dlzbkj-ai.pages.dev/go/elevenlabs?src=/vs/test/", {
       method: "GET",
-      headers: { "User-Agent": "Mozilla/5.0 Chrome/130.0", "Sec-Purpose": "prefetch" },
+      headers: {
+        "User-Agent": "Mozilla/5.0 Chrome/130.0",
+        "Sec-Purpose": "prefetch",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Dest": "document",
+      },
     }),
     new Request("https://dlzbkj-ai.pages.dev/go/elevenlabs?src=/vs/test/", {
       method: "HEAD",
-      headers: { "User-Agent": "Mozilla/5.0 Chrome/130.0" },
+      headers: {
+        "User-Agent": "Mozilla/5.0 Chrome/130.0",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Dest": "document",
+      },
     }),
     new Request("https://dlzbkj-ai.pages.dev/go/elevenlabs?src=/vs/test/", {
       method: "GET",
@@ -1018,6 +1032,14 @@ async function run() {
       method: "GET",
       headers: { "User-Agent": "Mozilla/5.0 Chrome/130.0" },
     }),
+    new Request("https://dlzbkj-ai.pages.dev/go/elevenlabs?src=/vs/cloud-siliconflow-vs-bailian-console-aliyun/", {
+      method: "GET",
+      headers: { "User-Agent": "Mozilla/5.0 Chrome/130.0" },
+    }),
+    new Request("https://dlzbkj-ai.pages.dev/go/elevenlabs?src=/vs/test/", {
+      method: "GET",
+      headers: { "User-Agent": "Mozilla/5.0 Chrome/130.0", Referer: "https://scraper.example/crawl" },
+    }),
   ];
   for (const nhReq of nonHumanReqs) {
     const nhPromises = [];
@@ -1030,7 +1052,25 @@ async function run() {
     await Promise.all(nhPromises);
     assert.equal(nhRes.status, 302, "Non-human/prefetch /go/ request should still 302");
   }
-  assert.equal(d1Go.state.goClicks.length, 1, "Non-human/prefetch/HEAD/naked /go/ requests must NOT pollute D1 go_clicks");
+  assert.equal(d1Go.state.goClicks.length, 1, "Non-human/prefetch/HEAD/crawler /go/ requests must NOT pollute D1 go_clicks");
+
+  // Legacy WebView lacking Sec-Fetch-* but carrying same-origin Referer must still log cleanly
+  const legacyPromises = [];
+  const goLegacy = await goGet({
+    request: new Request("https://dlzbkj-ai.pages.dev/go/elevenlabs?src=/vs/elevenlabs-vs-moyin/", {
+      method: "GET",
+      headers: {
+        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 15_0 like Mac OS X) AppleWebKit/605.1.15",
+        Referer: "https://dlzbkj-ai.pages.dev/vs/elevenlabs-vs-moyin/",
+      },
+    }),
+    env: { DB: d1Go.db },
+    params: { slug: "elevenlabs" },
+    waitUntil: (p) => legacyPromises.push(p),
+  });
+  await Promise.all(legacyPromises);
+  assert.equal(goLegacy.status, 302);
+  assert.equal(d1Go.state.goClicks.length, 2, "Same-origin Referer legacy click must log to D1");
 
   // Browser navigation without Referer or ?src= must log "(direct)" rather than polluting "/"
   const directPromises = [];
@@ -1049,9 +1089,9 @@ async function run() {
   });
   await Promise.all(directPromises);
   assert.equal(goDirect.status, 302);
-  assert.equal(d1Go.state.goClicks.length, 2);
-  assert.equal(d1Go.state.goClicks[1].bound[1], "(direct)", "Direct /go/ navigation must log (direct), never /");
-  console.log("[PASS 5] /go/[slug] whitelist redirector (404 unknown/disabled/open-redirect, 302 + noindex + bot/prefetch/naked filtered D1 log)");
+  assert.equal(d1Go.state.goClicks.length, 3);
+  assert.equal(d1Go.state.goClicks[2].bound[1], "(direct)", "Direct /go/ navigation must log (direct), never /");
+  console.log("[PASS 5] /go/[slug] whitelist redirector (404 unknown/disabled/open-redirect, 302 + noindex + strict bot/crawler filtered D1 log)");
 
   // =========================================================================
   // TEST 6: og.js Zero Duplicate Alternatives in 4-Slot Poster Grid
