@@ -1127,57 +1127,79 @@ def parse_baoboxs():
 
 
 def fetch_and_write_hotlist(hotlist_path):
-    raw_json = fetch_text(
-        "https://www.baoboxs.com/api/utility/proxy/hotlist",
-        timeout=15,
-        retries=2,
-        extra_headers={
-            "Referer": "https://www.baoboxs.com/",
-            "Accept": "application/json,text/plain,*/*",
-        },
-    )
-    payload = json.loads(raw_json)
     platforms = []
-    for entry in payload.get("data") or []:
-        cfg = entry.get("config") or {}
-        pid = str(cfg.get("platformId") or "").strip()
-        pname = strip_tags(cfg.get("platformName") or pid)
-        if not pid or not pname:
-            continue
-        norm_items = []
-        for it in (entry.get("items") or [])[:30]:
-            title = strip_tags(it.get("title") or "")
-            url = normalize_url(it.get("url") or "")
-            if not title or not url:
+    upstream_err = ""
+    try:
+        raw_json = fetch_text(
+            "https://www.baoboxs.com/api/utility/proxy/hotlist",
+            timeout=15,
+            retries=2,
+            extra_headers={
+                "Referer": "https://www.baoboxs.com/",
+                "Accept": "application/json,text/plain,*/*",
+            },
+        )
+        payload = json.loads(raw_json)
+        for entry in payload.get("data") or []:
+            cfg = entry.get("config") or {}
+            pid = str(cfg.get("platformId") or "").strip()
+            pname = strip_tags(cfg.get("platformName") or pid)
+            if not pid or not pname:
                 continue
-            norm_items.append({
-                "title": title,
-                "url": url,
-                "hot_value": str(it.get("hotValue") or ""),
-                "is_hot": bool(it.get("isHot")),
-                "is_new": bool(it.get("isNew")),
-                "is_rising": bool(it.get("isRising")),
+            norm_items = []
+            for it in (entry.get("items") or [])[:30]:
+                title = strip_tags(it.get("title") or "")
+                url = normalize_url(it.get("url") or "")
+                if not title or not url:
+                    continue
+                norm_items.append({
+                    "title": title,
+                    "url": url,
+                    "hot_value": str(it.get("hotValue") or ""),
+                    "is_hot": bool(it.get("isHot")),
+                    "is_new": bool(it.get("isNew")),
+                    "is_rising": bool(it.get("isRising")),
+                })
+            if not norm_items:
+                continue
+            platforms.append({
+                "id": pid,
+                "name": pname,
+                "short_name": strip_tags(cfg.get("platformShortName") or pname),
+                "icon": safe_icon_url(cfg.get("iconUrl") or ""),
+                "color": str(cfg.get("color") or "#0071e3"),
+                "updated_at": str(cfg.get("lastUpdateTime") or ""),
+                "items": norm_items,
             })
-        if not norm_items:
-            continue
-        platforms.append({
-            "id": pid,
-            "name": pname,
-            "short_name": strip_tags(cfg.get("platformShortName") or pname),
-            "icon": safe_icon_url(cfg.get("iconUrl") or ""),
-            "color": str(cfg.get("color") or "#0071e3"),
-            "updated_at": str(cfg.get("lastUpdateTime") or ""),
-            "items": norm_items,
-        })
+        if len(platforms) < 5:
+            upstream_err = f"hotlist returned only {len(platforms)} valid platforms (<5)"
+    except Exception as e:
+        upstream_err = str(e)
 
-    if not platforms:
-        raise RuntimeError("hotlist returned 0 valid platforms")
+    data = None
+    if len(platforms) >= 5:
+        data = {
+            "generated_at": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).isoformat(timespec="seconds"),
+            "platforms_count": len(platforms),
+            "platforms": platforms,
+        }
+    else:
+        live_base = (os.environ.get("CF_LIVE_URL") or "https://dlzbkj-ai.pages.dev").rstrip("/")
+        fallback_url = f"{live_base}/data/hotlist.json"
+        print(f"[WARN] hotlist upstream failed ({upstream_err}); attempting fallback from {fallback_url} ...")
+        try:
+            live_raw = fetch_text(fallback_url, timeout=15, retries=2)
+            live_data = json.loads(live_raw)
+            live_plats = live_data.get("platforms") if isinstance(live_data, dict) else None
+            if isinstance(live_plats, list) and len(live_plats) >= 5:
+                data = live_data
+                platforms = live_plats
+                print(f"[WARN] hotlist reused {len(platforms)} platforms from live fallback")
+        except Exception as fe:
+            print(f"[WARN] hotlist live fallback failed: {fe}")
 
-    data = {
-        "generated_at": datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=8))).isoformat(timespec="seconds"),
-        "platforms_count": len(platforms),
-        "platforms": platforms,
-    }
+    if data is None:
+        raise RuntimeError(upstream_err or "hotlist returned 0 valid platforms")
     out_dir = os.path.dirname(os.path.abspath(hotlist_path))
     os.makedirs(out_dir, exist_ok=True)
     tmp_path = hotlist_path + ".tmp"
