@@ -522,6 +522,23 @@ def main():
     check("E03b High-intent /vs/dify-vs-coze/ renders #enterprise-deploy CTA",
           'id="enterprise-deploy"' in vs_b2b_html and "企业 AI 知识库" in vs_b2b_html)
 
+    search_scene_html = open(os.path.join(web_dir, "scene", "ai-search-engines", "index.html"), encoding="utf-8").read()
+    vs_search_path = os.path.join(vs_root, "perplexity-vs-genspark", "index.html")
+    vs_search_html = open(vs_search_path, encoding="utf-8").read() if os.path.isfile(vs_search_path) else ""
+    daily_hub_html = open(os.path.join(web_dir, "daily", "index.html"), encoding="utf-8").read()
+    check("E03c /scene/ai-search-engines/ & /vs/perplexity-vs-genspark/ render #search-kit with disclosed CPS + /partner/",
+          'id="search-kit"' in search_scene_html
+          and "/go/immersivetranslate" in search_scene_html
+          and "/go/cloud-siliconflow" in search_scene_html
+          and 'rel="sponsored noopener noreferrer"' in search_scene_html
+          and 'id="search-kit"' in vs_search_html)
+    check("E03d /daily/ hub renders partner claim-banner & llms.txt includes MCP Quick Recipes with 0 /go/ links",
+          'class="claim-banner"' in daily_hub_html
+          and "../partner/" in daily_hub_html
+          and "Quick Recipes" in llms_txt
+          and 'get_tool_alternatives({"tool": "Perplexity"' in llms_txt
+          and "/go/" not in llms_txt)
+
     # Check single H1 & unified CSS versions on generated pages + handwritten HTML if enabled
     h1_pages = [
         os.path.join(web_dir, "category", "index.html"),

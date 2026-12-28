@@ -974,15 +974,16 @@ def build_flagship_tool_pages(
         )
 
         claim_banner_html = ""
-        if is_tier1:
+        show_partner = SITE_CFG.get("commercial", {}).get("show_partner_nav", True)
+        if is_tier1 and show_partner:
             claim_qs = urllib.parse.urlencode({"tool": name, "url": url, "type": "featured_slot"})
             claim_banner_html = f"""
     <aside class="claim-banner" aria-label="官方认领与精选推广">
       <div class="claim-banner__body">
         <p class="claim-banner__title">你是 {esc(name)} 的开发团队或官方运营？</p>
-        <p class="claim-banner__desc">可免费认领更新产品介绍与直连图标，或申请首页 / 同赛道分类精选赞助位（早鸟 ¥99/周起）。</p>
+        <p class="claim-banner__desc">免费认领更新介绍与图标，挂本站 SVG 徽章享 +80 排序加权；亦开放同赛道早鸟精选赞助位（¥99/周起，附 D1 真实去重点击数据）。</p>
       </div>
-      <a class="btn-secondary" href="../../partner/?{esc(claim_qs)}#partnerContact">官方认领 / 精选推广 →</a>
+      <a class="btn-secondary" href="../../partner/?{esc(claim_qs)}#partnerContact" data-track-source="tool-claim">官方认领 / 精选推广 →</a>
     </aside>"""
 
         hero_out_href, hero_out_rel, hero_out_title, _ = resolve_outbound_link(
@@ -1040,7 +1041,7 @@ def build_flagship_tool_pages(
           </tbody>
         </table>
       </div>
-    </section>{sib_sec_html}{vs_sec_html}
+    </section>{sib_sec_html}{vs_sec_html}{claim_banner_html}
 
     <section class="seo-section" aria-labelledby="tool-faq-heading">
       <div class="seo-section__head">
@@ -1049,7 +1050,7 @@ def build_flagship_tool_pages(
       <div class="faq-list">
 {faq_html}
       </div>
-    </section>{claim_banner_html}"""
+    </section>"""
 
         sw_app = {
             "@type": "SoftwareApplication",
@@ -1558,6 +1559,19 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
             f'<a class="cat-pill" href="../../category/{c["slug"]}/">{esc(c["display"])}工具</a>'
             for c in CATEGORY_CONFIG[:6]
         )
+        show_partner = SITE_CFG.get("commercial", {}).get("show_partner_nav", True)
+        daily_partner_banner = (
+            """
+    <aside class="claim-banner" aria-label="AI 产品免费收录与早鸟推广">
+      <div class="claim-banner__body">
+        <p class="claim-banner__title">发布了新 AI 产品，想触达每日早报核心开发者？</p>
+        <p class="claim-banner__desc">永久免费提交收录并同步接入全站搜索与远程 MCP；挂站长 SVG 徽章享 +80 分置顶，或预约早鸟精选赞助位（¥99/周起）。</p>
+      </div>
+      <a class="btn-secondary" href="../../partner/?type=featured_slot#partnerContact" data-track-source="daily-partner">免费收录 / 预约赞助 →</a>
+    </aside>"""
+            if show_partner
+            else ""
+        )
 
         main_html = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
       <ol>
@@ -1573,7 +1587,7 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
       <p class="seo-hero__desc">自动聚合当日国内外大模型权重开源、智能体工程、多模态应用与芯片算力核心动态，3 分钟速览全天 AI 关键进展。</p>
       <div class="seo-hero__stats">
         <span class="stat-pill">本期收录 <strong>{len(entries)} 条</strong></span>
-        <a class="btn-secondary" href="../../news/" style="padding:6px 14px;font-size:13px;">前往实时资讯流 →</a>
+        <a class="btn-secondary btn-compact" href="../../news/">前往实时资讯流 →</a>
       </div>
     </section>
 
@@ -1583,7 +1597,7 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
 
     <nav class="daily-pager" aria-label="早报上下期翻页">
       {"".join(pager_links)}
-    </nav>
+    </nav>{daily_partner_banner}
 
     <section class="seo-section" aria-labelledby="rel-cats">
       <div class="seo-section__head">
@@ -1661,6 +1675,18 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
       </a>""")
 
     daily_hub_url = f"{base_url}/daily/"
+    hub_partner_banner = (
+        """
+    <aside class="claim-banner" aria-label="AI 产品免费收录与早鸟推广">
+      <div class="claim-banner__body">
+        <p class="claim-banner__title">发布新 AI 工具或希望面向早报读者做精选曝光？</p>
+        <p class="claim-banner__desc">永久免费开放提交收录与远程 MCP 检索；挂本站 SVG 徽章自动 +80 分加权，或预约早鸟精选赞助位（¥99/周起，每赛道限 2 席）。</p>
+      </div>
+      <a class="btn-secondary" href="../partner/?type=featured_slot#partnerContact" data-track-source="daily-hub-partner">免费收录 / 商务合作 →</a>
+    </aside>"""
+        if SITE_CFG.get("commercial", {}).get("show_partner_nav", True)
+        else ""
+    )
     daily_hub_main = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
       <ol>
         <li><a href="../">首页</a></li>
@@ -1673,14 +1699,14 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
       <h1 class="seo-hero__title">每日 AI 行业早报归档（共 {len(sorted_dates)} 期）</h1>
       <p class="seo-hero__desc">按日期沉淀每日大模型开源、AI Agent 架构、多模态生成与算力产业重点快讯，方便回溯近期技术脉络。</p>
       <div class="seo-hero__stats">
-        <a class="btn-primary" href="../news/" style="padding:6px 14px;font-size:13px;">查看 24 小时实时快讯流 →</a>
-        <a class="btn-secondary" href="../feed.xml" style="padding:6px 14px;font-size:13px;">RSS 订阅源</a>
+        <a class="btn-primary btn-compact" href="../news/">查看 24 小时实时快讯流 →</a>
+        <a class="btn-secondary btn-compact" href="../feed.xml">RSS 订阅源</a>
       </div>
     </section>
 
     <section class="daily-archive-grid" aria-label="历史早报列表">
 {chr(10).join(archive_cards)}
-    </section>"""
+    </section>{hub_partner_banner}"""
 
     daily_hub_ld = {
         "@context": "https://schema.org",
@@ -2060,7 +2086,19 @@ def write_llms_files(web_dir, base_url, by_cat, news_data, sorted_dates, total_i
         f"- [每日 AI 早报历史归档]({base_url}/daily/): 按日沉淀 AI 行业核心进展摘要",
         f"- [全网实时热榜]({base_url}/moyu/): 聚合 GitHub、掘金、少数派、36氪、知乎、B站等 14 平台热榜",
         f"- [关于我们与收录标准]({base_url}/about/): 平台原则、多源清洗机制、免责声明与商务合作说明",
+        *(
+            [f"- [商务合作与官方免费收录]({base_url}/partner/): 面向 AI 产品团队开放免费提交、SVG 徽章加权（+80 分）、MCP 索引对接与早鸟精选赞助位"]
+            if SITE_CFG.get("commercial", {}).get("show_partner_nav", True)
+            else []
+        ),
         f"- [完整大模型语料索引 (llms-full.txt)]({base_url}/llms-full.txt): 包含各赛道 Top 25 代表工具详情与最新快讯摘要",
+        "",
+        "## 大模型 / Agent 常用 MCP 调用示例 (Quick Recipes)",
+        "",
+        f"- AI 搜索引擎国内平替查询：`get_tool_alternatives({{\"tool\": \"Perplexity\", \"prefer_domestic\": true}})`（对比专题：{base_url}/scene/ai-search-engines/ · {base_url}/vs/perplexity-vs-genspark/）",
+        f"- AI 内容检测与学术写作平替：`get_tool_alternatives({{\"tool\": \"GPTZero\", \"prefer_domestic\": false}})`（对比专题：{base_url}/scene/academic-paper-ai/ · {base_url}/vs/originality-vs-gptzero/）",
+        f"- 国内大模型 API 网关与开发工具：`search_ai_tools({{\"query\": \"大模型 API\", \"region\": \"domestic\", \"limit\": 8}})`（横评参考：{base_url}/vs/cloud-siliconflow-vs-openrouter/）",
+        f"- 每日最新 AI 行业快讯速览：`get_latest_ai_news({{\"limit\": 10}})`（归档页：{base_url}/daily/）",
         "",
         f"## {cat_count} 大垂直分类专题页",
         "",

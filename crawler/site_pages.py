@@ -457,6 +457,77 @@ def build_featured_solutions_section(cfg, rel_root="./", scene_slug="", active_a
         </div>
       </section>"""
 
+    if scene_slug == "ai-search-engines":
+        it_item = {"id": "", "slug": "immersivetranslate", "url": "https://immersivetranslate.com", "domain": "immersivetranslate.com"}
+        it_href, it_rel, _, it_aff = resolve_outbound_link(
+            it_item,
+            active_affiliates=active_affiliates,
+            rel_root=rel_root,
+            source_path="/scene/ai-search-engines/immersive",
+        )
+        sf_item = {"id": "", "slug": "cloud-siliconflow", "url": "https://cloud.siliconflow.cn", "domain": "cloud.siliconflow.cn"}
+        sf_href, sf_rel, _, sf_aff = resolve_outbound_link(
+            sf_item,
+            active_affiliates=active_affiliates,
+            rel_root=rel_root,
+            source_path="/scene/ai-search-engines/siliconflow",
+        )
+        it_hint = "沉浸式翻译 · 官方合作通道（直达不加价）" if it_aff else "沉浸式翻译官方网站"
+        sf_hint = "硅基流动 SiliconCloud · 官方合作通道" if sf_aff else "硅基流动官方算力平台"
+        partner_slot = f"{rel_root}partner/?type=featured_slot#partnerContact"
+        return f"""      <section class="seo-section" id="search-kit" aria-labelledby="searchKitHeading">
+        <div class="seo-section__head">
+          <h2 class="seo-section__title" id="searchKitHeading">AI 搜索提效搭档与高性价比模型算力</h2>
+          <a class="cat-section__more" href="{partner_slot}">AI 搜索团队官方认领 / 合作 →</a>
+        </div>
+        <div class="plan-grid">
+          <article class="plan-card">
+            <header class="plan-card__head">
+              <div class="plan-card__chips">
+                <span class="tag-chip tag-chip--freemium">跨语种检索刚需</span>
+                <span class="tag-chip">双语对照</span>
+              </div>
+              <h3 class="plan-card__title"><a class="card-link" href="{esc(it_href)}" target="_blank" rel="{it_rel}" data-track-source="scene-search-immersive">沉浸式翻译 · Perplexity / 海外 AI 搜索双语阅读伴侣</a></h3>
+            </header>
+            <p class="plan-card__desc">一键将海外 AI 搜索引擎返回的英文信源、学术论文与技术文档转为双语对照视图，支持 PDF 与网页实时对照，大幅提升深度调研效率。</p>
+            <footer class="plan-card__foot">
+              <span class="region-hint">{it_hint}</span>
+              <span class="compare-table__link">前往官网体验 ↗</span>
+            </footer>
+          </article>
+
+          <article class="plan-card">
+            <header class="plan-card__head">
+              <div class="plan-card__chips">
+                <span class="tag-chip tag-chip--freemium">国内直连 API</span>
+                <span class="tag-chip">自建搜索后端</span>
+              </div>
+              <h3 class="plan-card__title"><a class="card-link" href="{esc(sf_href)}" target="_blank" rel="{sf_rel}" data-track-source="scene-search-siliconflow">硅基流动 SiliconCloud · DeepSeek / Qwen 联网检索与推理 API</a></h3>
+            </header>
+            <p class="plan-card__desc">完全兼容 OpenAI API 协议，国内网络低延迟直连调用满血 DeepSeek、Qwen 等主流开源模型，适合搭建团队私有 AI 搜索与知识库问答。</p>
+            <footer class="plan-card__foot">
+              <span class="region-hint">{sf_hint}</span>
+              <span class="compare-table__link">领取 API 算力 ↗</span>
+            </footer>
+          </article>
+
+          <article class="plan-card">
+            <header class="plan-card__head">
+              <div class="plan-card__chips">
+                <span class="tag-chip tag-chip--oss">早鸟每赛道限 2 席</span>
+                <span class="tag-chip">精准选型流量</span>
+              </div>
+              <h3 class="plan-card__title"><a class="card-link" href="{partner_slot}" data-track-source="scene-search-partner">AI 搜索 / RAG 产品官方认领与专题精选赞助位</a></h3>
+            </header>
+            <p class="plan-card__desc">免费提交收录并同步进入远程 MCP 索引；挂入本站 SVG 徽章自动 +80 分置顶，或申请本专题早鸟精选位（¥99/周起，可查真实去重点击）。</p>
+            <footer class="plan-card__foot">
+              <span class="region-hint">规范标注 rel="sponsored"</span>
+              <span class="compare-table__link">查看合作方案 →</span>
+            </footer>
+          </article>
+        </div>
+      </section>"""
+
     if not scene_slug:
         academic_href = f"{rel_root}scene/academic-paper-ai/#research-kit"
         return f"""      <section class="seo-section" aria-labelledby="homeSolutionsHeading">

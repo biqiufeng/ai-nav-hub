@@ -829,6 +829,21 @@ CURATED_VS_ANCHOR_DOMAINS = [
     ("immersivetranslate.com", "deepl.com"),
     ("originality.ai", "gptzero.me"),
     ("copyleaks.com", "originality.ai"),
+    # Weekly growth batch: high-click AI search, AI detector & multi-model API/Agent CPS pairs
+    ("perplexity.ai", "genspark.ai"),
+    ("perplexity.ai", "you.com"),
+    ("felo.ai", "genspark.ai"),
+    ("metaso.cn", "genspark.ai"),
+    ("originality.ai", "aiseo.ai"),
+    ("cloud.siliconflow.cn", "openrouter.ai"),
+    ("workbuddy.ai", "dify.ai"),
+]
+
+# Optional community-approved VS pairs (rendered whenever D1-synced tools exist; never breaks offline I11a)
+OPTIONAL_COMMUNITY_VS_PAIRS = [
+    ("originality.ai", "codaone.ai"),
+    ("codaone.ai", "gptzero.me"),
+    ("cloud.siliconflow.cn", "keeprouter.com"),
 ]
 
 
@@ -894,7 +909,7 @@ def build_vs_pages(
             if dom and _prefer_anchor(all_flagship_by_key.get(dom), it):
                 all_flagship_by_key[dom] = it
 
-    for ka, kb in CURATED_VS_ANCHOR_DOMAINS:
+    for ka, kb in list(CURATED_VS_ANCHOR_DOMAINS) + list(OPTIONAL_COMMUNITY_VS_PAIRS):
         ia = all_flagship_by_key.get(ka)
         ib = all_flagship_by_key.get(kb)
         if ia and ib:
@@ -1051,10 +1066,15 @@ def build_vs_pages(
         )
         vs_solution_sec = ""
         if solution_html_fn:
-            if cfg["cat"] in ("Agent与自动化", "编程开发"):
-                vs_solution_sec = solution_html_fn(rel_root="../../", scene_slug="ai-agent-mcp")
-            elif cfg["cat"] == "学习知识库" or _SC_ACADEMIC_RE.search(f"{na} {nb}"):
+            sub_a = _vs_sub_intent(a)
+            sub_b = _vs_sub_intent(b)
+            pair_probe = f"{na} {nb} {a.get('domain', '')} {b.get('domain', '')}"
+            if sub_a == "ai_search" or sub_b == "ai_search" or _SC_SEARCH_RE.search(pair_probe):
+                vs_solution_sec = solution_html_fn(rel_root="../../", scene_slug="ai-search-engines")
+            elif cfg["cat"] == "学习知识库" or sub_a == "ai_detector" or sub_b == "ai_detector" or _SC_ACADEMIC_RE.search(f"{na} {nb}"):
                 vs_solution_sec = solution_html_fn(rel_root="../../", scene_slug="academic-paper-ai")
+            elif cfg["cat"] in ("Agent与自动化", "编程开发"):
+                vs_solution_sec = solution_html_fn(rel_root="../../", scene_slug="ai-agent-mcp")
         vs_solution_block = f"\n{vs_solution_sec}\n" if vs_solution_sec else ""
 
         main_html = f"""    <nav class="breadcrumb" aria-label="面包屑导航">
