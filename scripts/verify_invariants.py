@@ -548,9 +548,10 @@ def main():
           and "Quick Recipes" in llms_txt
           and 'get_tool_alternatives({"tool": "Perplexity"' in llms_txt
           and "/go/" not in llms_txt)
-    check("E03e Lightweight WeChat OA ('智舶秋枫AI') lead cards render on /scene/, /vs/, /daily/ & footer with declarative copy buttons",
+    check("E03e Lightweight WeChat OA ('智舶秋枫AI') lead cards render on /scene/, /vs/, /daily/ & footer with QR and declarative copy buttons",
           'class="oa-lead-card"' in search_scene_html
           and "智舶秋枫AI" in search_scene_html
+          and "/wechat-oa-qr.jpg" in search_scene_html
           and 'command="--copy"' in search_scene_html
           and 'class="oa-lead-card"' in vs_search_html
           and 'class="oa-lead-card"' in daily_hub_html
