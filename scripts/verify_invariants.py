@@ -504,9 +504,13 @@ def main():
     check("E01b /scene/academic-paper-ai/ excludes misclassified non-academic tools (Replit/Voicemod)",
           ">Replit<" not in acad_html and ">Voicemod<" not in acad_html and "GPTZero" in acad_html and "Consensus" in acad_html)
     check("E03 Conversion CTAs live on /scene/academic-paper-ai/ and /partner/",
-          'id="research-kit"' in acad_html and "科研论文与出版级数据图表" in acad_html and "企业 AI 知识库与业务工作流定制" in partner_html)
+          'id="research-kit"' in acad_html
+          and "科研论文与出版级数据图表" in acad_html
+          and "极速通道 + 永久 DoFollow" in partner_html
+          and "GEO / MCP 认证收录包" in partner_html
+          and "企业 AI 知识库" in partner_html)
 
-    # E02-Engine + E03b Guardrails: /go/:slug affiliate auto-router + /vs/ contextual CTAs
+    # E02-Engine + E03b Guardrails: /go/:slug affiliate auto-router + verified DoFollow + /vs/ contextual CTAs
     from site_pages import load_active_affiliates, resolve_outbound_link
     aff_loaded = load_active_affiliates(REPO_ROOT)
     mock_active = {
@@ -515,8 +519,14 @@ def main():
     }
     h_on, r_on, t_on, s_on = resolve_outbound_link({"id": "t1", "url": "https://n8n.io", "domain": "n8n.io"}, {"t1": "n8n"}, mock_active, "../../", "/vs/dify-vs-coze/")
     h_off, r_off, _, s_off = resolve_outbound_link({"id": "t2", "url": "https://deepseek.com", "domain": "deepseek.com"}, {"t2": "deepseek"}, mock_active, "../../", "/")
-    check("E02-Engine Affiliate /go/:slug auto-router (active=sponsored /go/, inactive=canonical)",
-          aff_loaded["total_slots"] >= 30 and s_on and h_on == "../../go/n8n?src=/vs/dify-vs-coze/" and r_on == "sponsored noopener noreferrer" and "官方合作通道" in t_on and not s_off and h_off == "https://deepseek.com" and r_off == "noopener noreferrer")
+    h_df, r_df, _, s_df = resolve_outbound_link({"id": "t3", "url": "https://inkroom.ai", "domain": "inkroom.ai", "has_badge": True}, {"t3": "inkroom"}, mock_active, "../../", "/")
+    h_ft, r_ft, _, s_ft = resolve_outbound_link({"id": "t4", "url": "https://finestructure.ai", "domain": "finestructure.ai", "listing_plan": "fast_track"}, {"t4": "finestructure"}, mock_active, "../../", "/")
+    check("E02-Engine Affiliate /go/:slug auto-router + verified DoFollow (active=sponsored, verified=noopener, default=noreferrer)",
+          aff_loaded["total_slots"] >= 30
+          and s_on and h_on == "../../go/n8n?src=/vs/dify-vs-coze/" and r_on == "sponsored noopener noreferrer" and "官方合作通道" in t_on
+          and not s_off and h_off == "https://deepseek.com" and r_off == "noopener noreferrer"
+          and not s_df and h_df == "https://inkroom.ai" and r_df == "noopener"
+          and not s_ft and h_ft == "https://finestructure.ai" and r_ft == "noopener")
     vs_b2b_path = os.path.join(vs_root, "dify-vs-coze", "index.html")
     vs_b2b_html = open(vs_b2b_path, encoding="utf-8").read() if os.path.isfile(vs_b2b_path) else ""
     check("E03b High-intent /vs/dify-vs-coze/ renders #enterprise-deploy CTA",
@@ -566,10 +576,10 @@ def main():
         cnt = len(re.findall(r"<h1\b", txt, re.I))
         if cnt != 1:
             h1_bad.append((os.path.relpath(hp, web_dir), cnt))
-        if "styles.css?v=19" not in txt or "seo-geo.css?v=12" not in txt:
+        if "styles.css?v=20" not in txt or "seo-geo.css?v=12" not in txt:
             ver_bad.append(os.path.relpath(hp, web_dir))
     check("I10c Strictly 1 <h1> per page across hubs/subpages", len(h1_bad) == 0, str(h1_bad))
-    check("I10d Unified CSS asset versions (styles.css?v=19, seo-geo.css?v=12)", len(ver_bad) == 0, str(ver_bad))
+    check("I10d Unified CSS asset versions (styles.css?v=20, seo-geo.css?v=12)", len(ver_bad) == 0, str(ver_bad))
 
     if not args.skip_handwritten_assets:
         nav_bad = []
@@ -582,9 +592,9 @@ def main():
         ]:
             if os.path.isfile(jf):
                 jt = open(jf, encoding="utf-8").read()
-                if "nav.js?v=11" not in jt:
+                if "nav.js?v=12" not in jt:
                     nav_bad.append(os.path.relpath(jf, REPO_ROOT))
-        check("I10e Unified nav.js?v=11 across all JS entrypoints", len(nav_bad) == 0, str(nav_bad))
+        check("I10e Unified nav.js?v=12 across all JS entrypoints", len(nav_bad) == 0, str(nav_bad))
 
         seo_css = open(os.path.join(web_dir, "seo-geo.css"), encoding="utf-8").read()
         styles_css = open(os.path.join(web_dir, "styles.css"), encoding="utf-8").read()

@@ -270,6 +270,8 @@ def _normalize_approved_row(row):
     raw_cat = str(row.get("category") or "").strip()
     cat = raw_cat if raw_cat in VALID_CATEGORIES_SET else map_category(raw_cat, name, desc)
     key = dedupe_key(clean_url)
+    raw_plan = str(row.get("plan") or "").strip().lower()
+    listing_plan = raw_plan if raw_plan in ("fast_track", "geo_mcp") else ""
     return {
         "key": key,
         "id": hashlib.sha1(key.encode("utf-8")).hexdigest()[:12],
@@ -279,6 +281,7 @@ def _normalize_approved_row(row):
         "description": desc or f"{name}（{dom}）是一款面向「{cat}」场景的 AI 工具。",
         "category": cat,
         "has_badge": bool(row.get("has_badge")),
+        "listing_plan": listing_plan,
     }
 
 
@@ -310,6 +313,7 @@ def apply_approved_submissions(catalog, approved_rows, elapsed_s=0.0, icon_fetch
                 continue
             it["sources"] = srcs
             it.pop("has_badge", None)
+            it.pop("listing_plan", None)
             kept_items.append(it)
             continue
 
@@ -325,6 +329,10 @@ def apply_approved_submissions(catalog, approved_rows, elapsed_s=0.0, icon_fetch
                 it["has_badge"] = True
             else:
                 it.pop("has_badge", None)
+            if row.get("listing_plan"):
+                it["listing_plan"] = row["listing_plan"]
+            else:
+                it.pop("listing_plan", None)
             # If this entry is maintained exclusively from D1, mirror the latest D1 fields cleanly
             if srcs == [COMMUNITY_SOURCE_ID]:
                 it["name"] = row["name"]
@@ -364,6 +372,8 @@ def apply_approved_submissions(catalog, approved_rows, elapsed_s=0.0, icon_fetch
         }
         if row["has_badge"]:
             new_item["has_badge"] = True
+        if row.get("listing_plan"):
+            new_item["listing_plan"] = row["listing_plan"]
         kept_items.append(new_item)
 
     out = dict(catalog)

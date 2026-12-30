@@ -680,6 +680,47 @@ async function run() {
   assert.equal(d1Sec.state.submissions.length, 1);
   assert.ok(d1Sec.state.submissions[0].bound.includes("founder@example.com"), "Submitter contact must persist to D1");
 
+  // Paid plan (fast_track / geo_mcp) MUST require contact and auto-mirror a partner_inquiries lead + order_ref
+  const d1Paid = makeMockD1();
+  const subPaidNoContact = await submitPost({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "FastAI",
+        url: "https://fastai-demo.example/",
+        category: "图像设计",
+        description: "AI 图像生成与编辑工具，支持实时工作流",
+        plan: "fast_track",
+      }),
+    }),
+    env: { DB: d1Paid.db },
+  });
+  assert.equal(subPaidNoContact.status, 400, "Paid plan submission without contact MUST return 400");
+
+  const subPaidOk = await submitPost({
+    request: new Request("https://dlzbkj-ai.pages.dev/api/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: "FastAI",
+        url: "https://fastai-demo.example/",
+        category: "图像设计",
+        description: "AI 图像生成与编辑工具，支持实时工作流",
+        contact: "founder@fastai-demo.example",
+        plan: "geo_mcp",
+      }),
+    }),
+    env: { DB: d1Paid.db },
+  });
+  assert.equal(subPaidOk.status, 200);
+  const subPaidJson = await subPaidOk.json();
+  assert.equal(subPaidJson.plan, "geo_mcp");
+  assert.match(String(subPaidJson.order_ref || ""), /^GM-\d+$/, "GEO/MCP plan MUST return GM-<id> order_ref");
+  assert.equal(d1Paid.state.submissions.length, 1);
+  assert.equal(d1Paid.state.inquiries.length, 1, "Paid plan submission MUST mirror a lead into partner_inquiries");
+  assert.equal(d1Paid.state.inquiries[0].type, "geo_mcp");
+
   // Test POST /api/partner-inquiry validation, honeypot, insert & rate-limit
   const inqBad = await inquiryPost({
     request: new Request("https://dlzbkj-ai.pages.dev/api/partner-inquiry", {

@@ -13,7 +13,7 @@ import {
   initSubmitToolDialog,
   queueToolClickBeacon,
   yieldToMain,
-} from "./nav.js?v=11";
+} from "./nav.js?v=12";
 import {
   formatAccessLabel,
   expandSearchQuery,

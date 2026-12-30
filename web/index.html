@@ -34,11 +34,11 @@
   <meta name="twitter:image" content="https://dlzbkj-ai.pages.dev/og-cover.png?v=2">
   <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png?v=5">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=5">
-  <link rel="stylesheet" href="./styles.css?v=19">
+  <link rel="stylesheet" href="./styles.css?v=20">
   <link rel="stylesheet" href="./seo-geo.css?v=12">
   <link rel="alternate" type="application/rss+xml" title="AI 导航聚合站 · 每日 AI 资讯 RSS" href="https://dlzbkj-ai.pages.dev/feed.xml">
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"AI 导航聚合站","alternateName":"AI Nav Hub","url":"https://dlzbkj-ai.pages.dev/","description":"纯净直连 · 国内外主流 AI 工具、每日早报与 Agent 开放检索平台（收录 7,877 款已清洗 AI 工具）。","inLanguage":"zh-CN","publisher":{"@type":"Organization","name":"AI 导航聚合站","url":"https://dlzbkj-ai.pages.dev/about/"},"potentialAction":{"@type":"SearchAction","target":"https://dlzbkj-ai.pages.dev/?q={search_term_string}","query-input":"required name=search_term_string"}},{"@type":"ItemList","name":"AI 工具 9 大核心分类专题","itemListElement":[{"@type":"ListItem","position":1,"name":"AI 对话写作工具大全","url":"https://dlzbkj-ai.pages.dev/category/chat-writing/"},{"@type":"ListItem","position":2,"name":"AI 编程开发工具大全","url":"https://dlzbkj-ai.pages.dev/category/coding/"},{"@type":"ListItem","position":3,"name":"AI 图像设计工具大全","url":"https://dlzbkj-ai.pages.dev/category/image-design/"},{"@type":"ListItem","position":4,"name":"AI 视频音频工具大全","url":"https://dlzbkj-ai.pages.dev/category/video-audio/"},{"@type":"ListItem","position":5,"name":"AI 办公效率工具大全","url":"https://dlzbkj-ai.pages.dev/category/office-productivity/"},{"@type":"ListItem","position":6,"name":"AI Agent与自动化工具大全","url":"https://dlzbkj-ai.pages.dev/category/agents-automation/"},{"@type":"ListItem","position":7,"name":"AI 学习知识库工具大全","url":"https://dlzbkj-ai.pages.dev/category/learning-knowledge/"},{"@type":"ListItem","position":8,"name":"AI 新品速递工具大全","url":"https://dlzbkj-ai.pages.dev/category/new-releases/"},{"@type":"ListItem","position":9,"name":"AI 其他工具大全","url":"https://dlzbkj-ai.pages.dev/category/other-tools/"}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"AI 导航聚合站收录了哪些 AI 工具？是否收费或有侵入式广告？","acceptedAnswer":{"@type":"Answer","text":"本站每日自动聚合国内外 9 大主流公开目录并去重校验，剔除非 AI 与失效链接，当前共收录 7,877 款纯净 AI 工具（含国内可直连工具 1,619 款、海外主流工具 6,258 款，并为 7,877 款工具提供独立平替对比页），核心检索全程免登录、零弹窗。"}},{"@type":"Question","name":"如何快速查找国内可直连的免费 AI 工具或在浏览器地址栏直接搜索？","acceptedAnswer":{"@type":"Answer","text":"在首页切换「国内主流」标签或按「/」键即可秒级筛选；Chrome / Edge 用户还可在地址栏输入本站域名后按 Tab 键（OpenSearch）直接搜索全库，或点击页脚安装按钮将本站添加至电脑 Dock 栏 / 手机桌面。"}},{"@type":"Question","name":"如何通过 MCP 或 OpenAPI 在 Claude / Cursor / Cherry Studio 中直接检索本站工具库？","acceptedAnswer":{"@type":"Answer","text":"本站提供免鉴权 Streamable HTTP 远程 MCP 服务（https://dlzbkj-ai.pages.dev/api/mcp）与 OpenAPI 3.1.0 规范（https://dlzbkj-ai.pages.dev/openapi.json），支持大模型智能体实时调用 search_ai_tools 与 get_tool_alternatives 工具。"}}]}]}</script>
-  <script type="module" src="./app.js?v=27"></script>
+  <script type="module" src="./app.js?v=28"></script>
 </head>
 <body>
   <header class="top-bar site-header" id="topBar">
@@ -1799,17 +1799,17 @@
         <input type="text" name="website_hp" tabindex="-1" aria-hidden="true" autocomplete="off" class="sr-only">
         <div class="form-field">
           <label for="subToolName">工具名称 <span class="req-mark" aria-hidden="true">*</span></label>
-          <input id="subToolName" name="name" type="text" maxlength="60" enterkeyhint="next" required autofocus placeholder="例如：DeepSeek / 秘塔 AI 搜索">
+          <input id="subToolName" name="name" type="text" maxlength="60" enterkeyhint="next" required aria-invalid="false" autofocus placeholder="例如：DeepSeek / 秘塔 AI 搜索">
         </div>
 
         <div class="form-field">
           <label for="subToolUrl">官网链接 <span class="req-mark" aria-hidden="true">*</span></label>
-          <input id="subToolUrl" name="url" type="url" inputmode="url" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" required placeholder="https://example.com">
+          <input id="subToolUrl" name="url" type="url" inputmode="url" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" required aria-invalid="false" placeholder="https://example.com">
         </div>
 
         <div class="form-field">
           <label for="subToolCat">推荐分类</label>
-          <select id="subToolCat" name="category">
+          <select id="subToolCat" name="category" aria-invalid="false">
             <option value="对话写作">对话写作</option>
             <option value="编程开发">编程开发</option>
             <option value="图像设计">图像设计</option>
@@ -1824,12 +1824,58 @@
 
         <div class="form-field">
           <label for="subToolDesc">核心亮点简介 <span class="req-mark" aria-hidden="true">*</span></label>
-          <textarea id="subToolDesc" name="description" rows="3" maxlength="240" required placeholder="简述核心功能、适用人群与免费额度（200 字以内）"></textarea>
+          <textarea id="subToolDesc" name="description" rows="3" maxlength="240" required aria-invalid="false" placeholder="简述核心功能、适用人群与免费额度（200 字以内）"></textarea>
         </div>
 
+        <fieldset class="submit-tier-group">
+          <legend>选择收录通道</legend>
+          <div class="submit-tier-grid">
+            <label class="submit-tier-card" for="subPlanFree">
+              <input id="subPlanFree" type="radio" name="plan" value="free" checked>
+              <span class="submit-tier-card__body">
+                <span class="submit-tier-card__top">
+                  <span class="submit-tier-card__name">免费排队</span>
+                  <span class="submit-tier-card__price">¥0</span>
+                </span>
+                <span class="submit-tier-card__desc">3–7 天常规人工审核，标准目录收录</span>
+              </span>
+            </label>
+            <label class="submit-tier-card" for="subPlanBadge">
+              <input id="subPlanBadge" type="radio" name="plan" value="badge">
+              <span class="submit-tier-card__body">
+                <span class="submit-tier-card__top">
+                  <span class="submit-tier-card__name">徽章互换加急</span>
+                  <span class="submit-tier-card__price">¥0</span>
+                </span>
+                <span class="submit-tier-card__desc">挂本站徽章，24h 优先审核 + DoFollow +80 分</span>
+              </span>
+            </label>
+            <label class="submit-tier-card" for="subPlanFast">
+              <input id="subPlanFast" type="radio" name="plan" value="fast_track">
+              <span class="submit-tier-card__body">
+                <span class="submit-tier-card__top">
+                  <span class="submit-tier-card__name">极速通道 + VS 页<span class="submit-tier-card__tag">推荐</span></span>
+                  <span class="submit-tier-card__price">¥49 / $9</span>
+                </span>
+                <span class="submit-tier-card__desc">一次性买断 · 24h 上线 + 永久 DoFollow + 定制 1 篇竞品对比页</span>
+              </span>
+            </label>
+            <label class="submit-tier-card" for="subPlanGeo">
+              <input id="subPlanGeo" type="radio" name="plan" value="geo_mcp">
+              <span class="submit-tier-card__body">
+                <span class="submit-tier-card__top">
+                  <span class="submit-tier-card__name">GEO / MCP 认证包</span>
+                  <span class="submit-tier-card__price">¥129 / $19</span>
+                </span>
+                <span class="submit-tier-card__desc">含极速通道全部权益 + llms.txt 精选推荐 + 7 天分类试投</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
         <div class="form-field">
-          <label for="subToolContact">联系邮箱或微信 <span class="opt-mark">（选填 · 仅用于审核结果通知或官方认领，绝不公开）</span></label>
-          <input id="subToolContact" name="contact" type="text" maxlength="80" placeholder="name@example.com 或微信号">
+          <label for="subToolContact">联系邮箱或微信 <span class="req-mark" id="subContactReqMark" aria-hidden="true" hidden>*</span><span class="opt-mark" id="subContactHint">（选填 · 用于审核上线通知，绝不公开）</span></label>
+          <input id="subToolContact" name="contact" type="text" maxlength="80" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" aria-invalid="false" placeholder="name@example.com 或微信号">
         </div>
 
         <p class="submit-form__error" id="subFormError" role="status" aria-live="polite"></p>
@@ -1838,7 +1884,7 @@
 
         <div class="tool-dialog__actions submit-form__actions">
           <button class="btn-primary" id="subPrimaryBtn" type="submit">
-            免登录一键提交收录
+            免登录一键提交（免费排队）
           </button>
           <span class="copy-wrap">
             <button class="btn-secondary copy-button" id="subCopyBtn" type="button" command="--copy" commandfor="subMarkdownSnippet">复制收录信息</button>
@@ -1847,10 +1893,10 @@
           <button class="btn-secondary" id="subGithubBtn" type="button">GitHub Issue 备份提交</button>
         </div>
 
-        <details class="faq-item" style="margin-top:12px;">
-          <summary style="padding:10px 14px;font-size:13px;">获取「已收录徽章」官网嵌入代码（自动检测置顶审核）</summary>
+        <details class="faq-item" id="subBadgeDetails" style="margin-top:12px;">
+          <summary style="padding:10px 14px;font-size:13px;">获取「已收录徽章」官网嵌入代码（免费解锁 24h 加急 + DoFollow +80 分）</summary>
           <div class="faq-item__body" style="padding:10px 14px;">
-            <p style="margin:0 0 8px;font-size:12.5px;">将以下徽章代码添加至贵站页脚或 README，提交时注明即可获得优先展示：</p>
+            <p style="margin:0 0 8px;font-size:12.5px;">将以下徽章代码添加至贵站页脚或 README，提交时系统将自动检出并置顶审核、解锁官网 DoFollow 直链：</p>
             <pre class="sr-only"><code id="subBadgeCode">&lt;a href="https://dlzbkj-ai.pages.dev/" target="_blank" rel="noopener"&gt;&lt;img src="https://dlzbkj-ai.pages.dev/badge.svg" alt="已收录于 AI 导航聚合站" width="212" height="36"&gt;&lt;/a&gt;</code></pre>
             <span class="copy-wrap">
               <button class="btn-secondary copy-button" type="button" command="--copy" commandfor="subBadgeCode" style="padding:6px 12px;font-size:12.5px;">一键复制 SVG 徽章代码</button>

@@ -309,18 +309,24 @@ def load_active_affiliates(repo_root):
 def resolve_outbound_link(item, slug_by_id=None, active_affiliates=None, rel_root="", source_path=""):
     """Resolve outbound CTA href/rel/title for static HTML pages.
 
-    - Inactive or non-partner tools: pure canonical official URL (`rel="noopener noreferrer"`).
     - Active affiliate tools (enabled=true & non-empty https affiliateUrl):
       routes via `{rel_root}go/{aff_slug}` with `rel="sponsored noopener noreferrer"` and disclosure title.
+    - Verified community-approved tools (has_badge or paid fast_track / geo_mcp listing_plan):
+      clean DoFollow canonical official URL (`rel="noopener"`, preserves referral attribution).
+    - Other non-partner tools: pure canonical official URL (`rel="noopener noreferrer"`).
     """
     url = (item.get("url") or "#").strip()
+    is_verified_dofollow = bool(
+        item.get("has_badge") or item.get("listing_plan") in ("fast_track", "geo_mcp")
+    )
+    default_rel = "noopener" if is_verified_dofollow else "noopener noreferrer"
     if not active_affiliates:
-        return url, "noopener noreferrer", "", False
+        return url, default_rel, "", False
 
     by_slug = active_affiliates.get("by_slug") or {}
     by_host = active_affiliates.get("by_host") or {}
     if not by_slug and not by_host:
-        return url, "noopener noreferrer", "", False
+        return url, default_rel, "", False
 
     tid = item.get("id") or ""
     tslug = ((slug_by_id or {}).get(tid) or item.get("slug") or "").strip().lower()
@@ -329,7 +335,7 @@ def resolve_outbound_link(item, slug_by_id=None, active_affiliates=None, rel_roo
         host = _norm_host(item.get("domain") or url)
         entry = by_host.get(host)
     if not entry:
-        return url, "noopener noreferrer", "", False
+        return url, default_rel, "", False
 
     go_href = f"{rel_root}go/{entry['slug']}"
     if source_path and source_path.startswith("/"):
@@ -988,22 +994,22 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
 
     <section class="seo-section" aria-labelledby="partnerPlansHeading">
       <div class="seo-section__head">
-        <h2 class="seo-section__title" id="partnerPlansHeading">四种轻量合作与企业落地方式（零弹窗、不打扰普通用户）</h2>
-        <p class="seo-section__sub">全部商业链接规范标注 rel=&quot;sponsored&quot;，保障长期 SEO 与用户体验</p>
+        <h2 class="seo-section__title" id="partnerPlansHeading">四种轻量增长与合作方式（零弹窗、一次性买断可选）</h2>
+        <p class="seo-section__sub">赞助曝光位规范标注 rel=&quot;sponsored&quot;；认证与徽章互换直链解锁永久 DoFollow</p>
       </div>
       <div class="plan-grid">
         <article class="plan-card">
           <header class="plan-card__head">
-            <span class="tag-chip tag-chip--free">方案一 · 免费收录 / 徽章互换</span>
-            <h3 class="plan-card__title">官方收录校准与徽章置顶</h3>
+            <span class="tag-chip tag-chip--free">方案一 · 免费收录 / 徽章换 DoFollow</span>
+            <h3 class="plan-card__title">官方免费收录与徽章加权</h3>
             <div class="plan-price">¥0 <small>/ 永久免费</small></div>
           </header>
           <div>
-            <p class="plan-card__desc">面向独立开发者与初创 AI 产品：永久免费开放提交。若在贵站页脚或 GitHub README 挂入本站 SVG 徽章，系统自动检测并加权 <strong>+80 分</strong>进入优先展示队列。</p>
+            <p class="plan-card__desc">面向独立开发者与开源 AI 项目永久开放免费提交。在贵站页脚或 GitHub README 挂入本站 SVG 徽章，系统自动检出并解锁 <strong>24h 优先审核 + 官网 DoFollow 直链 + 80 排序加权</strong>。</p>
             <ul class="plan-card__list">
               <li>生成独立 Tier-1 工具详情与国内平替对比页</li>
               <li>同步进入全站搜索、OpenAPI 与远程 MCP 索引</li>
-              <li>挂徽章免排队自动加权置顶</li>
+              <li>挂徽章即免费免排队并解锁 DoFollow 回链</li>
             </ul>
           </div>
           <footer class="plan-card__foot">
@@ -1014,61 +1020,61 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
 
         <article class="plan-card plan-card--featured">
           <header class="plan-card__head">
-            <span class="tag-chip tag-chip--freemium">方案二 · 限时早鸟主推</span>
-            <h3 class="plan-card__title">首页 / 垂直分类精选赞助位</h3>
-            <div class="plan-price">¥99 <small>/ 周 · 早鸟月付 ¥299/月</small></div>
+            <span class="tag-chip tag-chip--freemium">方案二 · 一次性买断主推</span>
+            <h3 class="plan-card__title">极速通道 + 永久 DoFollow + 专属 VS 页</h3>
+            <div class="plan-price">¥49 <small>/ 一次性（海外 $9 · 无订阅）</small></div>
           </header>
           <div>
-            <p class="plan-card__desc">在首页首屏或对应垂直赛道（AI 编程、图像设计、AI 搜索、PPT 办公、AI 视频）前排以原生卡片样式展示，精准触达主动选型用户。</p>
+            <p class="plan-card__desc">不想排队或不便挂徽章的出海/独立产品首选：一次付费永久生效，24 小时内审完上线并额外定制 1 篇高搜索意图 <code>/vs/</code> 竞品横评页，直击精准选型词。</p>
             <ul class="plan-card__list">
-              <li>显式标注「精选赞助」并规范 <code>rel="sponsored"</code>，无弹窗</li>
-              <li>支持 7 天早鸟试投，上线后可查真实去重点击数据</li>
-              <li>每个垂直分类限 2 席，保证曝光密度与转化率</li>
+              <li>24 小时极速审完上线 + 立即推送 IndexNow 索引</li>
+              <li>详情页永久解锁 <strong>DoFollow 官网直链</strong>与 <strong>+80 认证加权</strong></li>
+              <li>额外定制 1 篇专属 <code>/vs/</code> 竞品对比页并写入 Sitemap</li>
             </ul>
           </div>
           <footer class="plan-card__foot">
-            <span class="stat-pill">名额 <strong>每分类限 2 席 · 先到先得</strong></span>
-            <a class="btn-primary btn-compact" href="#partnerContact" data-partner-plan="featured_slot">锁定早鸟赞助位 ↓</a>
+            <span class="stat-pill">交付 <strong>24h 上线 · 一次性无续费</strong></span>
+            <a class="btn-primary btn-compact" href="#partnerContact" data-partner-plan="fast_track">开通 ¥49 ($9) 极速通道 ↓</a>
           </footer>
         </article>
 
         <article class="plan-card">
           <header class="plan-card__head">
-            <span class="tag-chip tag-chip--oss">方案三 · 内容种草与 GEO 引流</span>
-            <h3 class="plan-card__title">深度实测专栏 &amp; VS 对比联名</h3>
-            <div class="plan-price">¥199 <small>/ 篇起（永久留存）</small></div>
+            <span class="tag-chip tag-chip--oss">方案三 · GEO &amp; Agent 推荐加速</span>
+            <h3 class="plan-card__title">GEO / MCP 认证收录包</h3>
+            <div class="plan-price">¥129 <small>/ 一次性（海外 $19 · 含 7 天试投）</small></div>
           </header>
           <div>
-            <p class="plan-card__desc">围绕真实工作流输出客观评测、国内可用性对比与上手指南，定制高搜索意图两两 <code>/vs/</code> 对比页并同步校准 <code>llms.txt</code> 与 MCP 语料，兼顾搜索引擎与大模型推荐。</p>
+            <p class="plan-card__desc">专为重视大模型与 AI Agent 检索曝光的产品打造：在极速通道全部权益之上，纳入 <code>llms.txt</code> 精选推荐段、强化 MCP/OpenAPI 结构化语料，并附赠 7 天垂直分类前排试投。</p>
             <ul class="plan-card__list">
-              <li>基于真实实测撰写，保留永久可索引静态页与 IndexNow 推送</li>
-              <li>配套两两 VS 对比页与对应场景工作流推荐位</li>
-              <li>支持 MCP Server / OpenAPI 开发者工具联合推广</li>
+              <li>包含方案二全部权益（24h 上线 + DoFollow + 专属 VS 页）</li>
+              <li>写入 <code>llms.txt</code> 精选段与详情页 MCP/OpenAPI 结构化标注</li>
+              <li>附赠 7 天垂直赛道前排曝光试投并反馈真实去重点击</li>
             </ul>
           </div>
           <footer class="plan-card__foot">
-            <span class="stat-pill">交付 <strong>实测评测 + VS 对比页</strong></span>
-            <a class="compare-table__link" href="#partnerContact" data-partner-plan="review_mcp">预约深度评测 ↓</a>
+            <span class="stat-pill">适合 <strong>MCP / SaaS / 出海 AI 产品</strong></span>
+            <a class="compare-table__link" href="#partnerContact" data-partner-plan="geo_mcp">预约 GEO / MCP 认证 ↓</a>
           </footer>
         </article>
 
         <article class="plan-card">
           <header class="plan-card__head">
-            <span class="tag-chip tag-chip--oss">方案四 · 企业级私有化落地</span>
-            <h3 class="plan-card__title">企业 AI 知识库与业务工作流定制</h3>
-            <div class="plan-price">按里程碑 <small>/ 单点试点可验收</small></div>
+            <span class="tag-chip tag-chip--oss">方案四 · 精选位 / 联盟分成 / 企业定制</span>
+            <h3 class="plan-card__title">精选赞助、25% 推荐分成与企业 AI 落地</h3>
+            <div class="plan-price">¥99/周起 <small>· 或 25% CPS 分成</small></div>
           </header>
           <div>
-            <p class="plan-card__desc">依托 15 年大型企业复杂系统架构与数字化落地经验，为中小及传统行业企业提供可验收的私有化 AI 能力建设与老系统智能化集成。</p>
+            <p class="plan-card__desc">面向成长期 AI 品牌与传统企业：提供首页/分类早鸟精选赞助位（¥99/周 · ¥299/月，每分类限 2 席）、零前期预算的 <strong>20%–30% 官方推荐分成</strong>，以及企业私有化知识库/OCR 工作流定制。</p>
             <ul class="plan-card__list">
-              <li>私有化知识库（WeKnora / Dify）与制度文档问答</li>
-              <li>发票、单据、证书附件 AI OCR 识别与自动录入</li>
-              <li>专属 AI 导航门户、MCP 工具封装与自动化流水线</li>
+              <li>精选赞助位规范标注 <code>rel="sponsored"</code>，支持 7 天试投</li>
+              <li>零广告预算团队可直接洽谈 25% Affiliate / CPA 分成合作</li>
+              <li>企业级私有化知识库（WeKnora/Dify）与老系统智能化集成</li>
             </ul>
           </div>
           <footer class="plan-card__foot">
-            <span class="stat-pill">交付 <strong>单点试点 / 按里程碑验收</strong></span>
-            <a class="compare-table__link" href="#partnerContact" data-partner-plan="white_label">联系定制方案 ↓</a>
+            <span class="stat-pill">灵活合作 <strong>赞助 / 分成 / 定制</strong></span>
+            <a class="compare-table__link" href="#partnerContact" data-partner-plan="affiliate_cps">洽谈赞助或分成 ↓</a>
           </footer>
         </article>
       </div>
@@ -1079,34 +1085,35 @@ def build_trust_and_partner_pages(web_dir, cfg, total_items, flagship_count, tod
         <h2 class="seo-section__title" id="partnerRulesHeading">合作审核红线与私密意向提交</h2>
       </div>
       <div class="prose-card">
-        <p><strong>合规红线</strong>：仅接受合法合规、真实可用的 AI 产品、大模型服务、开发工具与云基础设施合作；明确拒绝博彩、医疗夸大宣传、金融欺诈、盗版资源及强制诱导下载类产品。</p>{direct_contact_block}
+        <p><strong>合规红线</strong>：仅接受合法合规、真实可用的 AI 产品、大模型服务、开发工具与云基础设施合作；明确拒绝博彩、医疗夸大宣传、金融欺诈、API 灰产倒卖站、盗版资源及强制诱导下载类产品。</p>{direct_contact_block}
         <form class="submit-form partner-inquiry-form" id="partnerInquiryForm" action="../api/partner-inquiry" method="POST" novalidate>
           <input type="text" name="website_hp" tabindex="-1" aria-hidden="true" autocomplete="off" class="sr-only">
           <div class="form-field">
             <label for="piName">公司或产品名称 <span class="req-mark" aria-hidden="true">*</span></label>
-            <input id="piName" name="name" type="text" maxlength="80" required placeholder="例如：某 AI 开发工具 / 团队名">
+            <input id="piName" name="name" type="text" maxlength="80" required aria-invalid="false" placeholder="例如：某 AI 开发工具 / 团队名">
           </div>
           <div class="form-field">
             <label for="piContact">联系邮箱或微信号（仅内部审核可见，绝不公开） <span class="req-mark" aria-hidden="true">*</span></label>
-            <input id="piContact" name="contact" type="text" maxlength="80" required placeholder="name@company.com 或微信号">
+            <input id="piContact" name="contact" type="text" maxlength="80" required aria-invalid="false" placeholder="name@company.com 或微信号">
           </div>
           <div class="form-field">
             <label for="piType">意向合作类型</label>
-            <select id="piType" name="type">
-              <option value="featured_slot">垂直分类 / 场景专题精选赞助位</option>
-              <option value="fast_track">新品极速审核与官方校准</option>
-              <option value="review_mcp">深度评测专栏 &amp; MCP 生态联名</option>
+            <select id="piType" name="type" aria-invalid="false">
+              <option value="fast_track">一次性极速通道 + DoFollow + 专属 VS 页（¥49 / $9）</option>
+              <option value="geo_mcp">一次性 GEO / MCP 认证收录包（¥129 / $19，含 7 天试投）</option>
+              <option value="featured_slot">早鸟垂直分类 / 首页精选赞助位（¥99/周 · ¥299/月）</option>
+              <option value="affiliate_cps">零预算官方推荐分成（20%–30% Affiliate / CPA 直签）</option>
               <option value="white_label">企业 AI 知识库 / 工作流 / 导航站私有化定制部署</option>
               <option value="other">其他合作咨询</option>
             </select>
           </div>
           <div class="form-field">
             <label for="piUrl">产品官网链接</label>
-            <input id="piUrl" name="url" type="url" inputmode="url" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="300" placeholder="https://example.com">
+            <input id="piUrl" name="url" type="url" inputmode="url" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="300" aria-invalid="false" placeholder="https://example.com">
           </div>
           <div class="form-field">
-            <label for="piMessage">合作需求与周期说明 <span class="req-mark" aria-hidden="true">*</span></label>
-            <textarea id="piMessage" name="message" rows="3" maxlength="500" required placeholder="简述期望投放位置、合作周期或定制需求"></textarea>
+            <label for="piMessage">合作需求、参考号或期望对比竞品说明 <span class="req-mark" aria-hidden="true">*</span></label>
+            <textarea id="piMessage" name="message" rows="3" maxlength="500" required aria-invalid="false" placeholder="简述期望合作方案、提交参考号（如有）或想定制的 /vs/ 竞品名称"></textarea>
           </div>
           <p class="submit-form__error" id="partnerFormStatus" role="status" aria-live="polite"></p>
           <div class="tool-dialog__actions submit-form__actions">

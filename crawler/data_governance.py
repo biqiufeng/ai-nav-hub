@@ -1664,6 +1664,8 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
                 cur["icon"] = it["icon"]
             if it.get("has_badge"):
                 cur["has_badge"] = True
+            if it.get("listing_plan") and not cur.get("listing_plan"):
+                cur["listing_plan"] = it["listing_plan"]
             # Prefer clean Chinese name when available
             if any("\u4e00" <= c <= "\u9fff" for c in it.get("name", "")) and not any(
                 "\u4e00" <= c <= "\u9fff" for c in cur.get("name", "")
@@ -1721,6 +1723,8 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
                 primary["icon"] = dup["icon"]
             if dup.get("has_badge"):
                 primary["has_badge"] = True
+            if dup.get("listing_plan") and not primary.get("listing_plan"):
+                primary["listing_plan"] = dup["listing_plan"]
             primary["score"] = max(primary.get("score") or 0, dup.get("score") or 0)
 
     # Stage 2b: Merge remaining wrapper-hosted items into unique exact-name official item
@@ -1747,6 +1751,8 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
                 target["icon"] = cur["icon"]
             if cur.get("has_badge"):
                 target["has_badge"] = True
+            if cur.get("listing_plan") and not target.get("listing_plan"):
+                target["listing_plan"] = cur["listing_plan"]
             merged.pop(k, None)
             stats_report["merged_duplicates"] += 1
 
@@ -1793,7 +1799,9 @@ def govern_catalog_dict(catalog, redirect_cache=None, ft_meta=None, dead_domains
         is_community_approved = "community-approved" in (item.get("sources") or [])
         if not is_community_approved:
             item.pop("has_badge", None)
-        community_bonus = (220 if is_community_approved else 0) + (80 if is_community_approved and item.get("has_badge") else 0)
+            item.pop("listing_plan", None)
+        is_verified_boost = bool(item.get("has_badge") or item.get("listing_plan") in ("fast_track", "geo_mcp"))
+        community_bonus = (220 if is_community_approved else 0) + (80 if is_community_approved and is_verified_boost else 0)
         item["score"] = (
             len(item["sources"]) * 100
             + (8 if item.get("icon") else 0)

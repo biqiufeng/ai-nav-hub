@@ -3,7 +3,7 @@ import {
   initTopBarScrollHide,
   createToast,
   setRefreshBusy,
-} from "../nav.js?v=11";
+} from "../nav.js?v=12";
 
 const SOURCE_URLS = {
   "ai-bot": "https://ai-bot.cn/",
@@ -21,8 +21,10 @@ const SOURCE_URLS = {
 };
 
 const PARTNER_TYPE_LABELS = {
-  featured_slot: "精选赞助位",
-  fast_track: "新品极速审核",
+  fast_track: "极速通道 + VS 页 (¥49)",
+  geo_mcp: "GEO / MCP 认证包 (¥129)",
+  featured_slot: "早鸟精选赞助位 (¥99/周)",
+  affiliate_cps: "25% 推荐分成直签",
   review_mcp: "深度评测 / MCP",
   white_label: "私有化定制部署",
   deep_review: "深度评测",
@@ -963,10 +965,34 @@ function renderD1QueueTable(focusRowId = "") {
       tdCat.appendChild(catStack);
 
       const tdBadge = document.createElement("td");
+      const badgeStack = document.createElement("div");
+      badgeStack.className = "ops-cell-stack";
+      const planCode = String(s.plan || "free").toLowerCase();
       const pill = document.createElement("span");
-      pill.className = s.has_badge ? "status-pill status-pill--ok" : "status-pill status-pill--ref";
-      pill.textContent = s.has_badge ? "已挂徽章置顶" : "普通提交";
-      tdBadge.appendChild(pill);
+      if (planCode === "geo_mcp") {
+        pill.className = "status-pill status-pill--ok";
+        pill.textContent = "GEO/MCP 认证单 (¥129)";
+      } else if (planCode === "fast_track") {
+        pill.className = "status-pill status-pill--ok";
+        pill.textContent = "极速通道单 (¥49)";
+      } else if (s.has_badge) {
+        pill.className = "status-pill status-pill--ok";
+        pill.textContent = "已挂徽章置顶";
+      } else if (planCode === "badge") {
+        pill.className = "status-pill status-pill--ref";
+        pill.textContent = "徽章待检出";
+      } else {
+        pill.className = "status-pill status-pill--ref";
+        pill.textContent = "普通提交";
+      }
+      badgeStack.appendChild(pill);
+      if (s.has_badge && (planCode === "fast_track" || planCode === "geo_mcp")) {
+        const subPill = document.createElement("span");
+        subPill.className = "ops-submeta";
+        subPill.textContent = "+ 已检出官网徽章";
+        badgeStack.appendChild(subPill);
+      }
+      tdBadge.appendChild(badgeStack);
 
       const tdUrl = document.createElement("td");
       const urlStack = document.createElement("div");

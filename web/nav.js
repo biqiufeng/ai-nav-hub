@@ -672,15 +672,15 @@ function createSubmitToolDialogEl() {
         <input type="text" name="website_hp" tabindex="-1" aria-hidden="true" autocomplete="off" class="sr-only">
         <div class="form-field">
           <label for="subToolName">工具名称 <span class="req-mark" aria-hidden="true">*</span></label>
-          <input id="subToolName" name="name" type="text" maxlength="60" enterkeyhint="next" required autofocus placeholder="例如：DeepSeek / 秘塔 AI 搜索">
+          <input id="subToolName" name="name" type="text" maxlength="60" enterkeyhint="next" required aria-invalid="false" autofocus placeholder="例如：DeepSeek / 秘塔 AI 搜索">
         </div>
         <div class="form-field">
           <label for="subToolUrl">官网链接 <span class="req-mark" aria-hidden="true">*</span></label>
-          <input id="subToolUrl" name="url" type="url" inputmode="url" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" required placeholder="https://example.com">
+          <input id="subToolUrl" name="url" type="url" inputmode="url" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" required aria-invalid="false" placeholder="https://example.com">
         </div>
         <div class="form-field">
           <label for="subToolCat">推荐分类</label>
-          <select id="subToolCat" name="category">
+          <select id="subToolCat" name="category" aria-invalid="false">
             <option value="对话写作">对话写作</option>
             <option value="编程开发">编程开发</option>
             <option value="图像设计">图像设计</option>
@@ -694,26 +694,71 @@ function createSubmitToolDialogEl() {
         </div>
         <div class="form-field">
           <label for="subToolDesc">核心亮点简介 <span class="req-mark" aria-hidden="true">*</span></label>
-          <textarea id="subToolDesc" name="description" rows="3" maxlength="240" required placeholder="简述核心功能、适用人群与免费额度（200 字以内）"></textarea>
+          <textarea id="subToolDesc" name="description" rows="3" maxlength="240" required aria-invalid="false" placeholder="简述核心功能、适用人群与免费额度（200 字以内）"></textarea>
         </div>
+        <fieldset class="submit-tier-group">
+          <legend>选择收录通道</legend>
+          <div class="submit-tier-grid">
+            <label class="submit-tier-card" for="subPlanFree">
+              <input id="subPlanFree" type="radio" name="plan" value="free" checked>
+              <span class="submit-tier-card__body">
+                <span class="submit-tier-card__top">
+                  <span class="submit-tier-card__name">免费排队</span>
+                  <span class="submit-tier-card__price">¥0</span>
+                </span>
+                <span class="submit-tier-card__desc">3–7 天常规人工审核，标准目录收录</span>
+              </span>
+            </label>
+            <label class="submit-tier-card" for="subPlanBadge">
+              <input id="subPlanBadge" type="radio" name="plan" value="badge">
+              <span class="submit-tier-card__body">
+                <span class="submit-tier-card__top">
+                  <span class="submit-tier-card__name">徽章互换加急</span>
+                  <span class="submit-tier-card__price">¥0</span>
+                </span>
+                <span class="submit-tier-card__desc">挂本站徽章，24h 优先审核 + DoFollow +80 分</span>
+              </span>
+            </label>
+            <label class="submit-tier-card" for="subPlanFast">
+              <input id="subPlanFast" type="radio" name="plan" value="fast_track">
+              <span class="submit-tier-card__body">
+                <span class="submit-tier-card__top">
+                  <span class="submit-tier-card__name">极速通道 + VS 页<span class="submit-tier-card__tag">推荐</span></span>
+                  <span class="submit-tier-card__price">¥49 / $9</span>
+                </span>
+                <span class="submit-tier-card__desc">一次性买断 · 24h 上线 + 永久 DoFollow + 定制 1 篇竞品对比页</span>
+              </span>
+            </label>
+            <label class="submit-tier-card" for="subPlanGeo">
+              <input id="subPlanGeo" type="radio" name="plan" value="geo_mcp">
+              <span class="submit-tier-card__body">
+                <span class="submit-tier-card__top">
+                  <span class="submit-tier-card__name">GEO / MCP 认证包</span>
+                  <span class="submit-tier-card__price">¥129 / $19</span>
+                </span>
+                <span class="submit-tier-card__desc">含极速通道全部权益 + llms.txt 精选推荐 + 7 天分类试投</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
         <div class="form-field">
-          <label for="subToolContact">联系邮箱或微信号 <span class="opt-mark">（选填，便于审核与加急通知）</span></label>
-          <input id="subToolContact" name="contact" type="text" maxlength="80" autocomplete="email" enterkeyhint="done" placeholder="例如：founder@example.com 或微信号">
+          <label for="subToolContact">联系邮箱或微信 <span class="req-mark" id="subContactReqMark" aria-hidden="true" hidden>*</span><span class="opt-mark" id="subContactHint">（选填 · 用于审核上线通知，绝不公开）</span></label>
+          <input id="subToolContact" name="contact" type="text" maxlength="80" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" aria-invalid="false" placeholder="例如：founder@example.com 或微信号">
         </div>
         <p class="submit-form__error" id="subFormError" role="status" aria-live="polite"></p>
         <pre class="sr-only"><code id="subMarkdownSnippet"></code></pre>
         <div class="tool-dialog__actions submit-form__actions">
-          <button class="btn-primary" id="subPrimaryBtn" type="submit">免登录一键提交收录</button>
+          <button class="btn-primary" id="subPrimaryBtn" type="submit">免登录一键提交（免费排队）</button>
           <span class="copy-wrap">
             <button class="btn-secondary copy-button" id="subCopyBtn" type="button" command="--copy" commandfor="subMarkdownSnippet">复制收录信息</button>
             <span class="copy-tip" id="subCopyTip" role="status"></span>
           </span>
           <button class="btn-secondary" id="subGithubBtn" type="button">GitHub Issue 备份提交</button>
         </div>
-        <details class="faq-item" style="margin-top:12px;">
-          <summary style="padding:10px 14px;font-size:13px;">获取「已收录徽章」官网嵌入代码（自动检测置顶审核）</summary>
+        <details class="faq-item" id="subBadgeDetails" style="margin-top:12px;">
+          <summary style="padding:10px 14px;font-size:13px;">获取「已收录徽章」官网嵌入代码（免费解锁 24h 加急 + DoFollow +80 分）</summary>
           <div class="faq-item__body" style="padding:10px 14px;">
-            <p style="margin:0 0 8px;font-size:12.5px;">将以下徽章代码添加至贵站页脚或 README，提交时注明即可获得优先展示：</p>
+            <p style="margin:0 0 8px;font-size:12.5px;">将以下徽章代码添加至贵站页脚或 README，提交时系统将自动检出并置顶审核、解锁官网 DoFollow 直链：</p>
             <pre class="sr-only"><code id="subBadgeCode">&lt;a href="${safeOrigin}/" target="_blank" rel="noopener"&gt;&lt;img src="${safeOrigin}/badge.svg" alt="已收录于 ${safeBrand}" width="212" height="36"&gt;&lt;/a&gt;</code></pre>
             <span class="copy-wrap">
               <button class="btn-secondary copy-button" type="button" command="--copy" commandfor="subBadgeCode" style="padding:6px 12px;font-size:12.5px;">一键复制 SVG 徽章代码</button>
@@ -740,6 +785,10 @@ function wireSubmitToolDialog(dialog, onToast) {
   const catSelect = dialog.querySelector("#subToolCat");
   const descInput = dialog.querySelector("#subToolDesc");
   const contactInput = dialog.querySelector("#subToolContact");
+  const contactReqMark = dialog.querySelector("#subContactReqMark");
+  const contactHint = dialog.querySelector("#subContactHint");
+  const badgeDetails = dialog.querySelector("#subBadgeDetails");
+  const planRadios = [...form.querySelectorAll('input[name="plan"]')];
   const hpInput = form.querySelector('input[name="website_hp"]');
   const errEl = dialog.querySelector("#subFormError");
   const snippetEl = dialog.querySelector("#subMarkdownSnippet");
@@ -748,27 +797,82 @@ function wireSubmitToolDialog(dialog, onToast) {
   const mailBtn = dialog.querySelector("#subMailBtn");
   const closeBtn = dialog.querySelector("#submitDialogCloseBtn");
 
+  const PLAN_BUTTON_LABELS = {
+    free: "免登录一键提交（免费排队）",
+    badge: "校验徽章并加急提交（¥0）",
+    fast_track: "提交并锁定极速通道（一次性 ¥49 / $9）",
+    geo_mcp: "提交并锁定 GEO/MCP 认证包（一次性 ¥129 / $19）",
+  };
+
+  const getSelectedPlan = () => {
+    const checked = planRadios.find((r) => r.checked);
+    return (checked?.value || "free").trim();
+  };
+
+  const syncPlanUi = () => {
+    const plan = getSelectedPlan();
+    const paid = plan === "fast_track" || plan === "geo_mcp";
+    if (contactInput) {
+      contactInput.required = paid;
+      if (!paid && contactInput.getAttribute("aria-invalid") === "true") {
+        contactInput.setAttribute("aria-invalid", "false");
+        if (contactInput.getAttribute("aria-describedby") === "subFormError") {
+          contactInput.removeAttribute("aria-describedby");
+        }
+      }
+    }
+    if (contactReqMark) contactReqMark.hidden = !paid;
+    if (contactHint) {
+      contactHint.textContent = paid
+        ? "（必填 · 用于 24 小时内发送确认与交付专属 VS 页，绝不公开）"
+        : "（选填 · 用于审核上线通知，绝不公开）";
+    }
+    if (primaryBtn && !primaryBtn.disabled) {
+      primaryBtn.textContent = PLAN_BUTTON_LABELS[plan] || PLAN_BUTTON_LABELS.free;
+    }
+    if (plan === "badge" && badgeDetails instanceof HTMLDetailsElement) {
+      badgeDetails.open = true;
+    }
+  };
+  planRadios.forEach((r) => r.addEventListener("change", () => {
+    syncPlanUi();
+    syncSnippet();
+  }));
+
   const buildPayload = () => {
     const name = (nameInput?.value || "").trim() || "（待填写工具名称）";
     const url = (urlInput?.value || "").trim() || "https://";
     const cat = (catSelect?.value || "对话写作").trim();
     const desc = (descInput?.value || "").trim() || "（待填写核心功能与免费额度说明）";
     const contact = (contactInput?.value || "").trim().slice(0, 80);
+    const plan = getSelectedPlan();
     const markdown = [
       `### AI 工具收录申请`,
       `- **工具名称**：${name}`,
       `- **官网链接**：${url}`,
       `- **推荐分类**：${cat}`,
+      `- **收录通道**：${plan}`,
       `- **核心亮点**：${desc}`,
       `- **来源站点**：${window.location.origin}/`,
     ].join("\n");
-    return { name, url, cat, desc, contact, markdown };
+    return { name, url, cat, desc, contact, plan, markdown };
   };
 
   const syncSnippet = () => {
     if (snippetEl) snippetEl.textContent = buildPayload().markdown;
   };
+  syncPlanUi();
   syncSnippet();
+
+  const setFieldValidity = (field, invalid) => {
+    if (!field) return;
+    field.setAttribute("aria-invalid", invalid ? "true" : "false");
+    if (invalid && errEl?.id) {
+      field.setAttribute("aria-describedby", errEl.id);
+    } else if (errEl?.id && field.getAttribute("aria-describedby") === errEl.id) {
+      field.removeAttribute("aria-describedby");
+    }
+  };
 
   const validateField = (field) => {
     if (!field) return "";
@@ -781,19 +885,25 @@ function wireSubmitToolDialog(dialog, onToast) {
       if (!safe) return "官网链接格式不正确，请输入以 https:// 或 http:// 开头的有效网址。";
     } else if (field === descInput) {
       if (val.length < 6) return "请简述工具的核心功能亮点（至少 6 个字）。";
+    } else if (field === contactInput) {
+      const plan = getSelectedPlan();
+      if ((plan === "fast_track" || plan === "geo_mcp") && val.length < 4) {
+        return "选择极速通道或 GEO/MCP 认证包时，请填写有效联系邮箱或微信号（至少 4 个字符）。";
+      }
     }
     return "";
   };
 
-  const fields = [nameInput, urlInput, descInput].filter(Boolean);
+  const fields = [nameInput, urlInput, descInput, contactInput].filter(Boolean);
   const touched = new WeakSet();
 
   fields.forEach((field) => {
+    if (!field.hasAttribute("aria-invalid")) field.setAttribute("aria-invalid", "false");
     field.addEventListener("input", () => {
       touched.add(field);
       syncSnippet();
       if (field.getAttribute("aria-invalid") === "true" && !validateField(field)) {
-        field.removeAttribute("aria-invalid");
+        setFieldValidity(field, false);
         if (errEl) errEl.textContent = "";
       }
     });
@@ -801,10 +911,10 @@ function wireSubmitToolDialog(dialog, onToast) {
       if (!touched.has(field) && !field.value.trim()) return;
       const msg = validateField(field);
       if (msg) {
-        field.setAttribute("aria-invalid", "true");
+        setFieldValidity(field, true);
         if (errEl) errEl.textContent = msg;
       } else {
-        field.removeAttribute("aria-invalid");
+        setFieldValidity(field, false);
       }
     });
   });
@@ -815,12 +925,12 @@ function wireSubmitToolDialog(dialog, onToast) {
     for (const field of fields) {
       const msg = validateField(field);
       if (msg) {
-        field.setAttribute("aria-invalid", "true");
+        setFieldValidity(field, true);
         if (errEl) errEl.textContent = msg;
         field.focus();
         return false;
       }
-      field.removeAttribute("aria-invalid");
+      setFieldValidity(field, false);
     }
     if (errEl) errEl.textContent = "";
     return true;
@@ -850,19 +960,20 @@ function wireSubmitToolDialog(dialog, onToast) {
         <div>
           <h3 class="submit-success__title" id="submitSuccessTitle" tabindex="-1">提交成功，已进入站长收录队列</h3>
           <p class="submit-success__desc" id="submitSuccessDesc"></p>
+          <p class="submit-success__ref" id="submitSuccessRef" hidden></p>
         </div>
       </div>
       <div class="submit-success__upsell">
         <div class="submit-success__upsell-head">
-          <span class="tag-chip tag-chip--freemium">限时早鸟 · 加速获客</span>
-          <strong>想跳过排队，直接置顶展示或做专属深度对比？</strong>
+          <span class="tag-chip tag-chip--freemium" id="submitUpsellTag">一次性微付费 · 无订阅</span>
+          <strong id="submitUpsellHeading">想跳过 3–7 天排队，24 小时上线并拿永久 DoFollow？</strong>
         </div>
-        <p class="submit-success__upsell-desc">
-          开放首页 / 垂直分类「精选赞助位」（早鸟试投 <strong>¥99/周 · ¥299/月</strong>）与深度评测联名，显式标注 <code>rel="sponsored"</code>，支持 7 天试投看真实点击。
+        <p class="submit-success__upsell-desc" id="submitUpsellDesc">
+          一次性 <strong>¥49（$9）</strong>开通极速通道：24h 上线 + 永久 DoFollow 认证 + 定制 1 篇高意图 <code>/vs/</code> 竞品对比页；或免费挂本站 SVG 徽章立即解锁 +80 排序加权与 DoFollow。
         </p>
         <div class="submit-success__upsell-actions">
-          <a class="btn-primary btn-compact" id="submitUpsellPartnerLink" href="/partner/#partnerContact">锁定早鸟精选赞助位 →</a>
-          <button class="btn-secondary btn-compact" id="submitUpsellCopyBadgeBtn" type="button">复制免费徽章代码（+80 权重）</button>
+          <a class="btn-primary btn-compact" id="submitUpsellPartnerLink" href="/partner/?type=fast_track#partnerContact">开通 ¥49 ($9) 极速通道 →</a>
+          <button class="btn-secondary btn-compact" id="submitUpsellCopyBadgeBtn" type="button">复制免费徽章代码（+80 分 · DoFollow）</button>
         </div>
       </div>
       <div class="submit-success__footer">
@@ -897,11 +1008,11 @@ function wireSubmitToolDialog(dialog, onToast) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!checkAllValid()) return;
-    const { name, url, cat, desc, contact } = buildPayload();
-    const origLabel = primaryBtn?.textContent || "免登录一键提交收录";
+    const { name, url, cat, desc, contact, plan } = buildPayload();
+    const isPaid = plan === "fast_track" || plan === "geo_mcp";
     if (primaryBtn) {
       primaryBtn.disabled = true;
-      primaryBtn.textContent = "正在提交并校验友链…";
+      primaryBtn.textContent = isPaid ? "正在登记加急单…" : "正在提交并校验友链…";
     }
     try {
       const res = await fetch("/api/submit", {
@@ -913,6 +1024,7 @@ function wireSubmitToolDialog(dialog, onToast) {
           category: cat,
           description: desc,
           contact,
+          plan,
           website_hp: hpInput?.value || "",
         }),
       });
@@ -921,26 +1033,63 @@ function wireSubmitToolDialog(dialog, onToast) {
         throw new Error(out?.error || `提交失败 (HTTP ${res.status})`);
       }
       form.reset();
+      fields.forEach((f) => setFieldValidity(f, false));
+      syncPlanUi();
       syncSnippet();
       const panel = ensureSuccessPanel();
       const titleEl = panel.querySelector("#submitSuccessTitle");
       const descEl = panel.querySelector("#submitSuccessDesc");
+      const refEl = panel.querySelector("#submitSuccessRef");
+      const upsellTag = panel.querySelector("#submitUpsellTag");
+      const upsellHeading = panel.querySelector("#submitUpsellHeading");
+      const upsellDesc = panel.querySelector("#submitUpsellDesc");
       const partnerLink = panel.querySelector("#submitUpsellPartnerLink");
+      const resPlan = out.plan || plan;
+      const resPaid = resPlan === "fast_track" || resPlan === "geo_mcp";
+
       if (titleEl) {
-        titleEl.textContent = out.has_badge
-          ? `「${name}」已提交并自动置顶审核`
-          : `「${name}」已进入收录审核队列`;
+        if (resPaid) {
+          titleEl.textContent = `「${name}」加急认证单已登记成功`;
+        } else if (out.has_badge) {
+          titleEl.textContent = `「${name}」已检出徽章并置顶 24h 审核`;
+        } else {
+          titleEl.textContent = `「${name}」已进入收录审核队列`;
+        }
       }
       if (descEl) {
         descEl.textContent = out.message || "审核通过后将自动同步至全站搜索、单品对比页与远程 MCP 索引。";
+      }
+      if (refEl) {
+        if (out.order_ref) {
+          refEl.textContent = `专属加急参考号：${out.order_ref}（已同步至站长商务队列）`;
+          refEl.hidden = false;
+        } else {
+          refEl.textContent = "";
+          refEl.hidden = true;
+        }
+      }
+      if (resPaid) {
+        if (upsellTag) upsellTag.textContent = resPlan === "geo_mcp" ? "GEO / MCP 认证包 · ¥129 ($19)" : "极速通道 + VS 页 · ¥49 ($9)";
+        if (upsellHeading) upsellHeading.textContent = "下一步：24 小时内对接确认并交付专属对比页";
+        if (upsellDesc) {
+          upsellDesc.textContent = "我们已同步记入加急队列；你也可以点下方按钮直接补充想对比的竞品名称或直接联系站长完成收款确认。";
+        }
+      } else {
+        if (upsellTag) upsellTag.textContent = "一次性微付费 · 无订阅";
+        if (upsellHeading) upsellHeading.textContent = "想跳过 3–7 天排队，24 小时上线并拿永久 DoFollow？";
+        if (upsellDesc) {
+          upsellDesc.textContent = "一次性 ¥49（$9）开通极速通道（24h 上线 + 永久 DoFollow + 定制 1 篇 /vs/ 竞品对比页）；或复制免费 SVG 徽章挂入官网即享 +80 权重与 DoFollow。";
+        }
       }
       if (partnerLink instanceof HTMLAnchorElement) {
         const partnerUrl = new URL("/partner/", location.origin && location.origin !== "null" ? location.origin : "https://dlzbkj-ai.pages.dev");
         partnerUrl.searchParams.set("tool", name);
         partnerUrl.searchParams.set("url", url);
-        partnerUrl.searchParams.set("type", "featured_slot");
+        partnerUrl.searchParams.set("type", resPaid ? resPlan : "fast_track");
+        if (out.order_ref) partnerUrl.searchParams.set("ref", out.order_ref);
         partnerUrl.hash = "partnerContact";
         partnerLink.href = `${partnerUrl.pathname}${partnerUrl.search}${partnerUrl.hash}`;
+        partnerLink.textContent = resPaid ? "补充竞品词 / 查看对接方式 →" : "开通 ¥49 ($9) 极速通道 →";
       }
       form.hidden = true;
       panel.hidden = false;
@@ -953,7 +1102,7 @@ function wireSubmitToolDialog(dialog, onToast) {
     } finally {
       if (primaryBtn) {
         primaryBtn.disabled = false;
-        primaryBtn.textContent = origLabel;
+        syncPlanUi();
       }
     }
   });

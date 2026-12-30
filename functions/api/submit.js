@@ -24,6 +24,14 @@ const VALID_CATEGORIES = new Set([
 ]);
 
 const VALID_STATUS_FILTERS = new Set(["pending", "approved", "rejected"]);
+const VALID_PLANS = new Set(["free", "badge", "fast_track", "geo_mcp"]);
+const PAID_PLANS = new Set(["fast_track", "geo_mcp"]);
+const PLAN_META = {
+  free: { label: "免费排队", prefix: "" },
+  badge: { label: "徽章互换加急", prefix: "" },
+  fast_track: { label: "一次性极速通道 + 专属 VS 页 (¥49 / $9)", prefix: "FT" },
+  geo_mcp: { label: "GEO / MCP 认证收录包 (¥129 / $19)", prefix: "GM" },
+};
 const ACTION_TO_STATUS = {
   approve: "approved",
   reject: "rejected",
@@ -163,24 +171,33 @@ export async function onRequestGet({ request, env }) {
 
   try {
     let subRes;
+    const selectColsFull =
+      "SELECT id, name, url, domain, category, description, contact, has_badge, plan, status, created_at FROM tool_submissions";
     const selectColsWithContact =
       "SELECT id, name, url, domain, category, description, contact, has_badge, status, created_at FROM tool_submissions";
     const selectColsLegacy =
       "SELECT id, name, url, domain, category, description, has_badge, status, created_at FROM tool_submissions";
     const whereClause = statusFilter ? " WHERE status = ?1" : "";
-    const orderLimit = statusFilter
+    const orderFull = statusFilter
+      ? " ORDER BY CASE plan WHEN 'geo_mcp' THEN 0 WHEN 'fast_track' THEN 1 ELSE 2 END, has_badge DESC, id DESC LIMIT 500"
+      : " ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, CASE plan WHEN 'geo_mcp' THEN 0 WHEN 'fast_track' THEN 1 ELSE 2 END, has_badge DESC, id DESC LIMIT 100";
+    const orderLegacy = statusFilter
       ? " ORDER BY has_badge DESC, id DESC LIMIT 500"
       : " ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, has_badge DESC, id DESC LIMIT 100";
 
-    const runSubQuery = async (prefix) => {
-      const stmt = env.DB.prepare(`${prefix}${whereClause}${orderLimit}`);
+    const runSubQuery = async (prefix, orderClause) => {
+      const stmt = env.DB.prepare(`${prefix}${whereClause}${orderClause}`);
       return statusFilter ? stmt.bind(statusFilter).all() : stmt.all();
     };
 
     try {
-      subRes = await runSubQuery(selectColsWithContact);
+      subRes = await runSubQuery(selectColsFull, orderFull);
     } catch {
-      subRes = await runSubQuery(selectColsLegacy);
+      try {
+        subRes = await runSubQuery(selectColsWithContact, orderLegacy);
+      } catch {
+        subRes = await runSubQuery(selectColsLegacy, orderLegacy);
+      }
     }
 
     const [repRes, statusCountsRes, cntRep] = await Promise.all([
@@ -463,6 +480,9 @@ export async function onRequestPost({ request, env }) {
   const category = VALID_CATEGORIES.has(rawCat) ? rawCat : "其他工具";
   const description = String(data.description || "").trim().slice(0, 240);
   const contact = String(data.contact || "").replace(/[\r\n]+/g, " ").trim().slice(0, 80);
+  const rawPlan = String(data.plan || "free").trim().toLowerCase();
+  const plan = VALID_PLANS.has(rawPlan) ? rawPlan : "free";
+  const isPaidPlan = PAID_PLANS.has(plan);
 
   if (!name || name.length < 2) {
     return Response.json({ ok: false, error: "请填写有效的 AI 工具名称（至少 2 个字符）。" }, { status: 400, headers: CORS_HEADERS });
@@ -483,6 +503,13 @@ export async function onRequestPost({ request, env }) {
 
   if (!description || description.length < 6) {
     return Response.json({ ok: false, error: "请填写至少 6 个字的核心亮点与功能说明。" }, { status: 400, headers: CORS_HEADERS });
+  }
+
+  if (isPaidPlan && contact.length < 4) {
+    return Response.json(
+      { ok: false, error: "选择极速通道或 GEO/MCP 认证包时，请填写有效的联系邮箱或微信号，便于 24 小时内对接确认与上线通知。" },
+      { status: 400, headers: CORS_HEADERS }
+    );
   }
 
   const cleanDomain = parsedUrl.hostname.toLowerCase().replace(/^www\./, "");
@@ -526,6 +553,23 @@ export async function onRequestPost({ request, env }) {
   const hasBadge = (await detectBacklinkBadge(cleanUrl, originBase, reqUrl.hostname)) ? 1 : 0;
   const createdAt = new Date().toISOString();
 
+  const recordPaidLead = async (subId, orderRef) => {
+    if (!isPaidPlan) return;
+    try {
+      await env.DB.prepare(
+        "CREATE TABLE IF NOT EXISTS partner_inquiries (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, contact TEXT NOT NULL, type TEXT NOT NULL, url TEXT DEFAULT '', message TEXT NOT NULL, ip_hash TEXT NOT NULL, day TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', created_at TEXT NOT NULL)"
+      ).run();
+      const leadMsg = `[${orderRef}] 提交弹窗直选「${PLAN_META[plan].label}」· 分类：${category} · 简介：${description.slice(0, 140)}`;
+      await env.DB.prepare(
+        "INSERT INTO partner_inquiries (name, contact, type, url, message, ip_hash, day, status, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'new', ?8)"
+      )
+        .bind(name, contact, plan, cleanUrl, leadMsg, ipHash, day, createdAt)
+        .run();
+    } catch {
+      // Non-blocking lead mirror — never fail tool submission
+    }
+  };
+
   if (dupCheck?.id) {
     if (hasBadge && !dupCheck.has_badge) {
       await env.DB.prepare("UPDATE tool_submissions SET has_badge = 1 WHERE id = ?1").bind(dupCheck.id).run();
@@ -535,18 +579,33 @@ export async function onRequestPost({ request, env }) {
         await env.DB.prepare("UPDATE tool_submissions SET contact = ?1 WHERE id = ?2 AND (contact IS NULL OR contact = '')")
           .bind(contact, dupCheck.id)
           .run();
+      } catch {}
+    }
+    if (isPaidPlan) {
+      try {
+        await env.DB.prepare("UPDATE tool_submissions SET plan = ?1 WHERE id = ?2").bind(plan, dupCheck.id).run();
       } catch {
-        // Ignore if legacy schema lacks contact column
+        try {
+          await env.DB.prepare("ALTER TABLE tool_submissions ADD COLUMN plan TEXT DEFAULT 'free'").run();
+          await env.DB.prepare("UPDATE tool_submissions SET plan = ?1 WHERE id = ?2").bind(plan, dupCheck.id).run();
+        } catch {}
       }
     }
+    const dupOrderRef = isPaidPlan ? `${PLAN_META[plan].prefix}-${dupCheck.id}` : null;
+    await recordPaidLead(dupCheck.id, dupOrderRef);
     return Response.json(
       {
         ok: true,
         duplicate: true,
+        id: dupCheck.id,
+        plan,
+        order_ref: dupOrderRef,
         has_badge: Boolean(hasBadge || dupCheck.has_badge),
-        message: hasBadge
-          ? "已检测到贵站友链徽章，该工具已在优先审核队列置顶！"
-          : "该域名已在待审收录队列中，无需重复提交。",
+        message: isPaidPlan
+          ? `已为您登记「${PLAN_META[plan].label}」加急申请（参考号 ${dupOrderRef}），站长将在 24 小时内联系您确认并优先上线！`
+          : hasBadge
+            ? "已检测到贵站友链徽章，该工具已在优先审核队列置顶并解锁 DoFollow！"
+            : "该域名已在待审收录队列中，无需重复提交。",
       },
       { status: 200, headers: CORS_HEADERS }
     );
@@ -555,44 +614,70 @@ export async function onRequestPost({ request, env }) {
   let ins;
   try {
     ins = await env.DB.prepare(
-      "INSERT INTO tool_submissions (name, url, domain, category, description, contact, has_badge, status, ip_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'pending', ?8, ?9)"
+      "INSERT INTO tool_submissions (name, url, domain, category, description, contact, has_badge, plan, status, ip_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'pending', ?9, ?10)"
     )
-      .bind(name, cleanUrl, cleanDomain, category, description, contact, hasBadge, ipHash, createdAt)
+      .bind(name, cleanUrl, cleanDomain, category, description, contact, hasBadge, plan, ipHash, createdAt)
       .run();
   } catch (err) {
     const msg = String(err?.message || "");
     if (msg.includes("no such column") || msg.includes("has no column")) {
       try {
         await env.DB.prepare("ALTER TABLE tool_submissions ADD COLUMN contact TEXT DEFAULT ''").run();
+      } catch {}
+      try {
+        await env.DB.prepare("ALTER TABLE tool_submissions ADD COLUMN plan TEXT DEFAULT 'free'").run();
+      } catch {}
+      try {
         ins = await env.DB.prepare(
-          "INSERT INTO tool_submissions (name, url, domain, category, description, contact, has_badge, status, ip_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'pending', ?8, ?9)"
+          "INSERT INTO tool_submissions (name, url, domain, category, description, contact, has_badge, plan, status, ip_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'pending', ?9, ?10)"
         )
-          .bind(name, cleanUrl, cleanDomain, category, description, contact, hasBadge, ipHash, createdAt)
+          .bind(name, cleanUrl, cleanDomain, category, description, contact, hasBadge, plan, ipHash, createdAt)
           .run();
       } catch {
-        ins = await env.DB.prepare(
-          "INSERT INTO tool_submissions (name, url, domain, category, description, has_badge, status, ip_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8)"
-        )
-          .bind(name, cleanUrl, cleanDomain, category, description, hasBadge, ipHash, createdAt)
-          .run();
+        try {
+          ins = await env.DB.prepare(
+            "INSERT INTO tool_submissions (name, url, domain, category, description, contact, has_badge, status, ip_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'pending', ?8, ?9)"
+          )
+            .bind(name, cleanUrl, cleanDomain, category, description, contact, hasBadge, ipHash, createdAt)
+            .run();
+        } catch {
+          ins = await env.DB.prepare(
+            "INSERT INTO tool_submissions (name, url, domain, category, description, has_badge, status, ip_hash, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'pending', ?7, ?8)"
+          )
+            .bind(name, cleanUrl, cleanDomain, category, description, hasBadge, ipHash, createdAt)
+            .run();
+        }
       }
     } else {
       throw err;
     }
   }
 
+  const subId = ins?.meta?.last_row_id || null;
+  const orderRef = isPaidPlan && subId ? `${PLAN_META[plan].prefix}-${subId}` : null;
+  await recordPaidLead(subId, orderRef || (isPaidPlan ? `${PLAN_META[plan].prefix}-NEW` : ""));
+
   if (isFormPost) {
     return Response.redirect(`${new URL(request.url).origin}/?submitted=1`, 303);
+  }
+
+  let okMsg = "提交成功！已进入站长收录审核队列（3–7 天常规审核）。";
+  if (isPaidPlan) {
+    okMsg = `提交成功！已锁定「${PLAN_META[plan].label}」加急单（参考号 ${orderRef || "待分配"}），站长将在 24 小时内通过您预留的联系方式确认收款并优先上线！`;
+  } else if (hasBadge) {
+    okMsg = "提交成功！已自动检测到贵站嵌入友链徽章，已置顶 24h 优先审核并解锁 DoFollow + 80 权重！";
+  } else if (plan === "badge") {
+    okMsg = "提交成功！暂未在首页检测到本站徽章代码，请在页脚/README 挂好徽章后重新提交同域名，系统将自动激活 24h 优先审核与 DoFollow。";
   }
 
   return Response.json(
     {
       ok: true,
-      id: ins?.meta?.last_row_id || null,
+      id: subId,
+      plan,
+      order_ref: orderRef,
       has_badge: Boolean(hasBadge),
-      message: hasBadge
-        ? "提交成功！已自动检测到贵站嵌入友链徽章，已为您置顶优先收录审核！"
-        : "提交成功！已进入站长收录审核队列，无需跳转登录 GitHub。",
+      message: okMsg,
     },
     { status: 200, headers: CORS_HEADERS }
   );

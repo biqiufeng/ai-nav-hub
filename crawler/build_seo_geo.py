@@ -394,17 +394,17 @@ def submit_dialog_html():
         <input type="text" name="website_hp" tabindex="-1" aria-hidden="true" autocomplete="off" class="sr-only">
         <div class="form-field">
           <label for="subToolName">工具名称 <span class="req-mark" aria-hidden="true">*</span></label>
-          <input id="subToolName" name="name" type="text" maxlength="60" enterkeyhint="next" required autofocus placeholder="例如：DeepSeek / 秘塔 AI 搜索">
+          <input id="subToolName" name="name" type="text" maxlength="60" enterkeyhint="next" required aria-invalid="false" autofocus placeholder="例如：DeepSeek / 秘塔 AI 搜索">
         </div>
 
         <div class="form-field">
           <label for="subToolUrl">官网链接 <span class="req-mark" aria-hidden="true">*</span></label>
-          <input id="subToolUrl" name="url" type="url" inputmode="url" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" required placeholder="https://example.com">
+          <input id="subToolUrl" name="url" type="url" inputmode="url" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" required aria-invalid="false" placeholder="https://example.com">
         </div>
 
         <div class="form-field">
           <label for="subToolCat">推荐分类</label>
-          <select id="subToolCat" name="category">
+          <select id="subToolCat" name="category" aria-invalid="false">
             <option value="对话写作">对话写作</option>
             <option value="编程开发">编程开发</option>
             <option value="图像设计">图像设计</option>
@@ -419,7 +419,58 @@ def submit_dialog_html():
 
         <div class="form-field">
           <label for="subToolDesc">核心亮点简介 <span class="req-mark" aria-hidden="true">*</span></label>
-          <textarea id="subToolDesc" name="description" rows="3" maxlength="240" required placeholder="简述核心功能、适用人群与免费额度（200 字以内）"></textarea>
+          <textarea id="subToolDesc" name="description" rows="3" maxlength="240" required aria-invalid="false" placeholder="简述核心功能、适用人群与免费额度（200 字以内）"></textarea>
+        </div>
+
+        <fieldset class="submit-tier-group">
+          <legend>选择收录通道</legend>
+          <div class="submit-tier-grid">
+            <label class="submit-tier-card" for="subPlanFree">
+              <input id="subPlanFree" type="radio" name="plan" value="free" checked>
+              <span class="submit-tier-card__body">
+                <span class="submit-tier-card__top">
+                  <span class="submit-tier-card__name">免费排队</span>
+                  <span class="submit-tier-card__price">¥0</span>
+                </span>
+                <span class="submit-tier-card__desc">3–7 天常规人工审核，标准目录收录</span>
+              </span>
+            </label>
+            <label class="submit-tier-card" for="subPlanBadge">
+              <input id="subPlanBadge" type="radio" name="plan" value="badge">
+              <span class="submit-tier-card__body">
+                <span class="submit-tier-card__top">
+                  <span class="submit-tier-card__name">徽章互换加急</span>
+                  <span class="submit-tier-card__price">¥0</span>
+                </span>
+                <span class="submit-tier-card__desc">挂本站徽章，24h 优先审核 + DoFollow +80 分</span>
+              </span>
+            </label>
+            <label class="submit-tier-card" for="subPlanFast">
+              <input id="subPlanFast" type="radio" name="plan" value="fast_track">
+              <span class="submit-tier-card__body">
+                <span class="submit-tier-card__top">
+                  <span class="submit-tier-card__name">极速通道 + VS 页<span class="submit-tier-card__tag">推荐</span></span>
+                  <span class="submit-tier-card__price">¥49 / $9</span>
+                </span>
+                <span class="submit-tier-card__desc">一次性买断 · 24h 上线 + 永久 DoFollow + 定制 1 篇竞品对比页</span>
+              </span>
+            </label>
+            <label class="submit-tier-card" for="subPlanGeo">
+              <input id="subPlanGeo" type="radio" name="plan" value="geo_mcp">
+              <span class="submit-tier-card__body">
+                <span class="submit-tier-card__top">
+                  <span class="submit-tier-card__name">GEO / MCP 认证包</span>
+                  <span class="submit-tier-card__price">¥129 / $19</span>
+                </span>
+                <span class="submit-tier-card__desc">含极速通道全部权益 + llms.txt 精选推荐 + 7 天分类试投</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="form-field">
+          <label for="subToolContact">联系邮箱或微信 <span class="req-mark" id="subContactReqMark" aria-hidden="true" hidden>*</span><span class="opt-mark" id="subContactHint">（选填 · 用于审核上线通知，绝不公开）</span></label>
+          <input id="subToolContact" name="contact" type="text" maxlength="80" autocomplete="email" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" aria-invalid="false" placeholder="name@example.com 或微信号">
         </div>
 
         <p class="submit-form__error" id="subFormError" role="status" aria-live="polite"></p>
@@ -428,7 +479,7 @@ def submit_dialog_html():
 
         <div class="tool-dialog__actions submit-form__actions">
           <button class="btn-primary" id="subPrimaryBtn" type="submit">
-            免登录一键提交收录
+            免登录一键提交（免费排队）
           </button>
           <span class="copy-wrap">
             <button class="btn-secondary copy-button" id="subCopyBtn" type="button" command="--copy" commandfor="subMarkdownSnippet">复制收录信息</button>
@@ -437,10 +488,10 @@ def submit_dialog_html():
           <button class="btn-secondary" id="subGithubBtn" type="button">GitHub Issue 备份提交</button>
         </div>
 
-        <details class="faq-item" style="margin-top:12px;">
-          <summary style="padding:10px 14px;font-size:13px;">获取「已收录徽章」官网嵌入代码（自动检测置顶审核）</summary>
+        <details class="faq-item" id="subBadgeDetails" style="margin-top:12px;">
+          <summary style="padding:10px 14px;font-size:13px;">获取「已收录徽章」官网嵌入代码（免费解锁 24h 加急 + DoFollow +80 分）</summary>
           <div class="faq-item__body" style="padding:10px 14px;">
-            <p style="margin:0 0 8px;font-size:12.5px;">将以下徽章代码添加至贵站页脚或 README，提交时注明即可获得优先展示：</p>
+            <p style="margin:0 0 8px;font-size:12.5px;">将以下徽章代码添加至贵站页脚或 README，提交时系统将自动检出并置顶审核、解锁官网 DoFollow 直链：</p>
             <pre class="sr-only"><code id="subBadgeCode">&lt;a href="{esc(base_url)}/" target="_blank" rel="noopener"&gt;&lt;img src="{esc(base_url)}/badge.svg" alt="已收录于 {esc(brand)}" width="212" height="36"&gt;&lt;/a&gt;</code></pre>
             <span class="copy-wrap">
               <button class="btn-secondary copy-button" type="button" command="--copy" commandfor="subBadgeCode" style="padding:6px 12px;font-size:12.5px;">一键复制 SVG 徽章代码</button>
@@ -512,10 +563,10 @@ def page_shell_html(
   <meta name="twitter:image" content="{esc(base_url)}/og-cover.png?v=2">
   <link rel="icon" type="image/png" sizes="64x64" href="{rel_root}favicon.png?v=5">
   <link rel="apple-touch-icon" sizes="180x180" href="{rel_root}apple-touch-icon.png?v=5">
-  <link rel="stylesheet" href="{rel_root}styles.css?v=19">
+  <link rel="stylesheet" href="{rel_root}styles.css?v=20">
   <link rel="stylesheet" href="{rel_root}seo-geo.css?v=12">
   <script type="application/ld+json">{ld_json}</script>
-  <script type="module" src="{rel_root}subpage.js?v=6"></script>
+  <script type="module" src="{rel_root}subpage.js?v=7"></script>
 </head>
 <body>
   <header class="top-bar site-header" id="topBar">
@@ -976,14 +1027,14 @@ def build_flagship_tool_pages(
         claim_banner_html = ""
         show_partner = SITE_CFG.get("commercial", {}).get("show_partner_nav", True)
         if is_tier1 and show_partner:
-            claim_qs = urllib.parse.urlencode({"tool": name, "url": url, "type": "featured_slot"})
+            claim_qs = urllib.parse.urlencode({"tool": name, "url": url, "type": "fast_track"})
             claim_banner_html = f"""
-    <aside class="claim-banner" aria-label="官方认领与精选推广">
+    <aside class="claim-banner" aria-label="官方认领与增长加速">
       <div class="claim-banner__body">
         <p class="claim-banner__title">你是 {esc(name)} 的开发团队或官方运营？</p>
-        <p class="claim-banner__desc">免费认领更新介绍与图标，挂本站 SVG 徽章享 +80 排序加权；亦开放同赛道早鸟精选赞助位（¥99/周起，附 D1 真实去重点击数据）。</p>
+        <p class="claim-banner__desc">挂本站 SVG 徽章免费解锁 DoFollow 与 +80 权重；亦支持一次性 ¥49（$9）开通 24h 认证 + 定制专属 <code>/vs/</code> 竞品对比页，或零预算洽谈 25% 官方推荐分成。</p>
       </div>
-      <a class="btn-secondary" href="../../partner/?{esc(claim_qs)}#partnerContact" data-track-source="tool-claim">官方认领 / 精选推广 →</a>
+      <a class="btn-secondary" href="../../partner/?{esc(claim_qs)}#partnerContact" data-track-source="tool-claim">官方认领 / 增长加速 →</a>
     </aside>"""
 
         hero_out_href, hero_out_rel, hero_out_title, _ = resolve_outbound_link(
@@ -1772,7 +1823,7 @@ def update_homepage_prerender(web_dir, base_url, sorted_by_cat, sorted_dates, to
         raw,
         count=1,
     )
-    raw = re.sub(r'href="./styles\.css(?:\?v=\d+)?"', 'href="./styles.css?v=19"', raw)
+    raw = re.sub(r'href="./styles\.css(?:\?v=\d+)?"', 'href="./styles.css?v=20"', raw)
     raw = re.sub(r'href="./seo-geo\.css(?:\?v=\d+)?"', 'href="./seo-geo.css?v=12"', raw)
 
     # Sync search-engine verification meta tags cleanly from site.config.json
@@ -2022,7 +2073,7 @@ def update_homepage_prerender(web_dir, base_url, sorted_by_cat, sorted_dates, to
             count=1,
         )
         sraw = re.sub(r'<span class="brand__name">[^<]*</span>', f'<span class="brand__name">{esc(brand)}</span>', sraw, count=1)
-        sraw = re.sub(r'href="\.\./styles\.css(?:\?v=\d+)?"', 'href="../styles.css?v=19"', sraw)
+        sraw = re.sub(r'href="\.\./styles\.css(?:\?v=\d+)?"', 'href="../styles.css?v=20"', sraw)
         sraw = re.sub(r'href="\.\./seo-geo\.css(?:\?v=\d+)?"', 'href="../seo-geo.css?v=12"', sraw)
         sraw = re.sub(
             r'<footer class="site-footer">[\s\S]*?</footer>',
@@ -2087,7 +2138,7 @@ def write_llms_files(web_dir, base_url, by_cat, news_data, sorted_dates, total_i
         f"- [全网实时热榜]({base_url}/moyu/): 聚合 GitHub、掘金、少数派、36氪、知乎、B站等 14 平台热榜",
         f"- [关于我们与收录标准]({base_url}/about/): 平台原则、多源清洗机制、免责声明与商务合作说明",
         *(
-            [f"- [商务合作与官方免费收录]({base_url}/partner/): 面向 AI 产品团队开放免费提交、SVG 徽章加权（+80 分）、MCP 索引对接与早鸟精选赞助位"]
+            [f"- [商务合作与官方收录]({base_url}/partner/): 面向 AI 产品团队开放免费提交、SVG 徽章互换 DoFollow（+80 分）、一次性极速收录+专属 VS 对比页（¥49/$9）、GEO/MCP 认证包（¥129/$19）与 25% 推荐分成合作"]
             if SITE_CFG.get("commercial", {}).get("show_partner_nav", True)
             else []
         ),

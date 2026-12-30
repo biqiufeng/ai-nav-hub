@@ -11,7 +11,9 @@ import { isAuthorizedAdmin, sha256Short, todayCstDate } from "../../edge-lib/cat
 
 const VALID_TYPES = new Set([
   "fast_track",
+  "geo_mcp",
   "featured_slot",
+  "affiliate_cps",
   "review_mcp",
   "white_label",
   "deep_review",
