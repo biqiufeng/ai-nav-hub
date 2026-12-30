@@ -6,7 +6,7 @@ import {
   initSubmitToolDialog,
   queueToolClickBeacon,
   safeHttpUrl,
-} from "./nav.js?v=12";
+} from "./nav.js?v=13";
 
 const topBar = document.getElementById("topBar");
 const themeToggle = document.getElementById("themeToggle");

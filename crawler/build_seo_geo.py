@@ -43,6 +43,7 @@ from site_pages import (
     load_site_config,
     render_footer_html,
     render_verification_meta_tags,
+    render_wechat_oa_card,
     resolve_outbound_link,
     sync_edge_site_config,
     write_if_changed,
@@ -563,10 +564,10 @@ def page_shell_html(
   <meta name="twitter:image" content="{esc(base_url)}/og-cover.png?v=2">
   <link rel="icon" type="image/png" sizes="64x64" href="{rel_root}favicon.png?v=5">
   <link rel="apple-touch-icon" sizes="180x180" href="{rel_root}apple-touch-icon.png?v=5">
-  <link rel="stylesheet" href="{rel_root}styles.css?v=20">
-  <link rel="stylesheet" href="{rel_root}seo-geo.css?v=12">
+  <link rel="stylesheet" href="{rel_root}styles.css?v=21">
+  <link rel="stylesheet" href="{rel_root}seo-geo.css?v=13">
   <script type="application/ld+json">{ld_json}</script>
-  <script type="module" src="{rel_root}subpage.js?v=7"></script>
+  <script type="module" src="{rel_root}subpage.js?v=8"></script>
 </head>
 <body>
   <header class="top-bar site-header" id="topBar">
@@ -1648,7 +1649,15 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
 
     <nav class="daily-pager" aria-label="早报上下期翻页">
       {"".join(pager_links)}
-    </nav>{daily_partner_banner}
+    </nav>{render_wechat_oa_card(
+        SITE_CFG,
+        rel_root="../../",
+        context_id=f"oa-daily-{dt}",
+        title="不想每天手动刷早报？每周看精选 3:4 实测贴图",
+        desc="在微信看一手 AI 工具实测、提示词抄作业与每周高信噪比动态，后台回复口令还可领取国内直连免费 AI 清单。",
+        keyword_key="daily",
+        badge="公众号订阅 · 智舶秋枫AI",
+    )}{daily_partner_banner}
 
     <section class="seo-section" aria-labelledby="rel-cats">
       <div class="seo-section__head">
@@ -1726,6 +1735,15 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
       </a>""")
 
     daily_hub_url = f"{base_url}/daily/"
+    hub_oa_card = render_wechat_oa_card(
+        SITE_CFG,
+        rel_root="../",
+        context_id="oa-daily-hub",
+        title="不想每天手动刷早报？关注公众号看每周精选实测贴图",
+        desc="每周同步一线 AI 工具实测、工作流复盘与国内直连免费清单，回复口令即可直接领取整理合集。",
+        keyword_key="daily",
+        badge="公众号订阅 · 智舶秋枫AI",
+    )
     hub_partner_banner = (
         """
     <aside class="claim-banner" aria-label="AI 产品免费收录与早鸟推广">
@@ -1757,7 +1775,7 @@ def build_daily_archives(web_dir, base_url, news_data, today_str, entities=None)
 
     <section class="daily-archive-grid" aria-label="历史早报列表">
 {chr(10).join(archive_cards)}
-    </section>{hub_partner_banner}"""
+    </section>{hub_oa_card}{hub_partner_banner}"""
 
     daily_hub_ld = {
         "@context": "https://schema.org",
@@ -1823,8 +1841,8 @@ def update_homepage_prerender(web_dir, base_url, sorted_by_cat, sorted_dates, to
         raw,
         count=1,
     )
-    raw = re.sub(r'href="./styles\.css(?:\?v=\d+)?"', 'href="./styles.css?v=20"', raw)
-    raw = re.sub(r'href="./seo-geo\.css(?:\?v=\d+)?"', 'href="./seo-geo.css?v=12"', raw)
+    raw = re.sub(r'href="./styles\.css(?:\?v=\d+)?"', 'href="./styles.css?v=21"', raw)
+    raw = re.sub(r'href="./seo-geo\.css(?:\?v=\d+)?"', 'href="./seo-geo.css?v=13"', raw)
 
     # Sync search-engine verification meta tags cleanly from site.config.json
     raw = re.sub(
@@ -2073,8 +2091,8 @@ def update_homepage_prerender(web_dir, base_url, sorted_by_cat, sorted_dates, to
             count=1,
         )
         sraw = re.sub(r'<span class="brand__name">[^<]*</span>', f'<span class="brand__name">{esc(brand)}</span>', sraw, count=1)
-        sraw = re.sub(r'href="\.\./styles\.css(?:\?v=\d+)?"', 'href="../styles.css?v=20"', sraw)
-        sraw = re.sub(r'href="\.\./seo-geo\.css(?:\?v=\d+)?"', 'href="../seo-geo.css?v=12"', sraw)
+        sraw = re.sub(r'href="\.\./styles\.css(?:\?v=\d+)?"', 'href="../styles.css?v=21"', sraw)
+        sraw = re.sub(r'href="\.\./seo-geo\.css(?:\?v=\d+)?"', 'href="../seo-geo.css?v=13"', sraw)
         sraw = re.sub(
             r'<footer class="site-footer">[\s\S]*?</footer>',
             render_footer_html(SITE_CFG, rel_root="../").strip(),
@@ -2603,6 +2621,7 @@ def main():
         solution_html_fn=lambda rel_root="../../", scene_slug="": build_featured_solutions_section(
             SITE_CFG, rel_root=rel_root, scene_slug=scene_slug, active_affiliates=ACTIVE_AFFILIATES
         ),
+        oa_card_fn=lambda **kw: render_wechat_oa_card(SITE_CFG, **kw),
     )
     tier1_tool_urls, _, _, written_tools = build_flagship_tool_pages(
         web_dir,
@@ -2640,6 +2659,7 @@ def main():
             SITE_CFG, rel_root=rel_root, scene_slug=scene_slug, active_affiliates=ACTIVE_AFFILIATES
         ),
         outbound_resolver=outbound_resolver,
+        oa_card_fn=lambda **kw: render_wechat_oa_card(SITE_CFG, **kw),
     )
     cat_urls = build_category_pages(
         web_dir,

@@ -34,6 +34,14 @@ def load_site_config(repo_root, base_url_override=""):
             "wechat_kf_qr": "",
             "github": "https://github.com/biqiufeng/ai-nav-hub",
         },
+        "wechat_oa": {
+            "enabled": True,
+            "name": "智舶秋枫AI",
+            "name_hint": "船舶的舶",
+            "qr": "",
+            "tagline": "每周 3:4 实测贴图 · 国内直连免费 AI 清单 · 提示词抄作业",
+            "keywords": {"bookmark": "书签", "guide": "选型", "daily": "免费AI"},
+        },
         "verification": {"bing": "", "baidu": "", "sogou": "", "shenma": "", "bytedance": "", "google": ""},
         "commercial": {
             "enabled": True,
@@ -71,6 +79,8 @@ def load_site_config(repo_root, base_url_override=""):
         "SITE_CONTACT_WECHAT_QR": ("contact", "wechat_qr"),
         "SITE_CONTACT_WECHAT_KF_URL": ("contact", "wechat_kf_url"),
         "SITE_CONTACT_WECHAT_KF_QR": ("contact", "wechat_kf_qr"),
+        "SITE_WECHAT_OA_NAME": ("wechat_oa", "name"),
+        "SITE_WECHAT_OA_QR": ("wechat_oa", "qr"),
         "SITE_VERIFY_BAIDU": ("verification", "baidu"),
         "SITE_VERIFY_BING": ("verification", "bing"),
         "SITE_VERIFY_SOGOU": ("verification", "sogou"),
@@ -187,6 +197,27 @@ def render_footer_html(cfg, rel_root="./"):
             f'<a href="{esc(psb_href)}" target="_blank" rel="noopener noreferrer">{esc(psb_num)}</a>'
         )
 
+    oa_cfg = cfg.get("wechat_oa") or {}
+    oa_btn = ""
+    if oa_cfg.get("enabled", True) and (oa_cfg.get("name") or "").strip():
+        oa_name = str(oa_cfg.get("name") or "智舶秋枫AI").strip()
+        oa_hint = str(oa_cfg.get("name_hint") or "船舶的舶").strip()
+        oa_kw = str((oa_cfg.get("keywords") or {}).get("daily") or "免费AI").strip()
+        raw_qr = str(oa_cfg.get("qr") or "").strip()
+        oa_qr_src = (
+            raw_qr
+            if not raw_qr or raw_qr.startswith(("https://", "http://", "/"))
+            else f"{rel_root}{raw_qr.lstrip('./')}"
+        )
+        oa_btn = f"""
+            <button class="footer-action-btn footer-action-btn--wechat" type="button" command="show-modal" commandfor="wechatOaDialog" data-open-wechat-oa data-oa-name="{esc(oa_name)}" data-oa-hint="{esc(oa_hint)}" data-oa-keyword="{esc(oa_kw)}" data-oa-qr="{esc(oa_qr_src)}">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 11a4.5 4.5 0 1 0-3.2 4.3L4 16l.8-1.8A4.5 4.5 0 0 0 9 11Z"/>
+                <path d="M15.5 13.5a4 4 0 1 0 3.1 2.5L20 17l-.6-1.5a4 4 0 0 0-3.9-2Z"/>
+              </svg>
+              <span>公众号「{esc(oa_name)}」</span>
+            </button>"""
+
     return f"""  <footer class="site-footer">
     <div class="site-footer__inner">
       <div class="site-footer__grid">
@@ -202,7 +233,7 @@ def render_footer_html(cfg, rel_root="./"):
                 <path d="M12 5v14M5 12h14"/>
               </svg>
               <span>免费提交工具</span>
-            </button>
+            </button>{oa_btn}
             <button class="footer-action-btn" id="installAppBtn" type="button" hidden>
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 3v12m0 0-4-4m4 4 4-4"/>
@@ -255,6 +286,64 @@ def render_footer_html(cfg, rel_root="./"):
       </div>
     </div>
   </footer>"""
+
+
+def render_wechat_oa_card(
+    cfg,
+    rel_root="./",
+    *,
+    context_id="oa",
+    title="打包带走持续更新版清单与实测避坑",
+    desc="微信搜一搜关注公众号，后台回复口令免费领取精选直连清单与 3:4 实测贴图。",
+    keyword_key="guide",
+    badge="公众号福利 · 免登录零弹窗",
+):
+    oa = cfg.get("wechat_oa") or {}
+    if not oa.get("enabled", True):
+        return ""
+    name = str(oa.get("name") or "").strip()
+    if not name:
+        return ""
+    hint = str(oa.get("name_hint") or "").strip()
+    kw_map = oa.get("keywords") or {}
+    keyword = str(kw_map.get(keyword_key) or kw_map.get("guide") or "选型").strip()
+    safe_id = re.sub(r"[^a-zA-Z0-9_-]+", "-", str(context_id or "oa")).strip("-") or "oa"
+    name_id = f"{safe_id}-name"
+    kw_id = f"{safe_id}-kw"
+
+    raw_qr = str(oa.get("qr") or "").strip()
+    qr_html = ""
+    if raw_qr:
+        qr_src = raw_qr if raw_qr.startswith(("https://", "http://", "/")) else f"{rel_root}{raw_qr.lstrip('./')}"
+        qr_html = f"""
+      <figure class="oa-lead-card__qr">
+        <img src="{esc(qr_src)}" alt="微信扫码关注公众号{esc(name)}" width="112" height="112" loading="lazy" decoding="async">
+        <figcaption>微信扫码 / 长按识别</figcaption>
+      </figure>"""
+
+    hint_html = f' <span class="oa-lead-card__name-hint">（{esc(hint)}）</span>' if hint else ""
+    return f"""
+    <aside class="oa-lead-card" aria-label="关注公众号「{esc(name)}」领取整理清单">
+      <div class="oa-lead-card__body">
+        <span class="oa-lead-card__badge">{esc(badge)}</span>
+        <p class="oa-lead-card__title">{esc(title)}</p>
+        <p class="oa-lead-card__desc">{esc(desc)}</p>
+        <div class="oa-lead-card__meta">
+          <span>微信搜一搜：<code class="oa-chip-code" id="{esc(name_id)}">{esc(name)}</code>{hint_html}</span>
+          <span>回复口令：<kbd class="oa-chip-kw" id="{esc(kw_id)}">{esc(keyword)}</kbd></span>
+        </div>
+        <div class="oa-lead-card__actions">
+          <span class="copy-wrap">
+            <button class="btn-secondary btn-compact copy-button" type="button" command="--copy" commandfor="{esc(name_id)}" aria-label="复制公众号名称 {esc(name)}">复制公众号名</button>
+            <span class="copy-tip" role="status"></span>
+          </span>
+          <span class="copy-wrap">
+            <button class="btn-primary btn-compact copy-button oa-btn-primary" type="button" command="--copy" commandfor="{esc(kw_id)}" aria-label="复制回复口令 {esc(keyword)}">复制口令【{esc(keyword)}】</button>
+            <span class="copy-tip" role="status"></span>
+          </span>
+        </div>
+      </div>{qr_html}
+    </aside>"""
 
 
 def _norm_host(raw_url_or_domain):

@@ -25,6 +25,18 @@
     "github": "https://github.com/biqiufeng/ai-nav-hub",
     "inquiryEndpoint": "/api/partner-inquiry"
   },
+  "wechat_oa": {
+    "enabled": true,
+    "name": "智舶秋枫AI",
+    "name_hint": "船舶的舶",
+    "qr": "",
+    "tagline": "每周 3:4 实测贴图 · 国内直连免费 AI 清单 · 提示词抄作业",
+    "keywords": {
+      "bookmark": "书签",
+      "guide": "选型",
+      "daily": "免费AI"
+    }
+  },
   "verification": {
     "bing": "B2F44D3D0A74F583564CE90A92216ACF",
     "baidu": "",

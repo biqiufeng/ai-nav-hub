@@ -1130,49 +1130,10 @@ def fetch_and_write_hotlist(hotlist_path):
     platforms = []
     upstream_err = ""
     try:
-        raw_json = fetch_text(
-            "https://www.baoboxs.com/api/utility/proxy/hotlist",
-            timeout=15,
-            retries=2,
-            extra_headers={
-                "Referer": "https://www.baoboxs.com/",
-                "Accept": "application/json,text/plain,*/*",
-            },
-        )
-        payload = json.loads(raw_json)
-        for entry in payload.get("data") or []:
-            cfg = entry.get("config") or {}
-            pid = str(cfg.get("platformId") or "").strip()
-            pname = strip_tags(cfg.get("platformName") or pid)
-            if not pid or not pname:
-                continue
-            norm_items = []
-            for it in (entry.get("items") or [])[:30]:
-                title = strip_tags(it.get("title") or "")
-                url = normalize_url(it.get("url") or "")
-                if not title or not url:
-                    continue
-                norm_items.append({
-                    "title": title,
-                    "url": url,
-                    "hot_value": str(it.get("hotValue") or ""),
-                    "is_hot": bool(it.get("isHot")),
-                    "is_new": bool(it.get("isNew")),
-                    "is_rising": bool(it.get("isRising")),
-                })
-            if not norm_items:
-                continue
-            platforms.append({
-                "id": pid,
-                "name": pname,
-                "short_name": strip_tags(cfg.get("platformShortName") or pname),
-                "icon": safe_icon_url(cfg.get("iconUrl") or ""),
-                "color": str(cfg.get("color") or "#0071e3"),
-                "updated_at": str(cfg.get("lastUpdateTime") or ""),
-                "items": norm_items,
-            })
+        from hotlist_fetcher import fetch_hotlist_platforms
+        platforms = fetch_hotlist_platforms()
         if len(platforms) < 5:
-            upstream_err = f"hotlist returned only {len(platforms)} valid platforms (<5)"
+            upstream_err = f"direct hotlist returned only {len(platforms)} valid platforms (<5)"
     except Exception as e:
         upstream_err = str(e)
 

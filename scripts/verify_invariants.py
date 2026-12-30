@@ -548,6 +548,13 @@ def main():
           and "Quick Recipes" in llms_txt
           and 'get_tool_alternatives({"tool": "Perplexity"' in llms_txt
           and "/go/" not in llms_txt)
+    check("E03e Lightweight WeChat OA ('智舶秋枫AI') lead cards render on /scene/, /vs/, /daily/ & footer with declarative copy buttons",
+          'class="oa-lead-card"' in search_scene_html
+          and "智舶秋枫AI" in search_scene_html
+          and 'command="--copy"' in search_scene_html
+          and 'class="oa-lead-card"' in vs_search_html
+          and 'class="oa-lead-card"' in daily_hub_html
+          and 'data-open-wechat-oa' in daily_hub_html)
 
     # Check single H1 & unified CSS versions on generated pages + handwritten HTML if enabled
     h1_pages = [
@@ -576,10 +583,10 @@ def main():
         cnt = len(re.findall(r"<h1\b", txt, re.I))
         if cnt != 1:
             h1_bad.append((os.path.relpath(hp, web_dir), cnt))
-        if "styles.css?v=20" not in txt or "seo-geo.css?v=12" not in txt:
+        if "styles.css?v=21" not in txt or "seo-geo.css?v=13" not in txt:
             ver_bad.append(os.path.relpath(hp, web_dir))
     check("I10c Strictly 1 <h1> per page across hubs/subpages", len(h1_bad) == 0, str(h1_bad))
-    check("I10d Unified CSS asset versions (styles.css?v=20, seo-geo.css?v=12)", len(ver_bad) == 0, str(ver_bad))
+    check("I10d Unified CSS asset versions (styles.css?v=21, seo-geo.css?v=13)", len(ver_bad) == 0, str(ver_bad))
 
     if not args.skip_handwritten_assets:
         nav_bad = []
@@ -592,9 +599,9 @@ def main():
         ]:
             if os.path.isfile(jf):
                 jt = open(jf, encoding="utf-8").read()
-                if "nav.js?v=12" not in jt:
+                if "nav.js?v=13" not in jt:
                     nav_bad.append(os.path.relpath(jf, REPO_ROOT))
-        check("I10e Unified nav.js?v=12 across all JS entrypoints", len(nav_bad) == 0, str(nav_bad))
+        check("I10e Unified nav.js?v=13 across all JS entrypoints", len(nav_bad) == 0, str(nav_bad))
 
         seo_css = open(os.path.join(web_dir, "seo-geo.css"), encoding="utf-8").read()
         styles_css = open(os.path.join(web_dir, "styles.css"), encoding="utf-8").read()

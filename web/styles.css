@@ -1882,6 +1882,18 @@ mark.search-mark {
   color: var(--accent);
 }
 
+.footer-action-btn--wechat {
+  border-color: color-mix(in srgb, #07c160 32%, transparent);
+  background: color-mix(in srgb, #07c160 8%, var(--surface));
+  color: color-mix(in srgb, #07c160 84%, var(--text-primary));
+}
+
+.footer-action-btn--wechat:hover {
+  border-color: color-mix(in srgb, #07c160 56%, transparent);
+  background: color-mix(in srgb, #07c160 14%, var(--surface));
+  color: color-mix(in srgb, #07c160 92%, var(--text-primary));
+}
+
 .site-footer__nav {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2503,6 +2515,193 @@ mark.search-mark {
 
 .copy-button:is([data-copied], [data-failed]) + .copy-tip {
   opacity: 1;
+}
+
+/* Lightweight WeChat Official Account ("智舶秋枫AI") lead card & modal */
+.oa-lead-card {
+  margin-block-start: 22px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, #07c160 28%, var(--border));
+  background: color-mix(in srgb, #07c160 4%, var(--surface));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 22px;
+}
+
+.oa-lead-card__body {
+  flex: 1 1 300px;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.oa-lead-card__badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: color-mix(in srgb, #07c160 13%, transparent);
+  color: color-mix(in srgb, #07c160 82%, var(--text-primary));
+}
+
+.oa-lead-card__title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 650;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.oa-lead-card__desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.oa-lead-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-block-start: 2px;
+}
+
+.oa-lead-card__name-hint {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.oa-chip-code,
+.oa-chip-kw {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+  font-weight: 650;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+.oa-chip-kw {
+  border-color: color-mix(in srgb, #07c160 36%, var(--border));
+  color: color-mix(in srgb, #07c160 84%, var(--text-primary));
+}
+
+.oa-lead-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 4px;
+}
+
+.oa-btn-primary {
+  background: #07c160;
+  border-color: #07c160;
+  color: #ffffff;
+}
+
+.oa-btn-primary:hover {
+  background: #06ad56;
+  border-color: #06ad56;
+  color: #ffffff;
+}
+
+.oa-btn-primary[data-copied] {
+  background: #069c4d;
+  border-color: #069c4d;
+  color: #ffffff;
+}
+
+.oa-lead-card__qr,
+.oa-dialog__qr {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.oa-lead-card__qr img,
+.oa-dialog__qr img {
+  display: block;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  padding: 6px;
+  box-sizing: border-box;
+}
+
+.oa-lead-card__qr figcaption,
+.oa-dialog__qr figcaption {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.oa-dialog {
+  width: min(490px, calc(100vw - 28px));
+}
+
+.oa-dialog__surface [hidden] {
+  display: none;
+}
+
+.oa-dialog__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.oa-dialog__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 13.5px;
+}
+
+.oa-dialog__label {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.oa-dialog__val {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.oa-dialog__tip {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.oa-dialog__actions {
+  align-items: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .copy-tip { transition: opacity 120ms linear; }
 }
 
 /* Toast */

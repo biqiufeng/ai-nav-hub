@@ -11,9 +11,10 @@ import {
   safeHttpUrl,
   renderToolAvatar,
   initSubmitToolDialog,
+  openWechatOaDialog,
   queueToolClickBeacon,
   yieldToMain,
-} from "./nav.js?v=12";
+} from "./nav.js?v=13";
 import {
   formatAccessLabel,
   expandSearchQuery,
@@ -1107,6 +1108,11 @@ ${dtLines}
   a.remove();
   setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
   showToast(`已导出 ${favItems.length} 款浏览器书签文件`);
+  openWechatOaDialog({
+    title: `已开始下载 ${favItems.length} 款收藏书签 ✓`,
+    desc: "顺手领一份持续更新的《2026 国内直连免费 AI 精选书签包 + 提示词速查》：微信搜一搜关注公众号，回复口令即可免费获取。",
+    keyword: "书签",
+  });
 });
 
 /* ---------- Dialog details ---------- */

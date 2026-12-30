@@ -1177,9 +1177,22 @@ export function initSubmitToolDialog(onToast) {
   if (!submitLazyListenerWired) {
     submitLazyListenerWired = true;
     document.addEventListener("click", (event) => {
-      const trigger = event.target instanceof Element
-        ? event.target.closest('button[command="show-modal"][commandfor="submitToolDialog"], [data-open-submit]')
-        : null;
+      const targetEl = event.target instanceof Element ? event.target : null;
+      if (!targetEl) return;
+
+      const oaTrigger = targetEl.closest('button[command="show-modal"][commandfor="wechatOaDialog"], [data-open-wechat-oa]');
+      if (oaTrigger) {
+        event.preventDefault();
+        openWechatOaDialog({
+          name: oaTrigger.getAttribute("data-oa-name") || "",
+          hint: oaTrigger.getAttribute("data-oa-hint") || "",
+          keyword: oaTrigger.getAttribute("data-oa-keyword") || "",
+          qr: oaTrigger.getAttribute("data-oa-qr") || "",
+        });
+        return;
+      }
+
+      const trigger = targetEl.closest('button[command="show-modal"][commandfor="submitToolDialog"], [data-open-submit]');
       if (!trigger) return;
       let dialog = document.getElementById("submitToolDialog");
       if (!(dialog instanceof HTMLDialogElement)) {
@@ -1191,6 +1204,146 @@ export function initSubmitToolDialog(onToast) {
         dialog.showModal();
       }
     });
+  }
+}
+
+/* ---------- Lightweight WeChat Official Account ("智舶秋枫AI") Lead Modal ---------- */
+function readWechatOaDefaults() {
+  const srcBtn = document.querySelector("[data-open-wechat-oa]");
+  return {
+    name: (srcBtn?.getAttribute("data-oa-name") || "智舶秋枫AI").trim(),
+    hint: (srcBtn?.getAttribute("data-oa-hint") || "船舶的舶").trim(),
+    keyword: (srcBtn?.getAttribute("data-oa-keyword") || "书签").trim(),
+    qr: (srcBtn?.getAttribute("data-oa-qr") || "").trim(),
+  };
+}
+
+function wireDialogLightDismissFallback(dialog) {
+  if ("closedBy" in HTMLDialogElement.prototype || dialog.dataset.ldWired === "true") return;
+  dialog.dataset.ldWired = "true";
+  const outside = (e) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  let pressedOutside = false;
+  dialog.addEventListener("pointerdown", (e) => { pressedOutside = outside(e); });
+  dialog.addEventListener("pointerup", (e) => {
+    if (pressedOutside && outside(e)) closeAnimatedDialog(dialog);
+    pressedOutside = false;
+  });
+}
+
+function getOrCreateWechatOaDialog() {
+  let dialog = document.getElementById("wechatOaDialog");
+  if (dialog instanceof HTMLDialogElement) return dialog;
+  const tpl = document.createElement("template");
+  tpl.innerHTML = `<dialog class="tool-dialog oa-dialog" id="wechatOaDialog" closedby="any" aria-labelledby="oaDialogTitle">
+    <div class="tool-dialog__surface oa-dialog__surface">
+      <div class="tool-dialog__header">
+        <div class="tool-dialog__titles">
+          <span class="oa-lead-card__badge">公众号福利 · 浏览永远免登录</span>
+          <h1 class="tool-dialog__title" id="oaDialogTitle">关注公众号「智舶秋枫AI」</h1>
+        </div>
+        <form method="dialog">
+          <button class="icon-btn" type="submit" value="close" aria-label="关闭公众号弹窗">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </form>
+      </div>
+      <p class="tool-dialog__desc" id="oaDialogDesc"></p>
+      <figure class="oa-dialog__qr" id="oaDialogQrWrap" hidden>
+        <img id="oaDialogQrImg" alt="微信扫码关注公众号智舶秋枫AI" width="160" height="160" fetchpriority="low" loading="lazy">
+        <figcaption id="oaDialogQrCap">微信扫码关注后回复下方口令</figcaption>
+      </figure>
+      <div class="oa-dialog__steps">
+        <div class="oa-dialog__row">
+          <span class="oa-dialog__label">① 微信搜一搜公众号</span>
+          <span class="oa-dialog__val"><code class="oa-chip-code" id="oaDialogNameCode">智舶秋枫AI</code><span class="oa-lead-card__name-hint" id="oaDialogNameHint">（船舶的舶）</span></span>
+        </div>
+        <div class="oa-dialog__row">
+          <span class="oa-dialog__label">② 关注后后台回复口令</span>
+          <span class="oa-dialog__val"><kbd class="oa-chip-kw" id="oaDialogKwCode">书签</kbd></span>
+        </div>
+      </div>
+      <p class="oa-dialog__tip" id="oaDialogTip"></p>
+      <div class="tool-dialog__actions oa-dialog__actions">
+        <span class="copy-wrap">
+          <button class="btn-primary copy-button oa-btn-primary" id="oaDialogCopyNameBtn" type="button" command="--copy" commandfor="oaDialogNameCode" autofocus>一键复制公众号名</button>
+          <span class="copy-tip" role="status"></span>
+        </span>
+        <span class="copy-wrap">
+          <button class="btn-secondary copy-button" id="oaDialogCopyKwBtn" type="button" command="--copy" commandfor="oaDialogKwCode">复制口令【书签】</button>
+          <span class="copy-tip" role="status"></span>
+        </span>
+        <form method="dialog" style="margin-inline-start:auto;">
+          <button class="btn-secondary" type="submit" value="dismiss">先继续浏览</button>
+        </form>
+      </div>
+    </div>
+  </dialog>`;
+  dialog = tpl.content.firstElementChild;
+  dialog.addEventListener("close", () => {
+    dialog.returnValue = "";
+  });
+  wireDialogLightDismissFallback(dialog);
+  document.body.appendChild(dialog);
+  return dialog;
+}
+
+export function openWechatOaDialog({ title = "", desc = "", keyword = "", name = "", hint = "", qr = "" } = {}) {
+  ensureInvokerSupport();
+  const defs = readWechatOaDefaults();
+  const oaName = (name || defs.name || "智舶秋枫AI").trim();
+  const oaHint = (hint || defs.hint || "船舶的舶").trim();
+  const oaKw = (keyword || defs.keyword || "书签").trim();
+  const oaQr = (qr || defs.qr || "").trim();
+  const isWechat = /MicroMessenger/i.test(navigator.userAgent || "");
+
+  const dialog = getOrCreateWechatOaDialog();
+  const titleEl = dialog.querySelector("#oaDialogTitle");
+  const descEl = dialog.querySelector("#oaDialogDesc");
+  const nameCodeEl = dialog.querySelector("#oaDialogNameCode");
+  const nameHintEl = dialog.querySelector("#oaDialogNameHint");
+  const kwCodeEl = dialog.querySelector("#oaDialogKwCode");
+  const copyKwBtn = dialog.querySelector("#oaDialogCopyKwBtn");
+  const tipEl = dialog.querySelector("#oaDialogTip");
+  const qrWrap = dialog.querySelector("#oaDialogQrWrap");
+  const qrImg = dialog.querySelector("#oaDialogQrImg");
+  const qrCap = dialog.querySelector("#oaDialogQrCap");
+
+  if (titleEl) titleEl.textContent = title || `关注「${oaName}」领取精选 AI 清单`;
+  if (descEl) {
+    descEl.textContent =
+      desc || "每周同步 3:4 工具实测贴图、国内直连免费 AI 清单与高频提示词抄作业。关注后回复口令即领，不打扰日常浏览。";
+  }
+  if (nameCodeEl) nameCodeEl.textContent = oaName;
+  if (nameHintEl) {
+    nameHintEl.textContent = oaHint ? `（${oaHint}）` : "";
+    nameHintEl.hidden = !oaHint;
+  }
+  if (kwCodeEl) kwCodeEl.textContent = oaKw;
+  if (copyKwBtn) copyKwBtn.textContent = `复制口令【${oaKw}】`;
+  if (tipEl) {
+    tipEl.textContent = isWechat
+      ? "当前在微信内浏览：可复制公众号名直接搜一搜，或长按上方二维码识别关注。"
+      : "提示：点下方按钮分别复制公众号名与口令，打开微信「搜一搜」粘贴即可快速找到。";
+  }
+  if (qrWrap && qrImg) {
+    if (oaQr) {
+      qrImg.src = oaQr;
+      qrImg.alt = `微信扫码关注公众号${oaName}`;
+      if (qrCap) qrCap.textContent = isWechat ? "长按识别二维码关注后回复口令" : "微信扫码关注后回复口令";
+      qrWrap.hidden = false;
+    } else {
+      qrWrap.hidden = true;
+    }
+  }
+
+  if (!dialog.open) {
+    dialog.removeAttribute("data-closing");
+    dialog.showModal();
   }
 }
 

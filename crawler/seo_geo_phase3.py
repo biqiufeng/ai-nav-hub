@@ -422,6 +422,7 @@ def build_scene_pages(
     sponsored_html_fn=None,
     solution_html_fn=None,
     outbound_resolver=None,
+    oa_card_fn=None,
 ):
     scene_root = os.path.join(web_dir, "scene")
     os.makedirs(scene_root, exist_ok=True)
@@ -610,7 +611,13 @@ def build_scene_pages(
       <div class="faq-list">
 {faq_html}
       </div>
-    </section>"""
+    </section>{oa_card_fn(
+        rel_root="../../",
+        context_id=f"oa-scene-{slug}",
+        title=f"打包带走「{sc['short_title']}」持续更新版对照表与提示词",
+        desc="本站阅读与跳转永远免登录；想收藏持续校准的国内直连免费清单与 3:4 实测避坑图，关注公众号回复口令即可领取。",
+        keyword_key="guide",
+    ) if callable(oa_card_fn) else ""}"""
 
         ld_obj = {
             "@context": "https://schema.org",
@@ -862,6 +869,7 @@ def build_vs_pages(
     brand_name="AI 导航聚合站",
     outbound_resolver=None,
     solution_html_fn=None,
+    oa_card_fn=None,
 ):
     vs_root = os.path.join(web_dir, "vs")
     os.makedirs(vs_root, exist_ok=True)
@@ -1165,7 +1173,13 @@ def build_vs_pages(
       <div class="faq-list">
 {faq_html}
       </div>
-    </section>"""
+    </section>{oa_card_fn(
+        rel_root="../../",
+        context_id=f"oa-vs-{pair_slug}",
+        title=f"带走《{na} vs {nb} 实测更新与免费平替对照包》",
+        desc="工具额度与国内连通性每周都会变动；关注公众号回复口令，直接领取持续更新版选型表与高频提示词模板。",
+        keyword_key="guide",
+    ) if callable(oa_card_fn) else ""}"""
 
         ld_obj = {
             "@context": "https://schema.org",
